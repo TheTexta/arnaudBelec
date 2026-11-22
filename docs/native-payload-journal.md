@@ -225,6 +225,13 @@ production account, content, infrastructure or deployment changed for this work.
   each document/version. Only references on currently published **main** documents
   authorize anonymous media. No duplicate public snapshot or media-visibility store.
 
+`lib/cms/native-write.ts` supplies the internal transaction/revision-command
+protocol shared by Posts, Projects and Site settings. Hooks retain their locking
+SQL, server-only request markers, validation/errors and native persistence.
+Collection restores and the private global restore remain separate; Site settings
+retains its advisory first-save lock. Status-only Unpublish does not advance the
+content revision.
+
 Supabase continues to own identity and the Arnaud UUID allowlist. The existing
 restricted PostgreSQL role, verified TLS gateway and connection budgets remain.
 No shared administrator permissions or independent Payload password login is added.

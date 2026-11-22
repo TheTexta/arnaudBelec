@@ -21,7 +21,7 @@ deploy the full main checkout.
 
 ## Scope and status
 
-This is the implementation record for the README's remaining site proposals:
+This is the implementation record for the [original project brief](project-origins.md):
 a separate entrance, photography archive, film and fashion portfolios, shared
 pixel atmosphere, curated colour/monochrome browsing, optional sound, newsletter
 delivery, and a garment-viewer foundation. It does not authorize a production
