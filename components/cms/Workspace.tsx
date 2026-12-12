@@ -17,7 +17,7 @@ export function WorkspaceHeader() {
   const pathname = usePathname();
   if (!user) return null;
   return <Workspace title="Arnaud Belec" appearance={false} className="arnaud-workspace-header"
-    account={<select aria-label="Appearance" disabled={autoMode === undefined} value={autoMode === false ? theme : "system"} onChange={event => {
+    account={<><select className="cms-theme" aria-label="Appearance" disabled={autoMode === undefined} value={autoMode === false ? theme : "system"} onChange={event => {
       const value = event.currentTarget.value;
       rememberTheme(document.documentElement, value);
       // Payload supports Auto at runtime; retain its cookie/provider as the
@@ -26,7 +26,8 @@ export function WorkspaceHeader() {
         // @ts-expect-error Payload 3.92 omits its supported Auto choice.
         setTheme("auto");
       } else if (value === "light" || value === "dark") setTheme(value);
-    }}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>}
+    }}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+      <Link prefetch={false} href="/cms/logout">Sign out</Link></>}
     navigation={links.map(([href, label]) => <Link key={href} href={href} aria-current={(href === "/cms" ? pathname === href : pathname.startsWith(href)) ? "page" : undefined}>{label}</Link>)} />;
 }
 

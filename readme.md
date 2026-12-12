@@ -12,6 +12,8 @@ journal posts, with private authoring rather than source-file editing.
 - Native Payload `/cms`: Lexical writing, drafts, autosave, versions, private
   previews, explicit publication, Media, projects and Site settings. Admin-only
   shared Red Hat workspace controls retain native Payload editing/history.
+  The compact masthead's **Account** menu contains View site, Appearance and Sign out;
+  native Payload account/logout and publication controls are unchanged.
 - Uploaded films or YouTube players, page palettes, opt-in music/colour chords,
   an image-sequence garment viewer and independently gated newsletter support.
 

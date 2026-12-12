@@ -31,6 +31,15 @@ try {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByRole("region", { name: "Editing guide" }).waitFor();
   const appearance = page.getByLabel("Appearance", { exact: true });
+  const account = page.locator(".cms-toggle");
+  // The dashboard can render before Payload has initialized its theme provider.
+  await page.locator(".cms-theme:enabled").waitFor({ state: "attached" });
+  assert.equal(await account.textContent(), "Account");
+  assert.equal(await appearance.isVisible(), false);
+  await account.click();
+  await appearance.waitFor();
+  assert.equal(await account.getAttribute("aria-expanded"), "true");
+  assert.equal(await page.locator(".cms-account").getByRole("link", { name: "Sign out", exact: true }).getAttribute("href"), "/cms/logout");
   const checkTheme = async (choice, resolved) => {
     await page.waitForFunction(([preference, theme]) =>
       document.documentElement.dataset.cmsTheme === preference &&
@@ -42,6 +51,7 @@ try {
   await checkTheme("light", "light");
   await page.reload();
   await checkTheme("light", "light");
+  await account.click();
   await page.setViewportSize({ width: 390, height: 930 });
   await appearance.selectOption("dark");
   await checkTheme("dark", "dark");
@@ -50,13 +60,15 @@ try {
   await checkTheme("system", "dark");
   await page.emulateMedia({ colorScheme: "light" });
   await checkTheme("system", "light");
+  await account.click();
+  assert.equal(await appearance.isVisible(), false);
   const nav = page.getByRole("navigation", { name: "Workspace", exact: true });
   await nav.getByRole("link", { name: "Media", exact: true }).click();
   await page.waitForURL("**/cms/collections/media**");
   await page.getByText("synthetic-front.jpg", { exact: false }).first().waitFor();
   await checkTheme("system", "light");
   assert.deepEqual(errors, []);
-  console.log("PASS native Payload: login, dashboard, theme persistence, OS change, 1280/390/320px and Media navigation.");
+  console.log("PASS native Payload: login, dashboard, Account tray, theme persistence, OS change, 1280/390/320px and Media navigation.");
 } finally {
   await browser.close();
 }

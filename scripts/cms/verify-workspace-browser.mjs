@@ -36,7 +36,7 @@ import {AdaptiveReviewPanel} from './components/cms/AdaptiveReview';
 import {MediaUsageField} from './components/cms/MediaUsage';
 import './lib/shared-cms/workspace.css';import './components/cms/cms.css';
 const root=createRoot(document.getElementById('root'));
-window.renderWorkspace=(source='upload',saved=true)=>{window.fixtureSource=source;root.render(<><WorkspaceHeader/><main className="cms-body"><h1>Synthetic workspace fixture</h1><WorkspaceGuidance expansionEnabled/><h2>Project cover and film</h2><VideoWorkflow/><VideoOrderLabel/><AdaptiveReviewPanel key={saved?'saved':'new'} id={saved?${JSON.stringify(id)}:null}/><MediaUsageField/></main></>)};
+window.renderWorkspace=(source='upload',saved=true)=>{window.fixtureSource=source;root.render(<><WorkspaceHeader/><main className="cms-body"><h1 className="cms-heading">Synthetic workspace fixture</h1><WorkspaceGuidance expansionEnabled/><h2>Project cover and film</h2><VideoWorkflow/><VideoOrderLabel/><AdaptiveReviewPanel key={saved?'saved':'new'} id={saved?${JSON.stringify(id)}:null}/><MediaUsageField/></main></>)};
 window.renderWorkspace();`, loader: "tsx", resolveDir: root },
   bundle: true, write: false, outdir: "fixture-output", platform: "browser", jsx: "automatic",
   loader: { ".ttf": "dataurl" }, define: { "process.env.NODE_ENV": '"test"' },
@@ -64,7 +64,7 @@ try {
     if (!route.request().url().startsWith(`${origin}/`)) { external.push(route.request().url()); return route.abort(); }
     return route.continue();
   });
-  for (const width of [390, 1280]) for (const theme of ["light", "dark"]) {
+  for (const width of [320, 390, 1280]) for (const theme of ["light", "dark"]) {
     const page = await context.newPage();
     page.on("pageerror", error => errors.push(error.message));
     await page.setViewportSize({ width, height: 1000 });
@@ -82,7 +82,18 @@ try {
     }) }));
     await page.goto(origin);
     await page.getByRole("heading", { name: "Synthetic workspace fixture" }).waitFor();
+    const account = page.locator(".cms-toggle");
+    assert.equal(await account.textContent(), "Account");
+    const appearance = page.getByLabel("Appearance", { exact: true });
+    assert.equal(await appearance.isVisible(), false, "appearance starts in the closed Account tray");
+    await account.click();
+    assert.equal(await account.getAttribute("aria-expanded"), "true");
+    await page.locator(".cms-account").getByRole("link", { name: "View site", exact: true }).waitFor();
+    assert.equal(await page.locator(".cms-account").getByRole("link", { name: "Sign out", exact: true }).getAttribute("href"), "/cms/logout");
     await page.getByLabel("Appearance").selectOption(theme);
+    await account.click();
+    assert.equal(await appearance.isVisible(), false);
+    assert.equal(await page.locator(".cms-brand").evaluate(node => node.getBoundingClientRect().left), 16, "host must retain shared masthead inset");
     assert.equal(requests, 0, "review is explicit, not a request on mount");
     assert.equal(await page.getByRole("link", { name: "Overview", exact: true }).getAttribute("aria-current"), "page");
     await page.evaluate(() => window.renderWorkspace("none", false));
@@ -120,7 +131,7 @@ try {
     await page.keyboard.press("Tab");
     await page.keyboard.press("Shift+Tab");
     assert.notEqual(await page.getByRole("button", { name: "Review published film metadata" }).evaluate(node => getComputedStyle(node).outlineStyle), "none");
-    checks.push(`${width}/${theme}: navigation, source guidance, no automatic review, private evidence, denied/error state, focus and overflow`);
+    checks.push(`${width}/${theme}: Account tray, 16px masthead inset, navigation, source guidance, no automatic review, private evidence, denied/error state, focus and overflow`);
     await page.close();
   }
   await context.close();

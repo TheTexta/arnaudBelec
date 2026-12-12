@@ -6,12 +6,41 @@ processing or playback enablement is included.
 ## Authoring
 
 `/cms` uses the supplied `lib/shared-cms/` Red Hat Text/Display fonts, workspace,
-controls, notices and theme helpers. Vendored files are unchanged. Host adapters
+controls, notices and theme helpers from release 1.1.0. Host adapters
 use supported Payload `header`, `beforeDashboard`, UI fields and array
 `RowLabel` customizations. Native navigation, Lexical, draft/autosave, version
 history, preview, Publish/Unpublish, stale-write protection and permissions remain.
 The public site, CMS-disabled `/admin` and public-style private previews retain
 their own fonts and appearance.
+
+### Compact Figma masthead
+
+The shared workspace owns the full-width rule, ticks, 16px text inset,
+32px desktop / 60px mobile bar and centered, label-width active navigation.
+References: Infrastructure `QccgILPVCw0Uofge2n2i3e`, nodes `117:645`,
+`133:1005`, `133:1129` and `117:708` (read-only inspection).
+**Account** opens the tray containing **View site**, the host **Appearance**
+selector and **Sign out** through the existing `/cms/logout` route.
+The selector uses the shared `.cms-theme` styling but still updates
+Payload's provider/cookie; the shared default appearance selector remains disabled
+to avoid competing controls. Native Payload account/logout controls, editor headings,
+document controls and publishing flows remain in the native shell.
+
+The host no longer overrides masthead padding with Payload gutters. Do not add
+that override back: the compact masthead inset is independent of document gutters.
+Synthetic browser checks open Account before changing appearance and cover 320,
+390 and 1280px without contacting services or selecting a real film.
+
+Host verification for this compact-masthead change: lint, nonincremental typecheck
+and `git diff --check` passed. The workspace browser fixture passed all six
+width/theme combinations with zero external requests, including Account,
+appearance, the existing sign-out destination, 16px inset, active navigation,
+private metadata review and denial/recovery states. Light/dark captures were
+inspected. The native Payload fixture also passed sign-in, Account, theme changes
+across reload and Media navigation. Its header measured 32px at 1280px and 60px
+at 390px and 320px, with 16px text insets and a full-width rule at each size.
+
+### Existing authoring workflows
 
 - Project **cover** precedes writing and is a separate verified image, not a
   primary film. The project list includes its cover column.
@@ -121,7 +150,7 @@ env -i PATH="$PATH" HOME="$HOME" TMPDIR="$TMPDIR" \
   npm run test:cms:workspace
 ```
 
-This runs the actual shared/workspace/source/review/usage components at 390 and
+This runs the actual shared/workspace/source/review/usage components at 320, 390 and
 1280 pixels in Light/Dark, with synthetic Payload contexts and metadata responses.
 It checks on-demand review, navigation, private evidence download, denial/error
 cleanup, keyboard focus and overflow, blocking external page requests. Optional
