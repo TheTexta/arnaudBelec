@@ -64,6 +64,8 @@ Imports, setup, migrations and deployment are not routine validation commands.
 - [Photography, imports and rendering](docs/photography.md)
 - [Palette extraction/backfill](docs/palette-extraction.md) · [R2 storage/recovery](docs/r2-storage.md)
 - [Native CMS/media](docs/native-payload-journal.md) · [Postgres gateway](deploy/cms/gateway/README.md)
+- [Media usage and visibility](docs/media-usage.md) · [Native HLS pilot, default off](docs/adaptive-playback-pilot.md)
+  · Check with `npm run test:media-usage`, `npm run test:cms` and `npm run test:adaptive`.
 - [Homepage editing](docs/homepage.md) · [Page palettes and Video](docs/page-customization.md)
 - [Expansion, newsletter and release gates](docs/site-expansion.md) · [Large originals](docs/large-original-operator.md)
 - [Content intake](docs/adobe-portfolio-intake.md) · [Project origins](docs/project-origins.md)

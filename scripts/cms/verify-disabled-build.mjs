@@ -38,6 +38,14 @@ const ready = new Promise((resolve, reject) => {
 const checks = [];
 try {
   await ready;
+  const adaptivePath = "/api/video/12345678-1234-4234-8234-123456789abc/adaptive/32345678-1234-4234-8234-123456789abc/master.m3u8";
+  for (const method of ["GET", "HEAD"]) {
+    const response = await fetch(`http://127.0.0.1:${port}${adaptivePath}`, { method, signal: AbortSignal.timeout(15000), redirect: "manual" });
+    assert.equal(response.status, 404, method);
+    assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+    assert.equal(await response.text(), "");
+    checks.push({ path: adaptivePath, method, status: response.status });
+  }
   for (const path of ["/admin", "/admin/posts", "/cms", "/cms/login", "/cms/photographs", "/cms/collections/posts/42345678-1234-4234-8234-123456789abc", "/cms/collections/posts/42345678-1234-4234-8234-123456789abc/versions/52345678-1234-4234-8234-123456789abc", "/api/cms/posts", "/api/cms/cms-users/me", "/api/admin/posts", "/blog", "/blog/media/42345678-1234-4234-8234-123456789abc"]) {
     const response = await fetch(`http://127.0.0.1:${port}${path}`, { signal: AbortSignal.timeout(15000), redirect: "manual" });
     const body = await response.text();

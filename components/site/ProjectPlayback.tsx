@@ -7,6 +7,6 @@ export function ProjectPlayback({ project, eager = false, coverHref }: { project
   if (project.kind === "video" && project.videoSource === "youtube" && project.youtubeId) {
     return <YouTubeVideo key={project.youtubeId} videoId={project.youtubeId} label={project.title} poster={poster?.url} posterAlt={poster?.alt} />;
   }
-  if (project.film && (project.kind !== "video" || project.videoSource === "upload")) return <ProjectMedia key={project.film.id} media={project.film} eager={eager} poster={poster?.url} />;
+  if (project.film && (project.kind !== "video" || project.videoSource === "upload")) return <ProjectMedia key={project.film.id} media={project.film} eager={eager} poster={poster?.url} adaptiveSrc={project.kind === "video" ? project.adaptivePlayback : undefined} />;
   return project.cover ? <ProjectMedia key={project.cover.id} media={project.cover} eager={eager} href={coverHref} linkLabel={`View ${project.title}`} /> : null;
 }

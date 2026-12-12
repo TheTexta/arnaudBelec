@@ -8,6 +8,7 @@ import { isCmsUser } from "./auth";
 import { MAX_MEDIA_BYTES, MEDIA_FORMATS, validateMedia } from "../blog/media";
 import { r2Config } from "../photographs/storage.mjs";
 import { mediaId, siteExpansionEnabled } from "./site-access";
+import { mediaUsageEndpoint } from "./media-usage";
 
 export const JOURNAL_PREFIX = "journal-native";
 const admin = ({ req }: { req: PayloadRequest }) => isCmsUser(req.user);
@@ -37,7 +38,8 @@ export async function verifyOriginal(source: AsyncIterable<Uint8Array>, claimedS
 export const Media: CollectionConfig = {
   slug: "media", labels: { singular: "Journal media", plural: "Journal media" },
   disableDuplicate: true,
-  admin: { useAsTitle: "filename", description: "Private originals. Files become anonymously readable only while referenced by a published Journal post, project or Site settings. Homepage selections stay private until Site settings are published. To replace a file, upload a new original." },
+  admin: { useAsTitle: "filename", defaultColumns: ["filename", "usage", "mimeType", "updatedAt"], description: "Private originals. Files become anonymously readable only while referenced by a published Journal post, project or Site settings. Homepage selections stay private until Site settings are published. To replace a file, upload a new original." },
+  endpoints: [{ path: "/:id/usage", method: "get", handler: mediaUsageEndpoint }],
   upload: {
     disableLocalStorage: true, filesRequiredOnCreate: true,
     mimeTypes: [...new Set(Object.values(MEDIA_FORMATS).map(item => item.contentType)), "audio/x-wav", "audio/wave", "audio/ogg; codecs=opus"],
@@ -97,6 +99,7 @@ export const Media: CollectionConfig = {
     }],
   },
   fields: [
+    { name: "usage", type: "ui", label: "Used in", admin: { disableListColumn: false, components: { Field: "/components/cms/MediaUsage#MediaUsageField", Cell: "/components/cms/MediaUsage#MediaUsageCell" } } },
     { name: "alt", type: "text", maxLength: 500, admin: { description: "Describe the image for people who cannot see it. Required before publishing images." } },
     { name: "caption", type: "textarea", maxLength: 1000 },
     { name: "verified", type: "checkbox", defaultValue: false, admin: { readOnly: true, position: "sidebar" } },
