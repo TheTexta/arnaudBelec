@@ -157,6 +157,15 @@ path/digest is hardcoded in source. This is real encoder/route interoperability,
 
 ## Local-only review command
 
+The native Video editor now also offers a strictly
+[metadata-only candidate review](cms-workspace.md#metadata-only-adaptive-candidate-review)
+and private export of the exact input schema below. This does not scan a master,
+prove codecs or authorize processing. The separately approved infrastructure
+operator can load the [app-owned trusted live reader](arnaud-publication-bridge.md);
+that reader rechecks current anonymous publication/Media and protected revision/
+original identity rather than trusting a saved browser export. Real film remains
+expressly deferred.
+
 ```sh
 npm run originals:review-adaptive
 npm run originals:review-adaptive -- \
@@ -255,15 +264,18 @@ identity. It has no authorized Arnaud-existing-object import contract. Do not
 fake a service upload, copy a master to satisfy that layout, register a ready
 film using client assertions or repurpose Anya's account.
 
-A future **shared-infrastructure-owned, explicitly approved** operator adapter
-can read the exact existing private Arnaud key with prefix-scoped read-only
-authority, pin HEAD/ETag before/after, stream to bounded private scratch while
-checking the complete trusted CMS/import-journal size/SHA-256, then call the
-existing encoder with `profile: "film"`, one job and bounded threads. This avoids
-a persistent second R2 master or a new provider; processing still requires a
-temporary read/scratch copy and disk admission. Prefer already-retained,
-hash-matching local masters for an approved fully offline trial. No such
-adapter, download, encode, output upload or publication runs in this tool.
+The shared repository now owns a default-disabled existing-source operator
+adapter at `video/scripts/arnaud-existing-source.mjs`; read its
+`video/arnaud-existing-source.md` and this app's
+[trusted reader contract](arnaud-publication-bridge.md). It pins source HEAD/ETag
+before/after, conditionally streams the exact approved existing private key to
+bounded scratch, checks complete trusted size/SHA-256, then uses the existing
+`film` encoder and a new private immutable generation. Actual supported
+credential scope still needs separate review; code-level prefix guards do not
+make a bucket-wide credential prefix-scoped. This avoids a persistent second R2
+master/provider, not temporary scratch or resource admission. No real source,
+download, encode, output upload or publication is authorized or performed by
+the CMS review or bridge work.
 
 Before processing, record actor/rights, exact project/Media ID, immutable source
 identity/hash, fresh publication evidence, approved encoder revision/profile,
@@ -279,8 +291,10 @@ admission or permission to start paid work.
 
 1. Owner selects one exact already-published uploaded primary and approves
    scoped source reads/processing/private output storage and restore evidence.
-2. Shared infrastructure implements/reviews the existing-source adapter and
-   trusted immutable derivative receipt. No new provider or master migration.
+2. Review the installed shared existing-source adapter, app-owned live reader,
+   trusted immutable derivative receipt and operator timeout/policy configuration.
+   These are implemented locally, not accepted on a real source. No new provider
+   or master migration.
 3. Rehearse the implemented exact-selection/native route against approved
    private derivatives and real CMS publication, including every direct child,
    modified/oversized bytes, dependency failures and source/publication changes.

@@ -175,6 +175,34 @@ test("native Payload owns posts, private versions and publication; media authori
       await payload.update({ collection: "posts", id: other.id, unpublishAllLocales: true, data: { _status: "draft" }, user, overrideAccess: false });
       assert.equal((await payload.find({ collection: "media", overrideAccess: false })).totalDocs, 0);
     });
+    await t.test("shared membership gates real Payload REST reads and writes, not identity rows or the old allowlist", async () => {
+      process.env.CMS_ACCESS_MODE = "shared";
+      process.env.SUPABASE_ADMIN_USER_IDS = "";
+      let grant = true;
+      globalThis.fetch = async (input, init) => {
+        const path = new URL(String(input)).pathname;
+        if (path === "/auth/v1/user") return Response.json(mapped);
+        assert.equal(path, "/rest/v1/rpc/cms_has_access");
+        assert.equal(new Headers(init?.headers).get("authorization"), `Bearer ${token}`);
+        assert.deepEqual(JSON.parse(String(init?.body)), { p_project: "arnaud" });
+        return Response.json(grant);
+      };
+      const invoke = (path: string, method = "GET", body?: unknown) => handleEndpoints({ config, path, request: new Request(`http://localhost:3105${path}`, {
+        method, headers: { ...headers, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined,
+      }) });
+      const list = await invoke("/api/cms/media");
+      assert.equal(list.status, 200);
+      assert.equal((await list.json()).totalDocs, 2);
+      const create = await invoke("/api/cms/posts", "POST", { title: "Shared member draft", body: textBody("Private shared-member fixture"), _status: "draft", editRevision: 0 });
+      assert.equal(create.status, 201, await create.clone().text());
+      assert.equal((await create.json()).doc.title, "Shared member draft");
+      assert.equal((await payload.find({ collection: "media", user, overrideAccess: false })).totalDocs, 0, "a replayed local user object cannot bypass shared membership");
+      grant = false;
+      process.env.SUPABASE_ADMIN_USER_IDS = mapped.id;
+      assert.equal((await (await invoke("/api/cms/media")).json()).totalDocs, 0, "the legacy allowlist cannot bypass a shared denial");
+      assert.equal((await invoke("/api/cms/posts", "POST", { title: "Denied" })).status, 403);
+      delete process.env.CMS_ACCESS_MODE;
+    });
   } finally {
     globalThis.fetch = originalFetch;
     await payload.destroy();

@@ -3,9 +3,19 @@
 import { useEffect, type ReactNode } from "react";
 import { useTheme } from "@payloadcms/ui";
 import { adminThemePreference, systemThemeQuery } from "@/lib/cms/theme";
+import { readTheme, setTheme as rememberTheme } from "@/lib/shared-cms/core";
 
 export function SystemTheme({ children }: { children: ReactNode }) {
-  const { autoMode, setTheme } = useTheme();
+  const { autoMode, theme, setTheme } = useTheme();
+  useEffect(() => {
+    const saved = readTheme();
+    if (saved !== "system") setTheme(saved);
+  }, [setTheme]);
+  useEffect(() => {
+    // Changes made through Payload's native account picker must also update the
+    // shared preference, rather than reverting to an older workspace override.
+    if (typeof autoMode === "boolean") rememberTheme(document.documentElement, autoMode ? "system" : theme);
+  }, [autoMode, theme]);
   useEffect(() => {
     if (autoMode === false) return;
     const media = window.matchMedia(systemThemeQuery);

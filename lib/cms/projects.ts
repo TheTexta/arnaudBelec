@@ -8,6 +8,7 @@ import { canonicalYoutubeUrl, effectiveVideoSource, youtubeVideoId } from "../me
 import { mergePagePalette, pagePaletteField, validatePagePalette } from "./page-palette";
 import { mediaId, requireSiteExpansion, siteAdmin, siteExpansionEnabled, siteRead, validateSiteMedia, type MediaUse } from "./site-access";
 import { nativeTransaction, nativeEditRevision, isStatusOnlyUnpublish, isStaleNativeWrite, nextNativeRevision } from "./native-write";
+import { adaptiveReviewEndpoint } from "./adaptive-review";
 
 const WRITE = Symbol("native project write");
 type Current = { edit_revision: number; first_published_at: string | null; slug: string };
@@ -101,7 +102,8 @@ function projectCollection(slug: "videos" | "fashion-projects"): CollectionConfi
     // Avoid extending Payload's shared lock relationship (and querying its new
     // columns) while the expansion migration has not yet been enabled.
     lockDocuments: siteExpansionEnabled() ? { duration: 300 } : false, disableBulkEdit: true,
-    admin: { hidden: () => !siteExpansionEnabled(), useAsTitle: "title", defaultColumns: ["title", "_status", "updatedAt"], preview: doc => `/cms/project-preview?collection=${slug}&id=${encodeURIComponent(String(doc.id))}`,
+    endpoints: slug === "videos" ? [{ path: "/:id/adaptive-review", method: "get", handler: adaptiveReviewEndpoint }] : [],
+    admin: { hidden: () => !siteExpansionEnabled(), useAsTitle: "title", defaultColumns: ["title", "cover", "_status", "updatedAt"], description: "Save a private draft, check the cover and preview, then Publish. Video page display order lives in Site settings; list sorting here does not change the website.", preview: doc => `/cms/project-preview?collection=${slug}&id=${encodeURIComponent(String(doc.id))}`,
       components: { edit: { UnpublishButton: "/components/cms/NativeUnpublish#NativeUnpublish" } } },
     access: { create: siteAdmin, update: siteAdmin, delete: () => false, readVersions: siteAdmin, read: siteRead },
     versions: { drafts: { autosave: { interval: 1500 } }, maxPerDoc: 0 },
@@ -112,17 +114,19 @@ function projectCollection(slug: "videos" | "fashion-projects"): CollectionConfi
         validate: (value: string | null | undefined) => !value || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) || "Use lowercase letters, numbers and hyphens.",
         admin: { description: "Generated for drafts when blank. Fixed after first publication." } },
       { name: "excerpt", type: "textarea", maxLength: 500 },
-      { name: "body", type: "richText" },
-      { name: "cover", type: "upload", relationTo: "media", filterOptions: { mimeType: { contains: "image/" } } },
+      { name: "cover", label: "Project cover", type: "upload", relationTo: "media", filterOptions: { mimeType: { contains: "image/" } }, admin: { description: "Choose a verified image with alternative text. This is the project’s list image, not its primary film. Uploading a cover alone does not publish it." } },
       ...(slug === "fashion-projects" ? [pagePaletteField()] : [
         { name: "videoSource", type: "select" as const, options: [{ label: "Uploaded film", value: "upload" }, { label: "YouTube", value: "youtube" }, { label: "None", value: "none" }], admin: { description: "Blank preserves legacy behavior: use the uploaded film when present, otherwise none. Switching source never deletes the original film." } },
-        { name: "youtubeUrl", label: "YouTube URL or video ID", type: "text" as const, maxLength: 2048, admin: { condition: (_data: unknown, siblings: Record<string, unknown>) => siblings?.videoSource === "youtube" } },
+        { name: "youtubeUrl", label: "YouTube URL or video ID", type: "text" as const, maxLength: 2048, admin: { description: "Uses YouTube’s player; this is not an upload or master import.", condition: (_data: unknown, siblings: Record<string, unknown>) => siblings?.videoSource === "youtube" } },
+        { name: "sourceGuidance", type: "ui" as const, admin: { components: { Field: "/components/cms/ProjectWorkflow#VideoWorkflow" } } },
       ]),
       { name: "film", type: "upload", relationTo: "media", filterOptions: { mimeType: { contains: "video/" } }, admin: slug === "videos" ? { condition: (_data, siblings) => effectiveVideoSource(siblings?.videoSource, Boolean(siblings?.film)) === "upload" || siblings?.videoSource == null } : undefined },
-      { name: "gallery", type: "upload", relationTo: "media", hasMany: true, filterOptions: { mimeType: { contains: "image/" } } },
-      { name: "turntableFrames", type: "upload", relationTo: "media", hasMany: true, filterOptions: { mimeType: { contains: "image/" } }, admin: { description: "Frames play in this order." } },
+      { name: "body", type: "richText" },
+      { name: "gallery", type: "upload", relationTo: "media", hasMany: true, filterOptions: { mimeType: { contains: "image/" } }, admin: { description: "Arrange selected images in their reading order. Keep the project cover separate." } },
+      { name: "turntableFrames", type: "upload", relationTo: "media", hasMany: true, filterOptions: { mimeType: { contains: "image/" } }, admin: { description: "Frames play in this order. Reorder selections before previewing the garment." } },
       { name: "credits", type: "textarea", maxLength: 5000 },
       { name: "year", type: "text", maxLength: 20 },
+      ...(slug === "videos" ? [{ name: "adaptiveReview", type: "ui" as const, admin: { components: { Field: "/components/cms/AdaptiveReview#AdaptiveReviewField" } } }] : []),
       { name: "editRevision", type: "number", defaultValue: 0, required: true, access: { read: siteAdmin }, admin: { readOnly: true, position: "sidebar" } },
       { name: "firstPublishedAt", type: "date", admin: { readOnly: true, position: "sidebar" } },
       { name: "mediaReferences", type: "relationship", relationTo: "media", hasMany: true, hidden: true, access: { read: siteAdmin } },

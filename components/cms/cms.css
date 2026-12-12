@@ -2,7 +2,7 @@
 
 /* Admin-only: public journal/preview colours remain in blog.css. */
 .cms-admin {
-  --font-body: var(--font-non-photo-text), cursive;
+  --font-body: "CMS Text", system-ui, sans-serif;
   --font-serif: var(--font-body);
   --font-mono: var(--font-body);
   --style-radius-s: 0;
@@ -11,6 +11,10 @@
   --theme-text: #000;
   --theme-bg: #fff;
   --theme-border-color: var(--theme-elevation-250);
+  --cms-canvas: var(--theme-bg);
+  --cms-ink: var(--theme-text);
+  --cms-surface: var(--theme-elevation-100);
+  --cms-muted: var(--theme-elevation-650);
   --theme-success-50: var(--theme-elevation-50);
   --theme-success-100: var(--theme-elevation-100);
   --theme-success-150: var(--theme-elevation-150);
@@ -83,8 +87,8 @@
 .cms-admin :is(.btn, .card, .popup__content, .drawer__content, button, textarea, select) { border-radius: 0; }
 .cms-admin :is(input, textarea, .rs__control) { border-color: var(--theme-elevation-500); }
 .cms-admin :is(input, textarea)::placeholder { color: var(--theme-elevation-650); opacity: 1; }
-.cms-admin body { font-size: 20px; line-height: 1.65; }
-.cms-admin :is(input, textarea, select, button, label, .field-label, .field-description, .nav__link, .doc-controls__label) { font-size: 20px; line-height: 1.65; }
+.cms-admin body { font-family: var(--font-body); font-size: 16px; line-height: 1.5; }
+.cms-admin :is(input, textarea, select, button, label, .field-label, .field-description, .nav__link, .doc-controls__label) { font-size: 16px; line-height: 1.5; }
 .cms-admin :is(.field-description, .doc-controls__label) { color: var(--theme-elevation-650); }
 /* Payload's account rules otherwise extend beyond its smaller mobile gutters. */
 .cms-admin .payload-settings::before, .cms-admin .payload-settings::after { width: calc(100% + var(--gutter-h) * 2); }
@@ -120,3 +124,13 @@
 .cms-preview ::selection { background: var(--journal-title); color: var(--journal-paper); }
 .cms-preview :focus-visible { outline-color: var(--journal-title); }
 .field-diff-content pre { max-width: 100%; overflow-x: auto; }
+.cms-admin :is(h1, h2, h3):not(:where(.cms-preview *, .site-page-palette *, .site-project-preview *)) { font-family: "CMS Display", var(--font-body); }
+.cms-admin .cms { --cms-canvas: var(--theme-bg); --cms-ink: var(--theme-text); --cms-muted: var(--theme-elevation-650); --cms-surface: var(--theme-elevation-100); }
+.cms .arnaud-workspace-header { min-height: auto; padding-bottom: 16px; color-scheme: inherit; }
+.cms .arnaud-workspace-header .cms-masthead { width: 100%; padding-inline: var(--gutter-h, 24px); }
+.cms-workspace-guidance { margin: 0 6px 32px; max-width: 75ch; }
+.cms-workspace-guidance ul { margin-block-start: 16px; }
+.cms-workspace-guidance li + li { margin-top: 12px; }
+.cms-editor-guidance { margin-block: 16px 24px; max-width: 75ch; }
+.cms-editor-guidance :is(p, ul) { margin-block: 12px; }
+.cms-adaptive-evidence { width: 100%; }

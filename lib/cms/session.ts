@@ -1,8 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 import { AdminRequestError } from "../admin/server";
+import { hasProjectAccess } from "./project-access";
+export { allowedUser } from "./project-access";
 
 export const cmsEnabled = () => process.env.ARNAUD_CMS_ENABLED === "true";
-export const allowedUser = (id: unknown) => typeof id === "string" && (process.env.SUPABASE_ADMIN_USER_IDS ?? "").split(",").some(value => value.trim() === id);
 const secure = () => process.env.NODE_ENV === "production";
 export const cookieNames = () => ({ access: `${secure() ? "__Host-" : ""}arnaud-cms-access`, refresh: `${secure() ? "__Host-" : ""}arnaud-cms-refresh` });
 
@@ -42,9 +43,10 @@ export function tokenExpiry(token: string) {
 export async function verifyToken(token: string) {
   if (!token) return null;
   const { data, error } = await authClient().auth.getUser(token);
-  if (error || !data.user || !allowedUser(data.user.id)) return null;
+  if (error || !data.user) return null;
   const exp = tokenExpiry(token);
-  return exp ? { id: data.user.id, email: data.user.email ?? "", exp } : null;
+  if (!exp || !await hasProjectAccess(token, data.user.id)) return null;
+  return { id: data.user.id, email: data.user.email ?? "", exp };
 }
 
 export function sessionCookies(response: Response, session?: { access_token: string; refresh_token: string; expires_at?: number }) {

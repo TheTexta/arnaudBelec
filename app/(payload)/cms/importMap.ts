@@ -38,9 +38,17 @@ import { VideoPagePreview as VideoPagePreview_657a5a5da78dee21238e0ead23065457 }
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
 import { MediaUsageField, MediaUsageCell } from '../../../components/cms/MediaUsage'
+import { WorkspaceHeader, WorkspaceGuidance } from '../../../components/cms/Workspace'
+import { VideoWorkflow, VideoOrderLabel } from '../../../components/cms/ProjectWorkflow'
+import { AdaptiveReviewField } from '../../../components/cms/AdaptiveReview'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
+  "/components/cms/Workspace#WorkspaceHeader": WorkspaceHeader,
+  "/components/cms/Workspace#WorkspaceGuidance": WorkspaceGuidance,
+  "/components/cms/ProjectWorkflow#VideoWorkflow": VideoWorkflow,
+  "/components/cms/ProjectWorkflow#VideoOrderLabel": VideoOrderLabel,
+  "/components/cms/AdaptiveReview#AdaptiveReviewField": AdaptiveReviewField,
   "/components/cms/MediaUsage#MediaUsageField": MediaUsageField,
   "/components/cms/MediaUsage#MediaUsageCell": MediaUsageCell,
   "/components/cms/PaletteColourField#PaletteColourField": PaletteColourField_770df68910fda99f0e15775ab6218cb0,

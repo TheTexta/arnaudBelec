@@ -12,6 +12,7 @@ import { Videos, FashionProjects } from "./lib/cms/projects";
 import { SiteSettings } from "./lib/cms/site-settings";
 import { NewsletterSubscribers, NewsletterDeliveries, NewsletterRecipients } from "./lib/newsletter/collections";
 import { queuePostAnnouncement } from "./lib/newsletter/queue";
+import { siteExpansionEnabled } from "./lib/cms/site-access";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const enabled = cmsEnabled();
@@ -43,6 +44,8 @@ export default buildConfig({
     meta: { titleSuffix: "— Arnaud Belec", robots: "noindex, nofollow" },
     importMap: { baseDir: root, importMapFile: path.resolve(root, "app/(payload)/cms/importMap.ts") },
     components: {
+      header: ["/components/cms/Workspace#WorkspaceHeader"],
+      beforeDashboard: [{ path: "/components/cms/Workspace#WorkspaceGuidance", clientProps: { expansionEnabled: siteExpansionEnabled() } }],
       providers: ["/components/cms/SystemTheme#SystemTheme"],
       afterNavLinks: ["/components/cms/Navigation#Navigation"],
       logout: { Button: "/components/cms/SessionViews#LogoutButton" },

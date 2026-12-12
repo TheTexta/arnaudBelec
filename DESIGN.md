@@ -66,9 +66,17 @@ typography:
     fontSize: "18px"
     lineHeight: 1.65
   cms-body:
-    fontFamily: '"P22 Cezanne Pro", cursive'
-    fontSize: "20px"
-    lineHeight: 1.65
+    fontFamily: '"CMS Text", system-ui, sans-serif'
+    fontSize: "16px"
+    lineHeight: 1.5
+  cms-note:
+    fontFamily: '"CMS Text", system-ui, sans-serif'
+    fontSize: "14px"
+    lineHeight: 1.5
+  cms-display:
+    fontFamily: '"CMS Display", "CMS Text", sans-serif'
+    fontSize: "28px"
+    lineHeight: 1.15
   public-display:
     fontFamily: '"P22 Cezanne Pro", cursive'
     fontSize: "clamp(48px, 7.8vw, 96px)"
@@ -275,6 +283,17 @@ Spotify interface chrome. Its authority is `components/site/site.css`,
 `.impeccable/surfaces/site-expansion.md`.
 
 ### Native admin exception — 2026-11-04
+
+**Workspace extension — 2026-12-12:** native `/cms` now uses the supplied shared
+Red Hat Text operating face (16px/1.5), Red Hat Display headings, monochrome
+tokens and square shared controls/navigation. This admin-only exception wins over
+the earlier P22 CMS typography notes. Public pages, public-style private previews
+and CMS-disabled administration keep their incumbent identity. Payload owns
+editor/drawer/version layout, permissions and save/publication controls. Theme
+adapters retain its provider/cookie and live System behavior while sharing
+remembered manual workspace preferences. Source: `lib/shared-cms/`,
+`components/cms/Workspace.tsx`, `components/cms/cms.css`; authoring and synthetic
+browser limits: `docs/cms-workspace.md`. No public design system is replaced.
 
 The owner selected the Dexter/Elliot admin direction for `/cms`: black and white,
 neutral-grey hierarchy, square controls and restrained native Payload composition.

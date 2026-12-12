@@ -28,6 +28,7 @@ test("Supabase bridge fails closed on bearer, expiry, allowlist and exact-origin
     globalThis.fetch = async () => Response.json({ id: "another-site", email: "fixture@example.test" });
     assert.equal(await verifyToken(token), null);
     assert.equal(allowedUser("another-site"), false);
+    assert.equal(allowedUser(""), false);
     assert.equal(tokenExpiry("malformed"), null);
     assert.equal(tokenExpiry(`header.${Buffer.from('{"exp":1}').toString("base64url")}.signature`), null);
     const response = sessionCookies(new Response(), { access_token: token, refresh_token: "private-refresh", expires_at: Math.floor(Date.now() / 1000) + 3600 });

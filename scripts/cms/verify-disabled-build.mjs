@@ -59,7 +59,7 @@ try {
     }
     checks.push({ path, status: response.status });
   }
-  for (const path of ["/", "/photos", "/video", "/fashion", "/video/not-a-published-project", "/fashion/not-a-published-project", "/cms/project-preview", "/api/cms/videos", "/api/cms/fashion-projects", "/api/cms/globals/site-settings", "/api/cms/newsletter-subscribers"]) {
+  for (const path of ["/", "/photos", "/video", "/fashion", "/video/not-a-published-project", "/fashion/not-a-published-project", "/cms/project-preview", "/api/cms/videos", "/api/cms/videos/12345678-1234-4234-8234-123456789abc/adaptive-review", "/api/cms/fashion-projects", "/api/cms/globals/site-settings", "/api/cms/newsletter-subscribers"]) {
     const response = await fetch(`http://127.0.0.1:${port}${path}`, { signal: AbortSignal.timeout(15000), redirect: "manual" });
     await response.text();
     assert.equal(response.status, ["/", "/photos", "/video", "/fashion"].includes(path) ? 200 : 404, path);

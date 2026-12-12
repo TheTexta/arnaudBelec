@@ -28,6 +28,6 @@ export async function validateVideoPage(value: unknown, req: PayloadRequest) {
 export const videoPageField: GroupField = { name: "videoPage", type: "group", label: "Video page", admin: { description: "The featured video appears first, followed by manual order and remaining published videos. Save a draft, preview, then Publish Site settings to release all settings together." }, fields: [
   { name: "heading", type: "text", maxLength: 200 },
   { name: "intro", type: "textarea", maxLength: 5000 },
-  { name: "featuredVideo", type: "relationship", relationTo: "videos", filterOptions: { _status: { equals: "published" } } },
-  { name: "orderedVideos", dbName: "video_order", type: "array", maxRows: 100, fields: [{ name: "video", type: "relationship", relationTo: "videos", required: true, filterOptions: { _status: { equals: "published" } } }] },
+  { name: "featuredVideo", type: "relationship", relationTo: "videos", filterOptions: { _status: { equals: "published" } }, admin: { description: "Optional first project. Its project cover is edited in Videos. It appears only once, even if also selected below." } },
+  { name: "orderedVideos", label: "Video display order", dbName: "video_order", type: "array", maxRows: 100, admin: { description: "Drag rows into display order after the featured project. Unselected published videos follow automatically. Removing a row does not unpublish the project.", components: { RowLabel: "/components/cms/ProjectWorkflow#VideoOrderLabel" } }, fields: [{ name: "video", type: "relationship", relationTo: "videos", required: true, filterOptions: { _status: { equals: "published" } } }] },
 ] };

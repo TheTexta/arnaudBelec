@@ -1,7 +1,7 @@
 import { MAX_ORIGINAL_BYTES, PRIVATE_BUCKET, validateManifest, type Manifest } from "../cms/original-import/core";
 import { effectiveVideoSource } from "./youtube";
 
-// Offline review only. Nothing in the public application imports this module.
+// Review only. Nothing in the public application imports this module.
 // A local snapshot is evidence to review, never a publication capability.
 export const PILOT_SNAPSHOT_MAX_AGE_MS = 15 * 60_000;
 export const ADAPTIVE_PILOT_GATES = [
@@ -86,6 +86,14 @@ function snapshotDenials(input: AdaptivePilotInput, now: number) {
   if (media.filesize > MAX_ORIGINAL_BYTES) denied.push("original-size-policy-exceeded");
   if (snapshot.bucket !== PRIVATE_BUCKET || !sourceKey(media)) denied.push("private-source-scope-denied");
   return denied;
+}
+
+// Metadata can establish only a candidate for the separately approved operator.
+// It cannot establish codecs, complete master bytes, processing or permission.
+export function reviewAdaptiveMetadata(value: unknown, now = Date.now()) {
+  const input = parseAdaptivePilotInput(value);
+  const denials = snapshotDenials(input, now);
+  return { eligibleForMetadataReview: denials.length === 0, denials, evidence: denials.length ? null : input };
 }
 
 export async function reviewAdaptivePilot(

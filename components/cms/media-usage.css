@@ -6,7 +6,7 @@
 .cms-media-usage :is(a, p, li, time) { overflow-wrap: anywhere; }
 .cms-media-usage a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .cms-media-usage a:hover { text-decoration-thickness: 2px; }
-.cms-media-usage time { font-size: 18px; }
+.cms-media-usage time { font-size: .875rem; }
 .cms-media-usage button, .cms-media-usage-cell summary {
   min-height: 44px; padding: 8px 12px; color: inherit; font: inherit;
   background: var(--theme-bg); border: 1px solid var(--theme-elevation-500);

@@ -10,7 +10,8 @@ journal posts, with private authoring rather than source-file editing.
 - Photography palettes of 1–7 extracted colours, draggable animated gradients,
   colour-similarity browsing and curated colour/monochrome groups.
 - Native Payload `/cms`: Lexical writing, drafts, autosave, versions, private
-  previews, explicit publication, Media, projects and Site settings.
+  previews, explicit publication, Media, projects and Site settings. Admin-only
+  shared Red Hat workspace controls retain native Payload editing/history.
 - Uploaded films or YouTube players, page palettes, opt-in music/colour chords,
   an image-sequence garment viewer and independently gated newsletter support.
 
@@ -46,7 +47,10 @@ databases with production credentials. Never expose privileged keys as `NEXT_PUB
 
 - Next.js 16 App Router, React 19, TypeScript, Tailwind CSS v4 and Motion.
 - Supabase owns identity and photograph metadata/palettes; Payload uses the
-  separate `arnaud_cms` schema. Every admin request checks Arnaud's UUID allowlist.
+  separate `arnaud_cms` schema. Admin requests use Arnaud's UUID allowlist by
+  default. Optional server-only `CMS_ACCESS_MODE=shadow|shared` evaluates
+  `cms_has_access` as the verified user, not the service role; see the
+  [workspace/access rollout](docs/cms-workspace.md).
 - Photography supports Supabase/R2 originals. Native CMS media remains private
   in R2 and is served through access-checked, short-lived redirects.
 - Three.js draws background effects beneath sharp HTML photographs, with CSS
@@ -66,6 +70,9 @@ Imports, setup, migrations and deployment are not routine validation commands.
 - [Native CMS/media](docs/native-payload-journal.md) · [Postgres gateway](deploy/cms/gateway/README.md)
 - [Media usage and visibility](docs/media-usage.md) · [Native HLS pilot, default off](docs/adaptive-playback-pilot.md)
   · Check with `npm run test:media-usage`, `npm run test:cms` and `npm run test:adaptive`.
+- [Workspace, cover/order workflows and access modes](docs/cms-workspace.md) ·
+  [App-owned existing-source reader bridge](docs/arnaud-publication-bridge.md).
+  Authenticated adaptive review is metadata-only; no master read or processing.
 - [Homepage editing](docs/homepage.md) · [Page palettes and Video](docs/page-customization.md)
 - [Expansion, newsletter and release gates](docs/site-expansion.md) · [Large originals](docs/large-original-operator.md)
 - [Content intake](docs/adobe-portfolio-intake.md) · [Project origins](docs/project-origins.md)

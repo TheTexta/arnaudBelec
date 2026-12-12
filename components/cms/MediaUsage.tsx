@@ -6,6 +6,7 @@ import type { DefaultCellComponentProps } from "payload";
 import type { MediaUsageReport } from "@/lib/cms/media-usage";
 import { cmsRequest } from "./request";
 import { MediaUsageSummary } from "./MediaUsageSummary";
+import { Action, Notice } from "@/lib/shared-cms/react";
 import "./media-usage.css";
 
 type State = { kind: "loading" } | { kind: "error" } | { kind: "ready"; report: MediaUsageReport };
@@ -23,10 +24,10 @@ function Usage({ id }: { id: string }) {
     return () => request.abort();
   }, [id, revision]);
   return <div className="cms-media-usage" aria-busy={state.kind === "loading"}>
-    {state.kind === "loading" ? <p role="status">Checking saved relationships and public visibility…</p>
-      : state.kind === "error" ? <p role="alert">Usage could not be checked. Sign in again if needed, then retry.</p>
+    {state.kind === "loading" ? <Notice>Checking saved relationships and public visibility…</Notice>
+      : state.kind === "error" ? <Notice error>Usage could not be checked. Sign in again if needed, then retry.</Notice>
         : <MediaUsageSummary report={state.report} />}
-    <button type="button" disabled={state.kind === "loading"} onClick={() => { setState({ kind: "loading" }); setRevision(value => value + 1); }}>{state.kind === "error" ? "Retry usage check" : "Refresh usage"}</button>
+    <Action disabled={state.kind === "loading"} onClick={() => { setState({ kind: "loading" }); setRevision(value => value + 1); }}>{state.kind === "error" ? "Retry usage check" : "Refresh usage"}</Action>
   </div>;
 }
 

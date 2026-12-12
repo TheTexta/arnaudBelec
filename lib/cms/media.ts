@@ -36,7 +36,7 @@ export async function verifyOriginal(source: AsyncIterable<Uint8Array>, claimedS
 }
 
 export const Media: CollectionConfig = {
-  slug: "media", labels: { singular: "Journal media", plural: "Journal media" },
+  slug: "media", labels: { singular: "Media item", plural: "Media" },
   disableDuplicate: true,
   admin: { useAsTitle: "filename", defaultColumns: ["filename", "usage", "mimeType", "updatedAt"], description: "Private originals. Files become anonymously readable only while referenced by a published Journal post, project or Site settings. Homepage selections stay private until Site settings are published. To replace a file, upload a new original." },
   endpoints: [{ path: "/:id/usage", method: "get", handler: mediaUsageEndpoint }],

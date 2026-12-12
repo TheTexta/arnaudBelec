@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { accessToken } from "../cms/session";
+import { hasProjectAccess } from "../cms/project-access";
 
 export class AdminRequestError extends Error {
   constructor(message: string, public status: number, public code?: string) {
@@ -42,7 +43,7 @@ export async function authorizeAdmin(request: Request): Promise<AdminContext> {
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const adminIds = new Set((process.env.SUPABASE_ADMIN_USER_IDS ?? "").split(",").map((id) => id.trim()).filter(Boolean));
-  if (!url || !anonKey || !serviceRoleKey || adminIds.size === 0) {
+  if (!url || !anonKey || !serviceRoleKey || (process.env.CMS_ACCESS_MODE !== "shared" && adminIds.size === 0)) {
     throw new AdminRequestError("The site admin is not configured on this server.", 503);
   }
 
@@ -53,7 +54,7 @@ export async function authorizeAdmin(request: Request): Promise<AdminContext> {
   const authClient = createClient(url, anonKey, options);
   const { data, error } = await authClient.auth.getUser(token);
   if (error || !data.user) throw new AdminRequestError("Your session has expired. Sign in again.", 401);
-  if (!adminIds.has(data.user.id)) throw new AdminRequestError("This account cannot access Arnaud’s site admin.", 403);
+  if (!await hasProjectAccess(token, data.user.id)) throw new AdminRequestError("This account cannot access Arnaud’s site admin.", 403);
 
   return { user: data.user, service: createClient(url, serviceRoleKey, options), serviceRoleKey };
 }
