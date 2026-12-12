@@ -13,7 +13,7 @@ journal posts, with private authoring rather than source-file editing.
   previews, explicit publication, Media, projects and Site settings. Admin-only
   shared Red Hat workspace controls retain native Payload editing/history.
   The compact masthead's **Account** menu contains View site, Appearance and Sign out;
-  native Payload account/logout and publication controls are unchanged.
+  the footer opens Dexter Young's portfolio in a separate tab.
 - Uploaded films or YouTube players, page palettes, opt-in music/colour chords,
   an image-sequence garment viewer and independently gated newsletter support.
 

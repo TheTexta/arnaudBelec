@@ -6,6 +6,7 @@ import config from "@payload-config";
 import { cmsEnabled, assertOrigin } from "@/lib/cms/session";
 import { importMap } from "./cms/importMap";
 import { nonPhotoFonts } from "@/app/non-photo-fonts";
+import { WorkspaceFooter } from "@/lib/shared-cms/react";
 import "@payloadcms/next/css";
 import "@/app/site-font.css";
 import "@/lib/shared-cms/workspace.css";
@@ -23,5 +24,8 @@ const serverFunction: ServerFunctionClient = async args => {
 
 export default function CmsLayout({ children }: { children: React.ReactNode }) {
   if (!cmsEnabled()) notFound();
-  return <RootLayout config={config} importMap={importMap} serverFunction={serverFunction} htmlProps={{ className: `${nonPhotoFonts} cms cms-admin` }}>{children}</RootLayout>;
+  return <RootLayout config={config} importMap={importMap} serverFunction={serverFunction} htmlProps={{ className: `${nonPhotoFonts} cms cms-admin` }}>
+    {children}
+    <WorkspaceFooter />
+  </RootLayout>;
 }

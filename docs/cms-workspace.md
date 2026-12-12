@@ -6,7 +6,9 @@ processing or playback enablement is included.
 ## Authoring
 
 `/cms` uses the supplied `lib/shared-cms/` Red Hat Text/Display fonts, workspace,
-controls, notices and theme helpers from release 1.1.0. Host adapters
+controls, notices and theme helpers from release 1.2.0. The Payload layout
+places `WorkspaceFooter` after the native editor, with a link to Dexter Young's
+portfolio in a new tab. Host adapters
 use supported Payload `header`, `beforeDashboard`, UI fields and array
 `RowLabel` customizations. Native navigation, Lexical, draft/autosave, version
 history, preview, Publish/Unpublish, stale-write protection and permissions remain.

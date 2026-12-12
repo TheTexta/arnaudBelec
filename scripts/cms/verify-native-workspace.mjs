@@ -30,6 +30,10 @@ try {
   await page.getByLabel("Password", { exact: true }).fill("local-fixture-only");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.getByRole("region", { name: "Editing guide" }).waitFor();
+  const credit = page.locator(".cms-footer a");
+  assert.equal(await credit.count(), 1);
+  assert.equal(await credit.getAttribute("href"), "https://dextery.dev/");
+  assert.equal(await credit.evaluate(link => link.getBoundingClientRect().top >= document.querySelector(".cms-workspace-guidance").getBoundingClientRect().bottom), true);
   const appearance = page.getByLabel("Appearance", { exact: true });
   const account = page.locator(".cms-toggle");
   // The dashboard can render before Payload has initialized its theme provider.

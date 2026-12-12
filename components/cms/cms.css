@@ -127,6 +127,7 @@
 .cms-admin :is(h1, h2, h3):not(:where(.cms-preview *, .site-page-palette *, .site-project-preview *)) { font-family: "CMS Display", var(--font-body); }
 .cms-admin .cms { --cms-canvas: var(--theme-bg); --cms-ink: var(--theme-text); --cms-muted: var(--theme-elevation-650); --cms-surface: var(--theme-elevation-100); }
 .cms .arnaud-workspace-header { min-height: auto; padding-bottom: 16px; color-scheme: inherit; }
+.cms-admin .cms-footer { margin-top: 2rem; }
 .cms-workspace-guidance { margin: 0 6px 32px; max-width: 75ch; }
 .cms-workspace-guidance ul { margin-block-start: 16px; }
 .cms-workspace-guidance li + li { margin-top: 12px; }
