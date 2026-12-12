@@ -127,6 +127,19 @@
 .cms-admin :is(h1, h2, h3):not(:where(.cms-preview *, .site-page-palette *, .site-project-preview *)) { font-family: "CMS Display", var(--font-body); }
 .cms-admin .cms { --cms-canvas: var(--theme-bg); --cms-ink: var(--theme-text); --cms-muted: var(--theme-elevation-650); --cms-surface: var(--theme-elevation-100); }
 .cms .arnaud-workspace-header { min-height: auto; padding-bottom: 16px; color-scheme: inherit; }
+/* The active tab names these lists. Keep native document titles and drawer navigation. */
+.cms-admin .cms-photographs .blog-heading-row h1,
+.cms-admin:has(.arnaud-collection-index) .template-default__wrap > :is(.collection-list--posts, .collection-list--media) .list-header__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.cms-admin:has(.arnaud-collection-index) .app-header__step-nav > span { display: none; }
 .cms-admin .cms-footer { margin-top: 2rem; }
 .cms-workspace-guidance { margin: 0 6px 32px; max-width: 75ch; }
 .cms-workspace-guidance ul { margin-block-start: 16px; }

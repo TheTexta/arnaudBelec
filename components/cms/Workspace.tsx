@@ -16,7 +16,8 @@ export function WorkspaceHeader() {
   const { theme, autoMode, setTheme } = useTheme();
   const pathname = usePathname();
   if (!user) return null;
-  return <Workspace title="Arnaud Belec" appearance={false} className="arnaud-workspace-header"
+  const collectionIndex = pathname === "/cms/collections/posts" || pathname === "/cms/collections/media";
+  return <Workspace title="Arnaud Belec" appearance={false} className={collectionIndex ? "arnaud-workspace-header arnaud-collection-index" : "arnaud-workspace-header"}
     account={<><select className="cms-theme" aria-label="Appearance" disabled={autoMode === undefined} value={autoMode === false ? theme : "system"} onChange={event => {
       const value = event.currentTarget.value;
       rememberTheme(document.documentElement, value);

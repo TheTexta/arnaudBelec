@@ -27,6 +27,9 @@ The selector uses the shared `.cms-theme` styling but still updates
 Payload's provider/cookie; the shared default appearance selector remains disabled
 to avoid competing controls. Native Payload account/logout controls, editor headings,
 document controls and publishing flows remain in the native shell.
+Photographs, Journal and Media use the active tab for the visible list title.
+The collection index suppresses the repeated breadcrumb label while retaining
+the dashboard link and all document-level breadcrumbs.
 
 The host no longer overrides masthead padding with Payload gutters. Do not add
 that override back: the compact masthead inset is independent of document gutters.
