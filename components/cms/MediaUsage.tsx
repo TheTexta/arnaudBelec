@@ -24,7 +24,7 @@ function Usage({ id }: { id: string }) {
     return () => request.abort();
   }, [id, revision]);
   return <div className="cms-media-usage" aria-busy={state.kind === "loading"}>
-    {state.kind === "loading" ? <Notice>Checking saved relationships and public visibility…</Notice>
+    {state.kind === "loading" ? <Notice>Checking usage…</Notice>
       : state.kind === "error" ? <Notice error>Usage could not be checked. Sign in again if needed, then retry.</Notice>
         : <MediaUsageSummary report={state.report} />}
     <Action disabled={state.kind === "loading"} onClick={() => { setState({ kind: "loading" }); setRevision(value => value + 1); }}>{state.kind === "error" ? "Retry usage check" : "Refresh usage"}</Action>
@@ -35,7 +35,7 @@ export function MediaUsageField() {
   const { id } = useDocumentInfo();
   return <section className="cms-media-usage-field" aria-label="Used in">
     <h3>Used in</h3>
-    {typeof id === "string" ? <Usage key={id} id={id} /> : <p>Finish saving this upload to check its saved relationships.</p>}
+    {typeof id === "string" ? <Usage key={id} id={id} /> : <p>Save to check usage.</p>}
   </section>;
 }
 

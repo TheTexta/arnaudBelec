@@ -10,14 +10,13 @@ import { cmsRequest } from "./request";
 type Review = { eligible: boolean; filename: string; blockers: string[]; originalFiles: number | null; derivativeFiles: number | null; plan: string | null };
 export function MediaLibraryGuidance() {
   return <div className="cms-media-usage">
-    <p>This library lists editor-managed image, audio and video uploads, including unused originals. Open an item for its saved uses, history and guarded deletion review.</p>
-    <p><Link href="/cms/photographs">Inspect photograph catalogue</Link> — catalogue originals are used by the photography archive. Catalogue removal is not unused-file cleanup and is not enabled here.</p>
+    <p>Manage catalogue images in <Link href="/cms/photographs">Photographs</Link>.</p>
   </div>;
 }
 
 export function MediaDeletionField() {
   const { id } = useDocumentInfo();
-  return typeof id === "string" ? <DeletionReview key={id} id={id} /> : <p>Save the upload before inspecting unused-file deletion.</p>;
+  return typeof id === "string" ? <DeletionReview key={id} id={id} /> : null;
 }
 
 function DeletionReview({ id }: { id: string }) {
@@ -51,18 +50,17 @@ function DeletionReview({ id }: { id: string }) {
   }
   return <section className="cms-media-usage" aria-label="Unused-file deletion">
     <h3>Unused-file deletion</h3>
-    <p>Only a complete, current check can authorize deletion. Any saved use, including private history, active jobs, unclear ownership or untracked derivatives blocks removal. Media visibility alone is not proof that a file is unused.</p>
-    <Action id={inspectionId} disabled={busy} onClick={inspect}>{pending ? "Checking…" : "Inspect unused-file deletion"}</Action>
+    <Action id={inspectionId} disabled={busy} onClick={inspect}>{pending ? "Checking…" : "Check if this file can be deleted"}</Action>
     {error && !isModalOpen(slug) ? <Notice error>{error}</Notice> : null}
     {review ? review.eligible ? <>
-      <p>Verified unused: <strong>{review.filename}</strong>. One original; no generated derivatives. All saved-content/history scopes and native relationship guards were checked. Confirmation expires after five minutes and is rechecked before removal.</p>
+      <p>Verified unused: <strong>{review.filename}</strong>. One original; no generated derivatives. Confirm within five minutes.</p>
       <Action disabled={busy} onClick={() => { setConfirmedFilename(review.filename); openModal(slug); }}>Delete unused file permanently…</Action>
-    </> : <div role="status"><p>Deletion blocked. No files have been removed.</p><ul>{review.blockers.map(reason => <li key={reason}>{reason}</li>)}</ul></div> : null}
+    </> : <div role="status"><p>Deletion blocked.</p><ul>{review.blockers.map(reason => <li key={reason}>{reason}</li>)}</ul></div> : null}
     {isModalOpen(slug) ? <Modal slug={slug} className="confirmation-modal" closeOnBlur={false} focusTrapOptions={{ setReturnFocus: previous => previous?.isConnected ? previous : document.getElementById(inspectionId) || false }} aria-labelledby={`${slug}-heading`} aria-describedby={`${slug}-description`}>
       <div className="confirmation-modal__wrapper">
         <div className="confirmation-modal__content">
           <h2 id={`${slug}-heading`}>Permanently delete this unused file?</h2>
-          <p id={`${slug}-description`}>Delete <strong>“{confirmedFilename}”</strong>, its verified original bytes and its Media record? No generated derivatives were found. This cannot be undone. Catalogue photographs and other uploads are not included.</p>
+          <p id={`${slug}-description`}>Delete the original file <strong>“{confirmedFilename}”</strong> and its Media record? This cannot be undone.</p>
           {error ? <p role="alert">{error}</p> : null}
         </div>
         <div className="confirmation-modal__controls">

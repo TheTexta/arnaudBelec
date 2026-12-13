@@ -62,7 +62,7 @@ reservation prevents them later becoming saved uses of a removed original.
 
 ## Confirmation and transaction/storage boundary
 
-1. **Inspect unused-file deletion** issues an authenticated, private/no-store
+1. **Check if this file can be deleted** issues an authenticated, private/no-store
    inspection. Eligible results identify the filename, one original, zero derived
    files and a five-minute HMAC-signed plan bound to this Media ID/current user,
    full native metadata fingerprint, R2 account endpoint and bucket fingerprint,

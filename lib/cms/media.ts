@@ -39,7 +39,7 @@ export async function verifyOriginal(source: AsyncIterable<Uint8Array>, claimedS
 export const Media: CollectionConfig = {
   slug: "media", labels: { singular: "Media item", plural: "Media" },
   disableDuplicate: true, disableBulkDelete: true,
-  admin: { useAsTitle: "filename", defaultColumns: ["filename", "usage", "mimeType", "updatedAt"], components: { beforeList: ["/components/cms/MediaDeletion#MediaLibraryGuidance"] }, description: "Private originals. Files become anonymously readable only while referenced by a published Journal post, project or Site settings. Homepage selections stay private until Site settings are published. To replace a file, upload a new original." },
+  admin: { useAsTitle: "filename", defaultColumns: ["filename", "usage", "mimeType", "updatedAt"], components: { beforeList: ["/components/cms/MediaDeletion#MediaLibraryGuidance"] }, description: "Files are public only while in use on the live site. To replace a file, upload a new one." },
   endpoints: [{ path: "/:id/usage", method: "get", handler: mediaUsageEndpoint }, { path: "/:id/deletion-review", method: "get", handler: mediaDeletionReview }, { path: "/:id/delete-unused", method: "post", handler: mediaDeleteUnused }],
   upload: {
     disableLocalStorage: true, filesRequiredOnCreate: true,
@@ -103,7 +103,7 @@ export const Media: CollectionConfig = {
   fields: [
     { name: "unusedFileDeletion", type: "ui", admin: { disableListColumn: true, components: { Field: "/components/cms/MediaDeletion#MediaDeletionField" } } },
     { name: "usage", type: "ui", label: "Used in", admin: { disableListColumn: false, components: { Field: "/components/cms/MediaUsage#MediaUsageField", Cell: "/components/cms/MediaUsage#MediaUsageCell" } } },
-    { name: "alt", type: "text", maxLength: 500, admin: { description: "Describe the image for people who cannot see it. Required before publishing images." } },
+    { name: "alt", type: "text", maxLength: 500, admin: { description: "Describe the image for screen readers. Required to publish." } },
     { name: "caption", type: "textarea", maxLength: 1000 },
     { name: "verified", type: "checkbox", defaultValue: false, admin: { readOnly: true, position: "sidebar" } },
     { name: "sha256", type: "text", access: { read: admin }, admin: { readOnly: true, position: "sidebar" } },

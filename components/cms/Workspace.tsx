@@ -34,15 +34,14 @@ export function WorkspaceHeader() {
 
 export function WorkspaceGuidance({ expansionEnabled = false }: { expansionEnabled?: boolean }) {
   return <section className="cms-workspace-guidance" aria-label="Editing guide">
-    <h2>Publish deliberately</h2>
-    <Notice>Drafts and autosaves stay private. Preview your changes, then use Payload’s Publish control. Saved versions remain available in each editor.</Notice>
+    <Notice>Drafts and autosaves stay private until you publish.</Notice>
     <ul>
       {expansionEnabled ? <>
-        <li><Link href="/cms/collections/videos">Videos</Link>: choose an uploaded film or YouTube; changing source retains the original.</li>
-        <li><Link href="/cms/collections/fashion-projects">Fashion projects</Link>: select a cover, then arrange gallery images and garment frames.</li>
-        <li><Link href="/cms/globals/site-settings">Site settings</Link>: edit homepage covers and Video page order. Publish settings separately from projects.</li>
+        <li><Link href="/cms/collections/videos">Videos</Link></li>
+        <li><Link href="/cms/collections/fashion-projects">Fashion projects</Link></li>
+        <li><Link href="/cms/globals/site-settings">Site settings</Link>: publish homepage covers and video order separately.</li>
       </> : null}
-      <li><Link href="/cms/collections/media">Media</Link>: check visibility and usage before changing published references. Uploading alone does not publish a file.</li>
+      <li><Link href="/cms/collections/media">Media</Link></li>
     </ul>
   </section>;
 }

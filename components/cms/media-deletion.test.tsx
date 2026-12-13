@@ -51,13 +51,13 @@ test("Media inspection is explicit, labels catalogue retention, blocks incomplet
     await act(async () => { root.render(<><MediaLibraryGuidance /><MediaDeletionField /></>); });
     assert.equal(calls.length, 0, "Library/field mount must not scan storage");
     assert.equal(target.querySelector("a")?.getAttribute("href"), "/cms/photographs");
-    assert.match(target.textContent ?? "", /Catalogue removal is not unused-file cleanup/);
-    await act(async () => { find("Inspect unused-file deletion").click(); });
+    assert.match(target.textContent ?? "", /Manage catalogue images in Photographs/);
+    await act(async () => { find("Check if this file can be deleted").click(); });
     assert.match(target.textContent ?? "", /Deletion blocked/);
     assert.match(target.textContent ?? "", /Saved history is incomplete/);
     assert.equal(find("Delete unused file permanently…"), undefined);
     eligible = true;
-    await act(async () => { find("Inspect unused-file deletion").click(); });
+    await act(async () => { find("Check if this file can be deleted").click(); });
     assert.match(target.textContent ?? "", /One original; no generated derivatives/);
     fixture.modified = true;
     await act(async () => { root.render(<><MediaLibraryGuidance /><MediaDeletionField /></>); });
@@ -81,7 +81,7 @@ test("Media inspection is explicit, labels catalogue retention, blocks incomplet
     assert.deepEqual(fixture.routes, []);
     await act(async () => { find("Keep file").click(); });
     failure = false;
-    await act(async () => { find("Inspect unused-file deletion").click(); });
+    await act(async () => { find("Check if this file can be deleted").click(); });
     await act(async () => { find("Delete unused file permanently…").click(); });
     await act(async () => { find("Permanently delete unused file").click(); });
     const post = calls.find(call => call.init?.method === "POST")!;

@@ -100,7 +100,7 @@ export default function AdminPanel() {
 
   return (
     <section className="photo-admin">
-        <div className="blog-heading-row"><div><h1>Photographs</h1><p className="blog-muted">Upload photographs and prepare their titles, descriptions and ordering.</p></div><Link href="/" className="blog-button" onClick={confirmNavigation}>View photographs</Link></div>
+        <div className="blog-heading-row"><h1>Photographs</h1><Link href="/" className="blog-button" onClick={confirmNavigation}>View photographs</Link></div>
         {message && <p role="alert" className="blog-notice blog-error">{message}</p>}
           <div className="space-y-8">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -114,9 +114,7 @@ export default function AdminPanel() {
               </label>
             </div>
 
-            {entries.length === 0 ? (
-              <p className="blog-empty">Choose photographs to prepare an upload.</p>
-            ) : (
+            {entries.length > 0 && (
               <div className="space-y-5">
                 {entries.map((entry) => (
                   <section key={entry.id} className="photo-upload-entry">

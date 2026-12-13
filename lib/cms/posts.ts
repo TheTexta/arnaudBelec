@@ -106,7 +106,7 @@ export const Posts: CollectionConfig = {
       admin: { description: "Generated for drafts when blank. Fixed after first publication." } },
     { name: "excerpt", type: "textarea", maxLength: 500 },
     { name: "body", type: "richText", required: true },
-    { name: "editRevision", type: "number", defaultValue: 0, required: true, access: { read: admin }, admin: { readOnly: true, position: "sidebar", description: "Native journal revision; prevents stale editor saves." } },
+    { name: "editRevision", type: "number", defaultValue: 0, required: true, access: { read: admin }, admin: { readOnly: true, position: "sidebar" } },
     { name: "firstPublishedAt", type: "date", admin: { readOnly: true, position: "sidebar" } },
     { name: "mediaReferences", type: "relationship", relationTo: "media", hasMany: true, hidden: true, access: { read: admin } },
   ],

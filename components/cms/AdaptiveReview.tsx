@@ -33,15 +33,14 @@ export function AdaptiveReviewPanel({ id }: { id: string | null }) {
   }
   return <section className="cms-editor-guidance cms-adaptive-evidence" aria-label="Adaptive pilot review" aria-busy={state === "loading"}>
     <h3>Adaptive pilot review</h3>
-    <p>Check the saved, published primary film only. This reads metadata, not master bytes. It does not prepare playback, change publication or enable the pilot.</p>
-    {!id ? <p>Save this Video first. Only a published uploaded MP4 can be a candidate.</p> : null}
+    <p>{!id ? "Save this Video first. " : ""}Checks published MP4 metadata only. Playback won’t change.</p>
     <Action disabled={!id || state === "loading"} onClick={() => void review()}>{state === "loading" ? "Checking metadata…" : "Review published film metadata"}</Action>
     {state === "error" ? <Notice error>Metadata could not be checked. Sign in again if needed, then retry.</Notice> : null}
     {report ? <>
-      <Notice>{report.eligibleForMetadataReview ? "Metadata candidate only. Full-byte verification, codec probing and separate owner approval are still required." : "Not a metadata candidate."}</Notice>
+      <Notice>{report.eligibleForMetadataReview ? "Metadata candidate only. Verify the file and codec and get owner approval before processing." : "Not a metadata candidate."}</Notice>
       {report.denials.length ? <ul>{report.denials.map(reason => <li key={reason}>{reason.replaceAll("-", " ")}</li>)}</ul> : null}
-      <p>Checked {report.checkedAt}. Unsaved edits and private drafts were not reviewed. Refresh after publication or source changes.</p>
-      {report.evidence ? <><Action onClick={saveEvidence}>Save private operator evidence</Action><p className="cms-note">Contains private source identity and checksum, not credentials. Keep out of Git. Evidence expires after 15 minutes and never authorizes source reads, processing or publication.</p></> : null}
+      <p>Checked {report.checkedAt}. Refresh after publishing changes.</p>
+      {report.evidence ? <><Action onClick={saveEvidence}>Save private operator evidence</Action><p className="cms-note">Private file details. Keep out of Git. Expires in 15 minutes and grants no access.</p></> : null}
     </> : null}
   </section>;
 }

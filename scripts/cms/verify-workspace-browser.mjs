@@ -276,7 +276,7 @@ try {
     await page.waitForFunction(() => window.fixtureRoutes.includes("/cms/collections/posts"));
     assert.equal(postRequests.length, 2);
     await renderDeletion();
-    const inspect = page.getByRole("button", { name: "Inspect unused-file deletion", exact: true });
+    const inspect = page.getByRole("button", { name: "Check if this file can be deleted", exact: true });
     await inspect.click();
     const fileAction = page.getByRole("button", { name: "Delete unused file permanently…", exact: true });
     await fileAction.focus(); await page.keyboard.press("Space");
@@ -301,7 +301,7 @@ try {
     assert.equal(await confirmFile.isDisabled(), true);
     assert.deepEqual(mediaRequests[0], { confirm: true, filename: mediaFilename, plan: "synthetic-signed-plan" });
     await keepFile.click();
-    await page.waitForFunction(() => document.activeElement?.textContent === "Inspect unused-file deletion");
+    await page.waitForFunction(() => document.activeElement?.textContent === "Check if this file can be deleted");
     mediaMode = "success";
     await inspect.click(); await fileAction.click(); await fileDialog.waitFor();
     await confirmFile.focus(); await page.keyboard.press("Enter");

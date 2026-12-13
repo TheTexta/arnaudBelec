@@ -61,7 +61,7 @@ async function inspect(req: PayloadRequest, id: string) {
 export async function mediaDeletionReview(req: PayloadRequest) {
   try {
     const { id, actor } = identity(req);
-    if (!enabled()) return Response.json({ eligible: false, filename: "", blockers: ["Unused-file deletion is disabled. Existing Media and photograph catalogue inspection remain available."], plan: null }, { headers });
+    if (!enabled()) return Response.json({ eligible: false, filename: "", blockers: ["File deletion is disabled."], plan: null }, { headers });
     const review = await inspect(req, id);
     return Response.json({
       eligible: Boolean(review.manifest), filename: review.filename, blockers: review.blockers,

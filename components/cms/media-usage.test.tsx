@@ -26,7 +26,7 @@ test("usage summary clearly separates visibility, draft/history, incomplete cove
   assert.match(html, /Latest saved draft/);
   assert.match(html, /&lt;script&gt;title&lt;\/script&gt;/);
   assert.doesNotMatch(html, /<script>|safe to delete|unused|not used/i);
-  assert.match(html, /not a deletion or retention assessment/);
+  assert.match(html, /doesn’t approve deletion/);
   assert.match(html, /Unsaved edits, external links/);
   assert.match(html, /60 seconds/);
   value.visibility = "unknown";
@@ -47,7 +47,7 @@ test("empty and unverified summaries avoid claiming no use or that history can b
   const value = report(); value.usage = []; value.verified = false;
   const html = renderToStaticMarkup(<MediaUsageSummary report={value} />);
   assert.match(html, /not verified/);
-  assert.match(html, /No matching saved relationships found in the completed checks/);
+  assert.match(html, /No saved uses found in the sections checked/);
   assert.doesNotMatch(html, /safe to delete|unused|not used/i);
 });
 
@@ -111,7 +111,7 @@ test("actual client UI is on-demand in the library, refreshes authenticated chec
       return Response.json({ ...original, mediaId: otherId, usage: [] });
     };
     await act(async () => { root.render(<MediaUsageField />); });
-    assert.match(target.textContent ?? "", /Checking saved relationships/);
+    assert.match(target.textContent ?? "", /Checking usage/);
     const oldRequest = calls.at(-1)!;
     await act(async () => {
       root.render(<MediaUsageCell {...props(otherId)} />);

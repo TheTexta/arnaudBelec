@@ -25,9 +25,9 @@ export async function validateVideoPage(value: unknown, req: PayloadRequest) {
   if (found.docs.length !== ids.length) throw new APIError("Every featured and ordered video must currently be published. Remove unavailable selections before publishing settings.", 400);
 }
 
-export const videoPageField: GroupField = { name: "videoPage", type: "group", label: "Video page", admin: { description: "The featured video appears first, followed by manual order and remaining published videos. Save a draft, preview, then Publish Site settings to release all settings together." }, fields: [
+export const videoPageField: GroupField = { name: "videoPage", type: "group", label: "Video page", admin: { description: "Publishing Site settings applies all changes together." }, fields: [
   { name: "heading", type: "text", maxLength: 200 },
   { name: "intro", type: "textarea", maxLength: 5000 },
-  { name: "featuredVideo", type: "relationship", relationTo: "videos", filterOptions: { _status: { equals: "published" } }, admin: { description: "Optional first project. Its project cover is edited in Videos. It appears only once, even if also selected below." } },
-  { name: "orderedVideos", label: "Video display order", dbName: "video_order", type: "array", maxRows: 100, admin: { description: "Drag rows into display order after the featured project. Unselected published videos follow automatically. Removing a row does not unpublish the project.", components: { RowLabel: "/components/cms/ProjectWorkflow#VideoOrderLabel" } }, fields: [{ name: "video", type: "relationship", relationTo: "videos", required: true, filterOptions: { _status: { equals: "published" } } }] },
+  { name: "featuredVideo", type: "relationship", relationTo: "videos", filterOptions: { _status: { equals: "published" } }, admin: { description: "Appears first, once. Edit its cover in Videos." } },
+  { name: "orderedVideos", label: "Video display order", dbName: "video_order", type: "array", maxRows: 100, admin: { description: "Drag to reorder. Videos you leave out stay published and appear last.", components: { RowLabel: "/components/cms/ProjectWorkflow#VideoOrderLabel" } }, fields: [{ name: "video", type: "relationship", relationTo: "videos", required: true, filterOptions: { _status: { equals: "published" } } }] },
 ] };
