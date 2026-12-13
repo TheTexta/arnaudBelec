@@ -1,9 +1,9 @@
-const nativeVideoPath = /^\/api\/cms\/media\/file\/[^/?#]+$/;
+const videoPath = /^(?:\/api\/cms\/media\/file\/[^/?#]+|\/blog\/media\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
 
 export function renewedVideoSource(source: string, attempt: number): string | null {
   // Never renew currentSrc: it may be an expiring storage capability. Only the
   // original same-origin, access-controlled application URL may mint another.
-  if (!nativeVideoPath.test(source) || !Number.isSafeInteger(attempt) || attempt < 1) return null;
+  if (!videoPath.test(source) || !Number.isSafeInteger(attempt) || attempt < 1) return null;
   return `${source}?video-retry=${attempt}`;
 }
 

@@ -24,9 +24,11 @@ const fields = (data: MediaRow, names: string[]) => {
   if (Object.keys(data).some(name => !names.includes(name))) throw new MediaError("Originals are immutable. Only the image description and caption can be edited.", 400);
 };
 function secret(env: NodeJS.ProcessEnv) {
-  // Retain the configured server-only secret during the platform replacement.
-  if (!env.PAYLOAD_SECRET || env.PAYLOAD_SECRET.length < 32) throw new MediaError("Media receipt signing is not configured.", 503);
-  return env.PAYLOAD_SECRET;
+  // Domain-separated from storage signatures. Rotating Arnaud's private R2
+  // credential also invalidates outstanding upload receipts.
+  const key = env.R2_SECRET_ACCESS_KEY;
+  if (!key || key.length < 32) throw new MediaError("Media receipt signing is not configured.", 503);
+  return createHmac("sha256", key).update("arnaudbelec-staging:cms:receipt-key:v1").digest();
 }
 function sign(receipt: Receipt, env: NodeJS.ProcessEnv) {
   const encoded = Buffer.from(JSON.stringify(receipt)).toString("base64url");
@@ -200,7 +202,7 @@ export function createMediaService({ db, storage, editor, env = process.env }: D
       const { rows } = await db.query(`SELECT m.*, (${liveMediaClause(expansionEnabled(env))}) AS public_allowed
         FROM arnaud_cms.media m WHERE m.${column} = $1${column === "id" ? "::uuid" : ""} AND m.verified = true`, [value]);
       const row = rows[0];
-      if (!row || (row.public_allowed !== true && !await editor(request))) {
+      if (!row || ((column === "id" || row.public_allowed !== true) && !await editor(request))) {
         return new Response(null, { status: 404, headers: MEDIA_HEADERS });
       }
       if (typeof row.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(row.sha256) ||

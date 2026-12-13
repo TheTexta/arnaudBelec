@@ -27,10 +27,10 @@ const settings: Field[] = [
   ["videoPage.featuredVideo", "video_page_featured_video_id"],
 ];
 export const tables = {
-  posts: { main: "posts", versions: "_posts_v", fields: [...common, ...palette], relationships: ["mediaReferences"], lockColumn: "posts_id" },
-  videos: { main: "videos", versions: "_videos_v", fields: [...project, ["videoSource", "video_source"], ["youtubeUrl", "youtube_url"]] as Field[], relationships: ["gallery", "turntableFrames", "mediaReferences"], lockColumn: "videos_id" },
-  "fashion-projects": { main: "fashion_projects", versions: "_fashion_projects_v", fields: [...project, ...palette], relationships: ["gallery", "turntableFrames", "mediaReferences"], lockColumn: "fashion_projects_id" },
-  "site-settings": { main: "site_settings", versions: "_site_settings_v", fields: settings, relationships: ["mediaReferences"], lockColumn: null },
+  posts: { main: "posts", versions: "_posts_v", fields: [...common, ...palette], relationships: ["mediaReferences"] },
+  videos: { main: "videos", versions: "_videos_v", fields: [...project, ["videoSource", "video_source"], ["youtubeUrl", "youtube_url"]] as Field[], relationships: ["gallery", "turntableFrames", "mediaReferences"] },
+  "fashion-projects": { main: "fashion_projects", versions: "_fashion_projects_v", fields: [...project, ...palette], relationships: ["gallery", "turntableFrames", "mediaReferences"] },
+  "site-settings": { main: "site_settings", versions: "_site_settings_v", fields: settings, relationships: ["mediaReferences"] },
 } as const;
 
 export const settingsArrays = [

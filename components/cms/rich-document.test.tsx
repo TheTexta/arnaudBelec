@@ -107,8 +107,8 @@ test("public renderer keeps visual wrappers, semantic formatting, populated link
     media("video/mp4", "/api/cms/media/file/film.mp4", "Film caption"),
     media("audio/mpeg", "/api/cms/media/file/audio.mp3", "Audio caption"),
   ]);
-  const html = renderToStaticMarkup(<BlogContent body={body} />);
-  assert.match(html, /class="journal-content"><div class="payload-richtext">/);
+  const html = renderToStaticMarkup(<BlogContent body={body} preview />);
+  assert.match(html, /class="journal-content"><div>/);
   assert.match(html, /<h2>A &lt;heading&gt;<\/h2>/);
   assert.match(html, /<strong>Strong<\/strong>/);
   assert.match(html, /<em>Italic<\/em>/);
@@ -116,7 +116,7 @@ test("public renderer keeps visual wrappers, semantic formatting, populated link
   assert.match(html, /href="\/blog\/%C3%A9t%C3%A9%20%26%20notes"/);
   assert.match(html, /rel="noopener noreferrer"/);
   assert.match(html, /<blockquote>/);
-  assert.match(html, /<ol start="3">/);
+  assert.match(html, /<ol class="list-number" start="3">/);
   assert.match(html, /src="\/blog\/media\//);
   assert.match(html, /loading="lazy" decoding="async" referrerPolicy="no-referrer"/);
   assert.match(html, /<video .*preload="metadata"/);
@@ -133,7 +133,7 @@ test("public renderer escapes text and captions and never applies stored HTML, e
     block("heading", [text("Invalid heading")], { tag: "script" }),
     block("unknown-html", [text("Readable unknown children")], { html: "<script>attack()</script>" }),
   ]);
-  const html = renderToStaticMarkup(<BlogContent body={body} />);
+  const html = renderToStaticMarkup(<BlogContent body={body} preview />);
   assert.doesNotMatch(html, /<script>|javascript:|evil\.example|onclick=|background:/i);
   assert.match(html, /&lt;script&gt;attack\(\)&lt;\/script&gt;/);
   assert.match(html, /&lt;script&gt;caption&lt;\/script&gt;/);

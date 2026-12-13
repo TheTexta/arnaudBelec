@@ -35,6 +35,11 @@ dependency or build plugin.
   work until their short expiry. Deleting uploaded files is disabled.
   `ARNAUD_BLOG_UPLOADS_ENABLED` gates new private uploads. Keep the existing
   staging CORS and R2 credentials scoped to Arnaud.
+  `POST /api/cms/media/prepare` returns a ten-minute non-overwriting PUT and
+  a six-hour receipt bound to the editor and bucket. `POST /api/cms/media/commit`
+  verifies the stored bytes and registers the file idempotently. Receipt keys
+  are derived from Arnaud’s server-only R2 secret. Finish outstanding uploads
+  before rotating that credential.
 
 ## Verification and cutover
 

@@ -1,5 +1,7 @@
 # Authenticated Media usage and visibility
 
+> Historical implementation. See [Custom CMS](custom-cms.md) for current access and testing.
+
 **Local source, 2026-12-12; not deployed.** Native Payload's Media editor now
 contains a read-only **Used in** section. The Media library's **Used in** column
 opens **Check visibility and usage** on demand; it does not scan each visible

@@ -1,4 +1,5 @@
 import type { Doc, Kind } from "@/lib/cms/model";
+import { defaultSiteSettings } from "@/lib/site/types";
 
 export const labels: Record<Kind, string> = {
   posts: "Journal",
@@ -59,7 +60,8 @@ export function fingerprint(kind: Kind, doc: Doc) {
 
 export function newDocument(kind: Kind): Doc {
   return kind === "site-settings"
-    ? { id: "site-settings", editRevision: 0, isLive: false, _status: "draft" }
+    ? { ...defaultSiteSettings, videoPage: { heading: "Video", intro: "", orderedVideos: [] },
+        id: "site-settings", editRevision: 0, isLive: false, _status: "draft" }
     : { title: "Untitled", slug: "", excerpt: "", body: null, editRevision: 0, isLive: false, _status: "draft" };
 }
 

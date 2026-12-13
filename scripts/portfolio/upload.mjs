@@ -72,9 +72,15 @@ export async function saveDocument(request, collection, action, id, revision, da
 export async function nativeInventory(session) {
   const request = api(session), result = {};
   for (const collection of collections) {
-    const { data } = await request(collection === "media" ? "/api/cms/media" : `/api/cms/documents/${collection}`);
-    assert.ok(Array.isArray(data?.docs) && !data.hasNextPage);
-    result[collection] = data.docs;
+    const docs = [];
+    for (let page = 1; ; page++) {
+      assert.ok(page <= 20, "Unexpected inventory pagination.");
+      const { data } = await request(collection === "media" ? `/api/cms/media?limit=100&page=${page}` : `/api/cms/documents/${collection}`);
+      assert.ok(Array.isArray(data?.docs));
+      docs.push(...data.docs);
+      if (!data.hasNextPage) break;
+    }
+    result[collection] = docs;
   }
   return result;
 }
@@ -199,7 +205,7 @@ async function verifyOriginal(session, record, expected, newlyCreated) {
   assert.match(response.headers.get("cache-control") || "", /private/);
   assert.match(response.headers.get("cache-control") || "", /no-store/);
   const location = response.headers.get("location");
-  assert.equal(originalKey(location), `journal-native/${record.uploadIdentity}/${record.filename}`);
+  assert.equal(originalKey(location), `journal-native/${record._objectKey ?? record.uploadIdentity}/${record.filename}`);
   const full = await fetch(location, { redirect: "error", signal: AbortSignal.timeout(180000) });
   assert.equal(full.status, 200);
   const sum = createHash("sha256"); let size = 0;
@@ -258,21 +264,22 @@ export async function applyUploadPlan(planPath, confirmation, sessionDirectory) 
     await requireNoPendingReceipt(sessionDirectory);
     record = { assetId: media.assetId, sha256: media.sha256, bytes: media.bytes, state: "signing" };
     journal.media.push(record); await checkpoint();
-    const { data: signed } = await request("/api/cms/storage-s3-generate-signed-url", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ collectionSlug: "media", filename: basename(media.file), filesize: media.bytes, mimeType: media.mimeType }) });
+    const { data: ticket } = await request("/api/cms/media/prepare", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ filename: basename(media.file), size: media.bytes, mimeType: media.mimeType }) });
+    const signed = ticket.upload;
+    assert.equal(signed.method, "PUT");
     assert.ok(Object.entries(signed.headers || {}).some(([key, value]) => key.toLowerCase() === "if-none-match" && value === "*"), "Native upload must remain non-overwriting.");
-    record.filename = signed.filename; record.key = originalKey(signed.url); record.state = "signed";
+    record.filename = ticket.file.filename; record.key = originalKey(signed.url); record.state = "signed";
+    assert.equal(record.key, `journal-native/${ticket.file.id}/${record.filename}`);
     const receiptPath = join(sessionDirectory, "pending-upload-receipt.private.json");
-    await writeJSON(receiptPath, { filename: signed.filename, size: media.bytes, mimeType: media.mimeType, clientUploadContext: signed.clientUploadContext });
+    await writeJSON(receiptPath, { ...ticket.file, receipt: ticket.receipt });
     await checkpoint();
     const put = await fetch(signed.url, { method: "PUT", headers: signed.headers, body: source, redirect: "error", signal: AbortSignal.timeout(180000) });
     await put.arrayBuffer(); assert.equal(put.status, 200, "Native original transfer failed; retain and reconcile its receipt.");
     record.state = "uploaded"; await checkpoint();
-    const form = new FormData();
-    form.set("_payload", JSON.stringify({ alt: media.alt, caption: media.caption }));
-    form.set("file", JSON.stringify({ collectionSlug: "media", filename: signed.filename, size: media.bytes, mimeType: media.mimeType, clientUploadContext: signed.clientUploadContext }));
-    const created = await request("/api/cms/media?depth=0", { method: "POST", body: form });
-    assert.equal(created.status, 201);
+    const created = await request("/api/cms/media/commit", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ receipt: ticket.receipt, alt: media.alt, caption: media.caption }) });
     const doc = created.data.doc;
+    assert.equal(doc.id, ticket.file.id);
     record.id = doc.id; record.state = "registered"; await checkpoint();
     assert.ok(doc.verified && doc.sha256 === media.sha256 && doc.filesize === media.bytes && doc.mimeType === media.mimeType, "Native server byte verification mismatch.");
     assert.equal(record.key, `journal-native/${doc.uploadIdentity}/${doc.filename}`);

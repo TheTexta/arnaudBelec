@@ -282,34 +282,27 @@ Spotify interface chrome. Its authority is `components/site/site.css`,
 `components/site-effects/`. Surface composition and evidence belong to
 `.impeccable/surfaces/site-expansion.md`.
 
-### Native admin exception — 2026-11-04
+### Custom CMS
 
-**Workspace extension — 2026-12-12:** native `/cms` now uses the supplied shared
+`/cms` uses the shared Dexter workspace with the supplied
 Red Hat Text operating face (16px/1.5), Red Hat Display headings, monochrome
 tokens and square shared controls/navigation. This admin-only exception wins over
 the earlier P22 CMS typography notes. Public pages, public-style private previews
-and CMS-disabled administration keep their incumbent identity. Payload owns
-editor/drawer/version layout, permissions and save/publication controls. Theme
-adapters retain its provider/cookie and live System behavior while sharing
-remembered manual workspace preferences. Source: `lib/shared-cms/`,
-`components/cms/Workspace.tsx`, `components/cms/cms.css`; authoring and synthetic
-browser limits: `docs/cms-workspace.md`. No public design system is replaced.
+and CMS-disabled administration keep their incumbent identity. Source:
+`lib/shared-cms/`, `components/cms/Studio.tsx`, `components/cms/cms.css`;
+authoring and verification: `docs/custom-cms.md`.
 
 The owner selected the Dexter/Elliot admin direction for `/cms`: black and white,
-neutral-grey hierarchy, square controls and restrained native Payload composition.
+neutral-grey hierarchy, square controls and a compact editor.
 This supersedes the warm admin styling described in the historical sections below,
 but not the public journal or private article-preview appearance. Frontmatter's
 warm palette remains the journal/preview palette, not a CMS token source.
 
-Native admin uses white (`#fff`) with black (`#000`) text in Light, black (`#000`)
-with neutral light text (`#ebebeb`) in Dark, and Payload's neutral elevation ramp
-for fields, rules, secondary copy and state surfaces. Nunito Sans remains the
-compact operating face; Jost remains part of the article-preview identity. Buttons
-and inputs are square, with monochrome selection/caret/focus and clear status text.
+Use the workspace tokens for fields, rules, secondary copy and state surfaces.
+Buttons and inputs are square, with monochrome selection/caret/focus and clear status text.
 Media content keeps its original colours. No decorative gradients, cards or motion
-are added. The native account theme setting defaults to Automatic (live system
-preference) and retains remembered Light/Dark overrides. Source authority:
-`components/cms/cms.css`, `components/cms/SystemTheme.tsx` and `lib/cms/theme.ts`.
+are added. The account appearance defaults to the live system preference
+and retains remembered Light/Dark overrides.
 The public photograph routes and CMS-disabled photography admin are unchanged.
 
 The remaining sections record the black-and-tan journal/preview system and its

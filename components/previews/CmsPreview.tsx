@@ -6,7 +6,7 @@ import { hydrateDocuments } from "@/lib/site/content";
 import { getPublicProjects, toPublicProject, toPublicSiteSettings } from "@/lib/site/public";
 import { pagePalette } from "@/lib/site/page-palette";
 import type { PublicMedia } from "@/lib/site/types";
-import BlogContent from "@/components/site/BlogContent";
+import BlogContent from "@/app/blog/content";
 import { ProjectDetail } from "@/components/site/ProjectDetail";
 import { ProjectIndex } from "@/components/site/ProjectIndex";
 import { PalettePreview } from "@/components/site/PalettePreview";

@@ -56,7 +56,7 @@ export default function DocumentEditor({ kind, id, history, versionId, expansion
         <p>{history ? title : publicState}</p></div>
       <div className="cms-actions">
         {editor.id ? <a href={`${path}/versions`} className="cms-action" aria-current={history ? "page" : undefined}>Version history</a> : null}
-        {editor.id && !editor.dirty && !working && !blocked ? <a className="cms-action" target="_blank" rel="noopener noreferrer" href={previewPath(kind, editor.id)}>Private preview</a>
+        {editor.id && editor.saved.versionId && !editor.dirty && !working && !blocked && !history ? <a className="cms-action" target="_blank" rel="noopener noreferrer" href={previewPath(kind, editor.id)}>Private preview</a>
           : <span className="cms-note">Save changes to preview.</span>}
       </div>
     </header>
@@ -94,7 +94,7 @@ export default function DocumentEditor({ kind, id, history, versionId, expansion
           {editor.saved.isLive ? <Action disabled={working || blocked || editor.dirty} onClick={() => setReview("unpublish")}>Unpublish…</Action> : null}
         </div>
       </div>
-      <p className="cms-note">Drafts autosave after a pause. Only Publish changes the live site.{editor.saved.isLive ? " Saving a draft leaves the published version unchanged." : ""}</p>
+      <p className="cms-note">Drafts autosave privately. Publish to update the site.</p>
       <DocumentFields kind={kind} doc={editor.doc} onChange={editor.change} disabled={locked || Boolean(review)} expansion={expansion} recordKey={`${kind}/${id || "new"}`} />
       <section className="cms-studio-section cms-studio-metadata" aria-label="Document information">
         <h2>Document information</h2><dl><dt>Status</dt><dd>{publicState}</dd><dt>Saved revision</dt><dd>{String(editor.saved.editRevision ?? 0)}</dd>

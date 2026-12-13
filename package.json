@@ -55,6 +55,7 @@
     "@lexical/react": "0.50.0",
     "@lexical/rich-text": "0.50.0",
     "@lexical/selection": "0.50.0",
+    "@lexical/utils": "0.50.0",
     "@supabase/supabase-js": "2.112.4",
     "exif-reader": "2.0.3",
     "file-type": "21.3.4",

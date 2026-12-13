@@ -28,5 +28,5 @@ export default async function Page({ params, searchParams }: Props) {
     if (!expansion && view !== "preview") notFound();
     return <CmsPreview view={view} query={await searchParams} />;
   }
-  return <Studio segments={segments} expansion={expansion} email={user.email} userId={user.id} />;
+  return <Studio segments={segments} expansion={expansion} email={user.email} userId={user.id} expiresAt={user.exp} />;
 }

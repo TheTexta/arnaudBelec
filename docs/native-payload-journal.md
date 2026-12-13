@@ -1,5 +1,8 @@
 # Native Payload journal
 
+> Historical release and storage evidence. The [custom CMS](custom-cms.md)
+> now operates directly on these tables. Do not replay the old reset or cutover.
+
 ## Status
 
 **Scoped category follow-up (2026-11-06):** production now runs

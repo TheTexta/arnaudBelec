@@ -38,6 +38,14 @@ const ready = new Promise((resolve, reject) => {
 const checks = [];
 try {
   await ready;
+  for (const path of ["/api/cms/documents/posts", "/api/cms/documents/site-settings", "/api/cms/media", "/api/cms/media/file/example.jpg", "/api/cms/photographs"]) {
+    for (const method of ["GET", "POST"]) {
+      const response = await fetch(`http://127.0.0.1:${port}${path}`, { method, signal: AbortSignal.timeout(15000), redirect: "manual" });
+      assert.equal(response.status, 404, `${method} ${path}`);
+      assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+      checks.push({ path, method, status: response.status });
+    }
+  }
   const adaptivePath = "/api/video/12345678-1234-4234-8234-123456789abc/adaptive/32345678-1234-4234-8234-123456789abc/master.m3u8";
   for (const method of ["GET", "HEAD"]) {
     const response = await fetch(`http://127.0.0.1:${port}${adaptivePath}`, { method, signal: AbortSignal.timeout(15000), redirect: "manual" });
@@ -74,5 +82,5 @@ try {
   child.kill("SIGTERM");
   await exited;
 }
-assert.doesNotMatch(output, /connect to Postgres|payloadInitError|unhandledRejection|ECONNREFUSED/i, "Disabled CMS rendering must never initialize a database connection.");
+assert.doesNotMatch(output, /connect to Postgres|unhandledRejection|ECONNREFUSED/i, "Disabled CMS rendering must never initialize a database connection.");
 console.log(JSON.stringify({ cmsEnabled: false, databaseInitialization: "none", checks }, null, 2));

@@ -46,14 +46,14 @@ export async function mediaFixture(t: TestContext) {
   } };
   const env: NodeJS.ProcessEnv = {
     NODE_ENV: "test", ARNAUD_CMS_ENABLED: "true", ARNAUD_SITE_EXPANSION_ENABLED: "true",
-    ARNAUD_BLOG_UPLOADS_ENABLED: "true", PAYLOAD_SECRET: "fixture-existing-secret-only-never-use-with-real-services",
+    ARNAUD_BLOG_UPLOADS_ENABLED: "true", R2_SECRET_ACCESS_KEY: "fixture-existing-secret-only-never-use-with-real-services",
   };
   const storageCalls: { action: string; key: string }[] = [];
   let scope = "fixture-private-storage", observation = observed, editor: string | null = actorId;
   let storageError: Error | null = null;
   const storage = (): MediaStorage => ({
     scope,
-    async signPut(key, file) { storageCalls.push({ action: "put", key }); return { url: `https://private-storage.example.test/${key}`, headers: { "Content-Type": file.mimeType, "If-None-Match": "*", "Cache-Control": "private, no-store" } }; },
+    async signPut(key, file) { storageCalls.push({ action: "put", key }); return { url: `https://private-storage.example.test/${key}`, headers: { "Content-Type": file.mimeType, "If-None-Match": "*" } }; },
     async verify(key) { storageCalls.push({ action: "verify", key }); if (storageError) throw storageError; return observation; },
     async signGet(key) { storageCalls.push({ action: "get", key }); return `https://private-storage.example.test/${key}?signed=fixture`; },
   });

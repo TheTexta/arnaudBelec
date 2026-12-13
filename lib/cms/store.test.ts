@@ -267,7 +267,7 @@ test("settings have a logical singleton ID, private first-save, complete ordered
   assert.equal((await f.pg.query("SELECT * FROM arnaud_cms._site_settings_v_version_social_links")).rows.length, 8);
 });
 
-test("malformed/stale commands, active native locks, failed validation and queue errors fail closed without partial writes", async t => {
+test("malformed/stale commands, competing revisions, failed validation and queue errors fail closed without partial writes", async t => {
   const f = await fixture();
   t.after(() => f.pg.close());
   await assert.rejects(f.store.readDocuments("posts; DROP SCHEMA arnaud_cms" as never, "edit"), rejectStatus(400));
@@ -278,21 +278,16 @@ test("malformed/stale commands, active native locks, failed validation and queue
   const created = (await f.store.writeDocument("posts", { action: "save", revision: 0, data: { title: "Saved", slug: "saved", body: body("Saved") } }))!;
   const id = String(created.id);
   await assert.rejects(f.store.writeDocument("posts", { action: "unpublish", id, revision: 1, data: { title: "Replacement" } }), rejectStatus(400));
-  const lockId = randomUUID();
-  await f.pg.query("INSERT INTO arnaud_cms.payload_locked_documents (id) VALUES ($1)", [lockId]);
-  await f.pg.query("INSERT INTO arnaud_cms.payload_locked_documents_rels (parent_id, path, posts_id) VALUES ($1, 'document', $2)", [lockId, id]);
-  await assert.rejects(f.store.writeDocument("posts", { action: "save", id, revision: 1, data: { title: "Blocked" } }), rejectStatus(409));
-  await assert.rejects(f.store.writeDocument("posts", { action: "delete", id, revision: 1, confirmationTitle: "Saved" }), rejectStatus(409));
-  await f.pg.query("UPDATE arnaud_cms.payload_locked_documents SET updated_at = now() - interval '301 seconds' WHERE id = $1", [lockId]);
   const results = await Promise.allSettled([
     f.store.writeDocument("posts", { action: "save", id, revision: 1, data: { title: "First concurrent" } }),
     f.store.writeDocument("posts", { action: "save", id, revision: 1, data: { title: "Second concurrent" } }),
   ]);
   assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
   assert.equal(results.filter(result => result.status === "rejected" && rejectStatus(409)(result.reason)).length, 1);
-  const settingsLock = randomUUID();
-  await f.pg.query("INSERT INTO arnaud_cms.payload_locked_documents (id, global_slug) VALUES ($1, 'site-settings')", [settingsLock]);
+  await assert.rejects(f.store.writeDocument("posts", { action: "delete", id, revision: 1, confirmationTitle: "Saved" }), rejectStatus(409));
+  await f.store.writeDocument("site-settings", { action: "save", revision: 0 });
   await assert.rejects(f.store.writeDocument("site-settings", { action: "save", revision: 0 }), rejectStatus(409));
+  assert.ok(f.statements.every(statement => !statement.includes("payload_")));
   f.failQueue();
   await assert.rejects(f.store.writeDocument("posts", { action: "publish", id, revision: 2 }), rejectStatus(503));
   assert.equal((await f.store.readDocuments("posts", "edit", id))[0].editRevision, 2);
@@ -367,7 +362,7 @@ test("settings arrays are batched, row IDs survive publication, and malformed re
 test("connection failures do not expose database diagnostics or replay writes", async () => {
   let attempts = 0;
   const store = createDocumentStore({
-    CmsError, getPool: () => { attempts++; throw new Error("Synthetic private connection diagnostic"); },
+    CmsError, getPool: () => { attempts++; throw Object.assign(new Error("Synthetic private connection diagnostic"), { code: "ECONNRESET" }); },
     validateDocument: async () => assert.fail("Must not validate without a connection"),
     queueFirstPublication: async () => assert.fail("Must not queue without a connection"),
   });
@@ -377,4 +372,5 @@ test("connection failures do not expose database diagnostics or replay writes", 
     return true;
   });
   assert.equal(attempts, 1);
+  await assert.rejects(store.readDocuments("site-settings", "live"), { code: "ECONNRESET", status: 503 });
 });

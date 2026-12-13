@@ -14,7 +14,7 @@ export function richHref(value: unknown): string | undefined {
   if (href.startsWith("/") && !href.startsWith("//")) return href;
   if (href.startsWith("#")) return href;
   try {
-    if (["https:", "http:", "mailto:", "tel:", "sms:"].includes(new URL(href).protocol)) return href;
+    if (["https:", "http:", "mailto:", "tel:"].includes(new URL(href).protocol)) return href;
   } catch { /* Invalid links are rendered as text. */ }
 }
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Action, Field, Notice } from "@/lib/shared-cms/react";
 import { MEDIA_FORMATS, validateMedia } from "@/lib/blog/media";
 import { cmsRequest } from "./request";
-import MediaLibraryUsage from "./media-library-usage";
+import { MediaUsageField } from "./MediaUsage";
 import "./media-library.css";
 
 type Kind = "image" | "video" | "audio";
@@ -81,7 +81,7 @@ function MediaDetail({ item, onBack, onSaved, onSelect }: {
       <p>Original files are immutable and remain in private storage. Upload a new file to replace one. File deletion is disabled.</p>
       <Action onClick={() => setUsage(value => !value)} aria-expanded={usage}>{usage ? "Hide visibility and usage" : "Check visibility and usage"}</Action>
     </div>
-    {usage ? <MediaLibraryUsage key={item.updatedAt} id={item.id} /> : null}
+    {usage ? <MediaUsageField key={item.updatedAt} id={item.id} /> : null}
   </section>;
 }
 

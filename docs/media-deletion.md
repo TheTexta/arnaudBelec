@@ -1,5 +1,8 @@
 # Inspecting and deleting unused Media
 
+> Historical review and gated acceptance plan. The [custom CMS](custom-cms.md)
+> supports inspection, not permanent file removal. Do not activate the old workflow.
+
 **Inspection only, 2026-12-13.** File deletion remains disabled pending separate
 storage acceptance. This is distinct from [post deletion](native-payload-journal.md#permanent-post-deletion)
 and the existing read-only [usage/visibility summary](media-usage.md).

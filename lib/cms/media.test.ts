@@ -44,7 +44,8 @@ test("direct PUT binds conditional immutability, size, type and privacy; verific
   const url = new URL(put.url);
   assert.equal(url.hostname, `${"a".repeat(32)}.r2.cloudflarestorage.com`);
   assert.equal(url.pathname, "/arnaudbelec-staging/journal-native/fixture/fixture.png");
-  for (const header of ["if-none-match", "content-type", "content-length", "cache-control"]) assert.ok(url.searchParams.get("X-Amz-SignedHeaders")?.split(";").includes(header));
+  for (const header of ["if-none-match", "content-type", "content-length"]) assert.ok(url.searchParams.get("X-Amz-SignedHeaders")?.split(";").includes(header));
+  assert.deepEqual(Object.keys(put.headers).sort(), ["Content-Type", "If-None-Match"]);
   assert.equal(url.searchParams.get("X-Amz-Expires"), "600");
   assert.equal(put.headers["If-None-Match"], "*");
   const commands: unknown[] = [];
@@ -52,7 +53,7 @@ test("direct PUT binds conditional immutability, size, type and privacy; verific
   t.mock.method(S3Client.prototype, "send", async (command: unknown) => {
     commands.push(command);
     if (command instanceof HeadObjectCommand) return {
-      ETag: '"fixture-etag"', ContentLength: mismatch ? 1 : png.length, ContentType: "image/png", CacheControl: "private, no-store",
+      ETag: '"fixture-etag"', ContentLength: mismatch ? 1 : png.length, ContentType: "image/png",
     };
     if (command instanceof GetObjectCommand) {
       assert.equal(command.input.IfMatch, '"fixture-etag"');
@@ -101,12 +102,16 @@ test("file and UUID redirects recheck public access immediately and allow authen
   assert.equal((await f.service.serveMediaById(request, id)).status, 404);
   assert.equal(f.storageCalls.length, 0);
   const main = await f.use("videos", id, { status: "published" });
-  for (const response of [await f.service.serveMediaFile(request, filename), await f.service.serveMediaById(request, id)]) {
+  const publicFile = await f.service.serveMediaFile(request, filename);
+  assert.equal((await f.service.serveMediaById(request, id)).status, 404);
+  f.setEditor(id);
+  for (const response of [publicFile, await f.service.serveMediaById(request, id)]) {
     assert.equal(response.status, 307);
     assert.equal(response.headers.get("cache-control"), "private, no-store");
     assert.equal(response.headers.get("vary"), "Cookie, Authorization");
     assert.match(response.headers.get("location")!, /signed=fixture/);
   }
+  f.setEditor(null);
   await f.pg.query("DELETE FROM arnaud_cms.videos_rels WHERE parent_id=$1", [main]);
   assert.equal((await f.service.serveMediaFile(request, filename)).status, 404);
   f.setEditor(id);

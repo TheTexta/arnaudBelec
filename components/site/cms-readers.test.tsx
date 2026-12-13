@@ -46,7 +46,7 @@ after(() => hooks.deregister());
 const { publishedPost, publishedPosts } = await import("@/lib/blog/public");
 const { getPublicProject, getPublicProjects, getPublicSiteSettings } = await import("@/lib/site/public");
 const { default: CmsPreview } = await import("@/components/previews/CmsPreview");
-const { default: BlogContent } = await import("./BlogContent");
+const { default: BlogContent } = await import("@/app/blog/content");
 const { safeLink } = await import("@/lib/site/content");
 
 const id = "12345678-1234-4234-8234-123456789abc";

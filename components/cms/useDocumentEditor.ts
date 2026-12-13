@@ -53,7 +53,8 @@ export function useDocumentEditor(kind: Kind, initialId: string | undefined, his
     const controller = new AbortController();
     void cmsRequest(`/api/cms/documents/${kind}?id=${encodeURIComponent(initialId)}`, { signal: controller.signal }).then(result => {
       if (controller.signal.aborted) return;
-      const received = (result.docs as Doc[] | undefined)?.[0];
+      const received = (result.docs as Doc[] | undefined)?.[0] ??
+        (kind === "site-settings" && Array.isArray(result.docs) && !result.docs.length ? newDocument(kind) : null);
       if (!received) throw new Error("This document is unavailable. Return to its collection.");
       current.current = baseline.current = received;
       setDoc(received); setSaved(received); setLoading(false); setLoadError(""); setBlock(""); setError(""); setMessage("");

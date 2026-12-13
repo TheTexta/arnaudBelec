@@ -23,11 +23,11 @@ function dimension(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
-function mediaNode(node: Record<string, unknown>): ReactNode {
+function mediaNode(node: Record<string, unknown>, preview: boolean): ReactNode {
   if (node.relationTo !== "media") return null;
   const media = richRecord(node.value);
   const src = richMediaUrl(media?.url);
-  if (!media || !src) return null;
+  if (!media || !src || (!preview && src.startsWith("/blog/media/"))) return null;
   const caption = typeof media.caption === "string" ? media.caption : "";
   const alt = typeof media.alt === "string" ? media.alt : "";
   const filename = typeof media.filename === "string" ? media.filename : "";
@@ -45,7 +45,7 @@ function mediaNode(node: Record<string, unknown>): ReactNode {
 }
 
 /** Render a closed set of JSX tags. No stored HTML, arbitrary props, or CSS. */
-export default function BlogContent({ body }: { body: unknown }) {
+export default function BlogContent({ body, preview = false }: { body: unknown; preview?: boolean }) {
   const root = richRecord(richRecord(body)?.root);
   if (root?.type !== "root" || !Array.isArray(root.children)) return null;
   let count = 0;
@@ -58,7 +58,7 @@ export default function BlogContent({ body }: { body: unknown }) {
       case "text": return formattedText(node);
       case "tab": return "\t";
       case "linebreak": return <br />;
-      case "paragraph": return <p {...props}>{children || <br />}</p>;
+      case "paragraph": return <p {...props}>{children?.length ? children : <br />}</p>;
       case "heading": {
         const tag = typeof node.tag === "string" && /^h[1-6]$/.test(node.tag) ? node.tag : "h2";
         if (tag === "h1") return <h1 {...props}>{children}</h1>;
@@ -69,7 +69,7 @@ export default function BlogContent({ body }: { body: unknown }) {
         return <h2 {...props}>{children}</h2>;
       }
       case "quote": return <blockquote {...props}>{children}</blockquote>;
-      case "list": return node.listType === "number" || node.tag === "ol" ? <ol {...props} start={dimension(node.start)}>{children}</ol> : <ul {...props}>{children}</ul>;
+      case "list": return node.listType === "number" || node.tag === "ol" ? <ol className="list-number" {...props} start={dimension(node.start)}>{children}</ol> : <ul {...props}>{children}</ul>;
       case "listitem": return <li {...props} value={dimension(node.value)}>{typeof node.checked === "boolean" ? <input type="checkbox" checked={node.checked} readOnly disabled aria-label="Checklist item" /> : null}{children}</li>;
       case "link":
       case "autolink": {
@@ -78,12 +78,12 @@ export default function BlogContent({ body }: { body: unknown }) {
         const newTab = fields ? fields.newTab === true : node.target === "_blank";
         return href ? <a href={href} target={newTab ? "_blank" : undefined} rel={newTab ? "noopener noreferrer" : undefined}>{children}</a> : children;
       }
-      case "upload": return mediaNode(node);
+      case "upload": return mediaNode(node, preview);
       case "horizontalrule": return <hr />;
       // An unfamiliar container cannot inject markup, but its readable children
       // are still useful. The editor refuses to rewrite unsupported documents.
       default: return children;
     }
   }
-  return <div className="journal-content"><div className="payload-richtext">{root.children.map((child, index) => <Fragment key={index}>{renderNode(child, 0)}</Fragment>)}</div></div>;
+  return <div className="journal-content"><div>{root.children.map((child, index) => <Fragment key={index}>{renderNode(child, 0)}</Fragment>)}</div></div>;
 }

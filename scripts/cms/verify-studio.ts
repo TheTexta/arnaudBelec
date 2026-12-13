@@ -21,10 +21,12 @@ async function listen(server: Server) {
 
 const pg = await PGlite.create();
 await initializeFixture(pg);
+// The socket bridge shares PGlite's session, regardless of the URI username.
+await pg.exec("set role arnaud_cms_runtime");
 const database = new PGLiteSocketServer({ db: pg, host: "127.0.0.1", port: 0, maxConnections: 5 });
 await database.start();
 const user = { id: "32345678-1234-4234-8234-123456789abc", email: "fixture@example.test", role: "authenticated" };
-const token = `fixture.${Buffer.from(JSON.stringify({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.local`;
+const token = `${Buffer.from('{"alg":"HS256"}').toString("base64url")}.${Buffer.from(JSON.stringify({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.local`;
 const auth = createServer((request, response) => {
   response.setHeader("Content-Type", "application/json");
   if (request.url?.startsWith("/auth/v1/token")) {
@@ -44,9 +46,10 @@ const child = spawn(process.execPath, [next, "start", "--hostname", "127.0.0.1",
   env: {
     ...offlineEnvironment("build"), NODE_ENV: "production",
     ARNAUD_CMS_ENABLED: "true", ARNAUD_SITE_EXPANSION_ENABLED: "true", ARNAUD_CMS_ORIGIN: origin,
-    ARNAUD_CMS_DATABASE_URL: `postgresql://postgres:fixture@${database.getServerConn()}/postgres`,
+    ARNAUD_CMS_DATABASE_URL: `postgresql://arnaud_cms_runtime:fixture@${database.getServerConn()}/postgres`,
     SUPABASE_ADMIN_USER_IDS: user.id, SUPABASE_URL: provider, NEXT_PUBLIC_SUPABASE_ANON_KEY: "fixture",
     SUPABASE_SERVICE_ROLE_KEY: "test-only",
+    R2_ACCOUNT_ID: "a".repeat(32), R2_ACCESS_KEY_ID: "fixture", R2_SECRET_ACCESS_KEY: "x".repeat(40),
   }, stdio: ["ignore", "pipe", "inherit"],
 });
 const browser = await chromium.launch();
@@ -60,6 +63,7 @@ try {
   const context = await browser.newContext({ baseURL: origin });
   await context.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   const page = await context.newPage();
+  page.setDefaultTimeout(8000);
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   const api = "/api/cms/documents/posts";
@@ -71,7 +75,13 @@ try {
   await page.getByLabel("Password", { exact: true }).fill("fixture");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL(origin + "/cms");
+  const cookies = await context.cookies();
+  assert.ok(cookies.some(cookie => cookie.name === "__Host-arnaud-cms-access" && cookie.httpOnly && cookie.secure));
+  assert.equal((await request.post("/api/cms/cms-users/refresh-token", { headers: { Origin: origin } })).status(), 200);
   assert.equal((await request.post(api, { headers: { Origin: "https://other.invalid" }, data: {} })).status(), 403);
+  await page.goto("/cms/globals/site-settings");
+  await page.getByRole("textbox", { name: "Introduction", exact: true }).waitFor();
+  assert.equal((await pg.query("select id from arnaud_cms.site_settings")).rows.length, 0);
   const command = async (data: object, status = 200, url = api) => {
     const response = await request.post(url, { headers: { Origin: origin }, data });
     const result = await response.json();
@@ -83,15 +93,65 @@ try {
       children: [{ type: "text", text: "Journal body", version: 1, mode: "normal", style: "", format: 1, detail: 0 }] },
   ] } };
   const data = { title: "Fixture story", body, slug: "fixture-story" };
-  const draft = await command({ action: "save", revision: 0, data });
+  const mediaId = "62345678-1234-4234-8234-123456789abc";
+  await pg.query(`insert into arnaud_cms.media (id, filename, verified, alt, sha256, mime_type, filesize, prefix, _objectkey, upload_identity)
+    values ($1::uuid, 'fixture.jpg', true, 'Demo photo', $2, 'image/jpeg', 128, 'journal-native', $1::text, $1::text)`, [mediaId, "a".repeat(64)]);
+  await page.goto("/cms/collections/media");
+  await page.getByRole("button", { name: /Inspect file/ }).click();
+  await page.getByRole("button", { name: "Check visibility and usage" }).click();
+  await page.getByText("New public access denied").waitFor();
+  assert.equal(await page.getByText("Coverage is incomplete:").count(), 0);
+  // Exercise the actual editor, including the first autosave that assigns its ID.
+  await page.goto("/cms/collections/posts/create");
+  await page.getByRole("textbox", { name: "Title", exact: true }).fill("Browser story");
+  const writing = page.locator('[contenteditable="true"]').first();
+  await writing.click();
+  await page.keyboard.type("Writing in the custom CMS");
+  await page.getByText("Autosaved privately.", { exact: true }).waitFor();
+  await page.getByText("All changes saved", { exact: true }).waitFor();
+  const storyPath = new URL(page.url()).pathname;
+  assert.match(storyPath, /^\/cms\/collections\/posts\/[0-9a-f-]{36}$/);
+  await page.reload();
+  await writing.waitFor();
+  assert.match(await writing.innerText(), /Writing in the custom CMS/);
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  await click("Publish…");
+  await click("Publish now");
+  await page.getByText("Published. The saved version is now public.").waitFor();
+  await click("Unpublish…");
+  await click("Unpublish");
+  await page.getByText("Unpublished. New public access is denied.").waitFor();
+  await click("Delete post permanently…");
+  const confirm = page.getByRole("dialog").getByRole("textbox");
+  await confirm.fill("Wrong title");
+  assert.equal(await page.getByRole("button", { name: "Permanently delete post", exact: true }).isEnabled(), false);
+  await confirm.fill("Browser story");
+  await click("Permanently delete post");
+  await page.getByRole("heading", { name: "Post deleted" }).waitFor();
+  const story = { ...data, body: { root: { ...body.root, children: [
+    ...body.root.children, { type: "upload", version: 3, relationTo: "media", value: mediaId, fields: null },
+  ] } } };
+  const filePath = "/api/cms/media/file/fixture.jpg";
+  const fileStatus = async (path = filePath) => (await fetch(origin + path, { redirect: "manual" })).status;
+  const draft = await command({ action: "save", revision: 0, data: story });
+  assert.equal(await fileStatus(), 404);
+  assert.equal((await request.get(`/blog/media/${mediaId}`, { maxRedirects: 0 })).status(), 307);
   const id = draft.id;
+  const preview = `/cms/preview?id=${id}`;
+  assert.match(await (await request.get(preview)).text(), /Journal body/);
+  assert.equal((await fetch(origin + preview, { redirect: "manual" })).status, 307);
   const live = () => fetch(origin + "/blog/fixture-story");
   assert.equal((await live()).status, 404);
-  const published = await command({ action: "publish", id, revision: draft.editRevision, data });
-  assert.match(await (await live()).text(), /Journal body/);
+  const published = await command({ action: "publish", id, revision: draft.editRevision, data: story });
+  const rendered = await (await live()).text();
+  assert.match(rendered, /Journal body/);
+  assert.ok(rendered.includes(filePath));
+  assert.equal(await fileStatus(), 307);
+  assert.equal(await fileStatus(`/blog/media/${mediaId}`), 404);
   await command({ action: "save", id, revision: draft.editRevision, data }, 409);
   const privateEdit = await command({ action: "autosave", id, revision: published.editRevision, data: { ...data, title: "Private revision" } });
   assert.doesNotMatch(await (await live()).text(), /Private revision/);
+  assert.equal(await fileStatus(), 307);
   const history = (await (await request.get(`${api}?id=${id}&history=1`)).json()).docs;
   assert.ok(history.length >= 3);
   const restored = await command({ action: "restore", id, revision: privateEdit.editRevision, versionId: history.at(-1).versionId });
@@ -102,10 +162,12 @@ try {
   await command(deletion, 409);
   const hidden = await command({ action: "unpublish", id, revision: restored.editRevision });
   assert.equal((await live()).status, 404);
+  assert.equal(await fileStatus(), 404);
   await command(deletion, 409);
   await command({ ...deletion, revision: hidden.editRevision });
   assert.equal((await pg.query("select id from arnaud_cms._posts_v")).rows.length, 0);
   assert.equal((await pg.query("select id from arnaud_cms.posts")).rows.length, 0);
+  assert.equal((await pg.query("select id from arnaud_cms.media")).rows.length, 1);
   for (const kind of ["videos", "fashion-projects", "site-settings"]) {
     const url = `/api/cms/documents/${kind}`;
     const fields = kind === "site-settings" ? { intro: "Fixture intro" } : data;
@@ -123,6 +185,8 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} overflows at ${width}`);
     }
   }
+  assert.equal((await request.post("/api/cms/cms-users/logout", { headers: { Origin: origin } })).status(), 200);
+  assert.equal((await request.get(api)).status(), 401);
   assert.deepEqual(errors, []);
   console.log("Studio browser, access, publication, revisions, restore and deletion checks passed.");
 } finally {

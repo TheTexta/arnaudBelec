@@ -146,6 +146,9 @@ test("untrusted Lexical nodes, media, links and resource bounds are validated ev
     assert.equal(validateContent(linkBody({ linkType: "custom", url, newTab: true })).hasText, true);
   }
   assert.deepEqual(validateContent(linkBody({ linkType: "internal", doc: { relationTo: "posts", value: image }, newTab: false })).mediaReferences, []);
+  assert.deepEqual(validateContent({ root: { type: "root", children: [
+    { type: "upload", version: 3, relationTo: "media", value: image, fields: null },
+  ] } }).mediaReferences, [image]);
   const formatted = { root: { type: "root", direction: "ltr", format: "", indent: 0, version: 1, children: [
     { type: "heading", tag: "h2", children: [{ type: "text", text: "Heading", format: 1024, detail: 0, mode: "normal", style: "" }] },
     { type: "quote", children: [{ type: "paragraph", children: [{ type: "text", text: "Quoted" }, { type: "tab", text: "\t" }, { type: "linebreak" }] }] },

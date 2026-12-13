@@ -66,7 +66,8 @@ export function validateContent(value: unknown): { mediaReferences: string[]; ha
       const id = mediaId(item.value);
       if (item.relationTo !== "media" || !id) return fail("Finish or remove every empty media insertion.");
       ids.add(id);
-      if (item.fields !== undefined) object(item.fields);
+      // Earlier uploads without additional fields used JSON null.
+      if (item.fields != null) object(item.fields);
     }
     if (containers.has(item.type)) {
       if (!Array.isArray(item.children)) return fail();

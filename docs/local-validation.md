@@ -62,24 +62,17 @@ six-backend budget. Local source inspection shows:
 
 - `pg-pool` already defaults to ten-second idle eviction, but uses JavaScript
   timers; a frozen serverless event loop cannot guarantee they run before 300s.
-- Installed Payload 3.92.1's
-  `@payloadcms/db-postgres/dist/connect.js` checks out a startup probe without
-  releasing it. Existing isolated integration tests explicitly release that probe.
-  A checked-out client is not subject to the pool's idle eviction. This is an
-  upstream lifecycle concern, not proof that every observed group had that cause.
+- The retired adapter held a startup probe. The [custom CMS](custom-cms.md)
+  initializes `pg` lazily in `lib/cms/database.ts` without a startup query.
 - `pg-pool` removes a disconnected idle client and then emits a pool `error`.
   With no listener, Node throws despite that client not serving an active request.
 
 `lib/cms/pool.ts` makes the existing three-client budget/ten-second idle timeout
 explicit, keeps no minimum idle clients, and adds a 240-second maximum lifetime.
-Lifetime retirement is deferred until release for busy clients. The `onInit`
+Lifetime retirement is deferred until release for busy clients. The pool error
 listener handles background pool errors: expected `08P01/client_idle_timeout`
 becomes a warning; unexpected idle errors remain errors. Logs include only a
 bounded error code, not connection strings, query text or raw error diagnostics.
 Active query/transaction failures still reject normally and are never retried.
 
-This mitigates idle-client crashes; it does **not** fix Payload's retained startup
-probe or make JavaScript timers run while a Vercel instance is suspended. No private
-pool internals, new dependencies, schema changes, gateway tuning or live changes
-were used. A Payload upgrade/probe fix and post-deployment observation remain
-separate follow-up work. Do not raise PgBouncer capacity or timeout to conceal it.
+Lifetime limits do not make JavaScript timers run while a Vercel instance is suspended.

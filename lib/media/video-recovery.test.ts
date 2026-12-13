@@ -4,6 +4,9 @@ import { canAutomaticallyRenew, renewedVideoSource, restoredVideoPosition } from
 
 test("renewal uses only a canonical same-origin authorized native Media path", () => {
   assert.equal(renewedVideoSource("/api/cms/media/file/original%20film.mp4", 1), "/api/cms/media/file/original%20film.mp4?video-retry=1");
+  const preview = "/blog/media/12345678-1234-4234-8234-123456789abc";
+  assert.equal(renewedVideoSource(preview, 1), `${preview}?video-retry=1`);
+  assert.equal(renewedVideoSource(`${preview}?signature=private`, 1), null);
   for (const source of ["https://r2.example/film.mp4?signature=private", "//other.example/film.mp4", "/api/cms/media/file/a.mp4?signature=private", "/api/cms/media/file/a/b.mp4", "javascript:alert(1)"]) assert.equal(renewedVideoSource(source, 1), null);
   for (const attempt of [0, -1, Infinity, 1.5]) assert.equal(renewedVideoSource("/api/cms/media/file/a.mp4", attempt), null);
 });

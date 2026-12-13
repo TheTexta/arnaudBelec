@@ -1,7 +1,8 @@
 # Custom CMS editor
 
 `components/cms/Studio.tsx` is the authenticated client workspace. Its props are
-`segments: string[]`, `expansion: boolean`, `email: string`, and `userId: string`.
+`segments: string[]`, `expansion: boolean`, `email: string`, `userId: string`
+and `expiresAt: number` (verified expiry in seconds).
 The server route owns authentication, feature gates and authorization; showing or
 hiding a control is never an access boundary. No Payload UI provider, import map,
 CSS, or editor route is needed.
@@ -68,12 +69,8 @@ only live IDs. Ordered selections have keyboard-operable Move up/down controls.
 Source switching retains the unused original selection. The server validates
 all selected media, photographs and live video references before publication.
 
-Retained reusable components for the Media library:
-
-- `MediaUsageField({id?})` and `MediaUsageCell({rowData: {id?}})`.
-- `MediaDeletionField({id?, disabled?, onDeleted?})`; deletion inspection is
-  always explicit and failed confirmation requires a new inspection.
-- `MediaLibraryGuidance()` links to the separate catalogue photography workflow.
+`MediaUsageField` checks visibility and usage on demand. Inspecting a file
+does not authorize deletion. There is no file-removal control.
 
 The adaptive review panel is metadata-only and explicitly requested through
 `GET /api/cms/videos/:id/adaptive-review`; it never reads a master, processes a

@@ -9,11 +9,11 @@
 .cms-media-usage time { font-size: .875rem; }
 .cms-media-usage button, .cms-media-usage-cell summary {
   min-height: 44px; padding: 8px 12px; color: inherit; font: inherit;
-  background: var(--theme-bg); border: 1px solid var(--theme-elevation-500);
+  background: var(--cms-canvas); border: 1px solid var(--cms-rule);
   cursor: pointer; white-space: normal;
 }
 .cms-media-usage button { justify-self: start; border-radius: 0; }
-.cms-media-usage button:hover:not(:disabled), .cms-media-usage-cell summary:hover { background: var(--theme-elevation-100); }
+.cms-media-usage button:hover:not(:disabled), .cms-media-usage-cell summary:hover { background: var(--cms-surface); }
 .cms-media-usage button:disabled { opacity: .6; cursor: wait; }
 .cms-media-usage-cell { min-width: min(20rem, 75vw); max-width: 60ch; white-space: normal; }
 .cms-media-usage-cell[open] > .cms-media-usage { margin-block-start: 12px; }

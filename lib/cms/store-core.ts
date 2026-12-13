@@ -32,6 +32,15 @@ const metadata: Field[] = [["editRevision", "edit_revision"], ["_status", "_stat
 // exactly once in store.ts. Authentication/origin checks belong to the caller.
 export function createDocumentStore(deps: Dependencies) {
   function fail(message: string, status: number): never { throw new deps.CmsError(message, status); }
+  function unavailable(error: unknown): never {
+    // The introduction-only fallback distinguishes connectivity from access
+    // failures. Keep the short error code, never SQL text or driver details.
+    const safe = new deps.CmsError("Content storage is unavailable. Try again later.", 503);
+    if (error instanceof Error && "code" in error && typeof error.code === "string" && /^[A-Z0-9_]{1,32}$/.test(error.code)) {
+      Object.assign(safe, { code: error.code });
+    }
+    throw safe;
+  }
   function schemaFor(kind: Kind): Schema {
     if (!Object.hasOwn(tables, kind)) fail("Select a supported content type.", 400);
     return tables[kind];
@@ -47,7 +56,7 @@ export function createDocumentStore(deps: Dependencies) {
   async function transaction<T>(readOnly: boolean, run: (db: PoolClient) => Promise<T>): Promise<T> {
     let db: PoolClient;
     try { db = await deps.getPool().connect(); }
-    catch { return fail("Content storage is unavailable. Try again later.", 503); }
+    catch (error) { return unavailable(error); }
     try {
       await db.query(readOnly ? "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY" : "BEGIN");
       const result = await run(db);
@@ -60,6 +69,7 @@ export function createDocumentStore(deps: Dependencies) {
       if (code === "23505") fail("This URL or saved row is already in use.", 409);
       if (["23503", "23502", "22P02", "22003"].includes(code ?? "")) fail("A selected value is invalid or no longer available.", 400);
       if (["40001", "40P01", "55P03"].includes(code ?? "")) fail("This document changed or is busy. Reload before trying again.", 409);
+      if (readOnly) return unavailable(error);
       return fail("Content could not be read or saved. Reload before trying again.", 503);
     } finally {
       db.release();
@@ -195,12 +205,6 @@ export function createDocumentStore(deps: Dependencies) {
     if (command.action === "delete" && (kind !== "posts" || typeof command.confirmationTitle !== "string" || !command.confirmationTitle.length || command.confirmationTitle.length > 200)) fail("Confirm the exact saved post title.", 400);
     if (command.action !== "delete" && command.confirmationTitle !== undefined) fail("Title confirmation is only for deletion.", 400);
   }
-  async function assertUnlocked(db: PoolClient, schema: Schema, id: string) {
-    const locks = schema.lockColumn
-      ? await db.query(`SELECT l.id FROM arnaud_cms.payload_locked_documents l JOIN arnaud_cms.payload_locked_documents_rels r ON r.parent_id = l.id WHERE r.${column(schema.lockColumn)} = $1::uuid AND l.updated_at > now() - interval '300 seconds' FOR SHARE OF l`, [id])
-      : await db.query("SELECT id FROM arnaud_cms.payload_locked_documents WHERE global_slug = $1 AND updated_at > now() - interval '300 seconds' FOR SHARE", ["site-settings"]);
-    if (locks.rows.length) fail("This document is locked in another editor. Close it or wait for its lock to expire.", 409);
-  }
   async function persistChildren(db: PoolClient, schema: Schema, doc: Doc, id: string, version: boolean) {
     const relTable = sqlTable(`${version ? schema.versions : schema.main}_rels`);
     await db.query(`DELETE FROM ${relTable} WHERE parent_id = $1::uuid`, [id]);
@@ -246,7 +250,7 @@ export function createDocumentStore(deps: Dependencies) {
   async function persistVersion(db: PoolClient, schema: Schema, doc: Doc, id: string, autosave: boolean) {
     const global = schema === tables["site-settings"];
     const scope = global ? "" : " WHERE parent_id = $1::uuid";
-    await db.query(`UPDATE ${sqlTable(schema.versions)} SET latest = false${scope}`, global ? [] : [id]);
+    await db.query(`UPDATE ${sqlTable(schema.versions)} SET latest = false${scope}${global ? " WHERE" : " AND"} latest`, global ? [] : [id]);
     const versionId = randomUUID();
     const names = ["id", ...(!global ? ["parent_id"] : []), ...[...schema.fields, ...metadata].map(([, name]) => `version_${name}`), "latest", "autosave", "created_at", "updated_at"];
     const values = [versionId, ...(!global ? [id] : []), ...[...schema.fields, ...metadata].map(([path]) => path === "body" ? JSON.stringify(get(doc, path) ?? null) : get(doc, path) ?? null), true, autosave, doc.updatedAt, doc.updatedAt];
@@ -266,7 +270,6 @@ export function createDocumentStore(deps: Dependencies) {
       const main = mains[0];
       if (command.id && !main && !global) fail("This document no longer exists.", 404);
       const id = main ? String(main.id) : randomUUID();
-      await assertUnlocked(db, schema, id);
       const history = await versions(db, kind, [id], true);
       const latest = history[0];
       const currentRevision = Math.max(revision(main?.edit_revision ?? 0), revision(latest?.current_revision ?? 0));

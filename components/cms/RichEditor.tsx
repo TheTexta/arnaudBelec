@@ -22,6 +22,7 @@ import {
   type ElementFormatType, type LexicalNode, type RangeSelection, type TextFormatType,
 } from "lexical";
 import MediaLibrary from "./MediaLibrary";
+import { cmsRequest } from "./request";
 import { prepareRichDocument, richHref, richRecord } from "./rich-document";
 import { editorDocument, JournalLinkNode, journalLinkReplacement, JournalUploadNode, storedDocument } from "./rich-nodes";
 import "./rich-editor.css";
@@ -75,7 +76,7 @@ function Toolbar({ disabled }: { disabled: boolean }) {
   const [linkPanel, setLinkPanel] = useState(false);
   const [linkType, setLinkType] = useState<"custom" | "internal">("custom");
   const [url, setUrl] = useState("");
-  const [relationTo, setRelationTo] = useState("posts");
+  const [posts, setPosts] = useState<{ id: string; title: string }[]>([]);
   const [documentId, setDocumentId] = useState("");
   const [newTab, setNewTab] = useState(false);
   const [linkError, setLinkError] = useState("");
@@ -135,7 +136,6 @@ function Toolbar({ disabled }: { disabled: boolean }) {
       const value = richRecord(doc?.value);
       setLinkType(fields?.linkType === "internal" ? "internal" : "custom");
       setUrl(typeof fields?.url === "string" ? fields.url : "");
-      setRelationTo(typeof doc?.relationTo === "string" ? doc.relationTo : "posts");
       setDocumentId(typeof value?.id === "string" ? value.id : typeof doc?.value === "string" ? doc.value : "");
       setNewTab(fields?.newTab === true);
     });
@@ -144,18 +144,24 @@ function Toolbar({ disabled }: { disabled: boolean }) {
     setPicker(false);
   }
 
+  useEffect(() => {
+    if (!linkPanel || linkType !== "internal") return;
+    let active = true;
+    cmsRequest("/api/cms/documents/posts?live=1").then(result => {
+      if (active && Array.isArray(result.docs)) setPosts(result.docs.map(({ id, title }) => ({ id, title })));
+    }).catch(() => { if (active) setLinkError("Couldn’t load published posts. Reopen the link to retry."); });
+    return () => { active = false; };
+  }, [linkPanel, linkType]);
+
   function applyLink() {
     if (linkType === "custom" && !richHref(url)) { setLinkError("Enter an http, https, email, phone, or site-relative URL."); return; }
-    if (linkType === "internal" && !/^[a-zA-Z0-9_-]+$/.test(documentId)) { setLinkError("Enter the document ID of the destination."); return; }
+    if (linkType === "internal" && !posts.some(post => post.id === documentId)) { setLinkError("Choose a published post."); return; }
     run(() => {
       const range = $getSelection();
       if (!$isRangeSelection(range) || (range.isCollapsed() && !nearestLink(range.anchor.getNode()))) { setLinkError("Select the text you want to link, then choose Link."); return; }
       const previous = existingFields.current;
-      const previousDoc = richRecord(previous?.doc);
-      const previousValue = richRecord(previousDoc?.value);
-      const destination = previousDoc?.relationTo === relationTo && previousValue?.id === documentId ? previousDoc.value : documentId;
       const fields = linkType === "internal"
-        ? { ...previous, linkType, newTab, doc: { relationTo, value: destination } }
+        ? { ...previous, linkType, newTab, doc: { relationTo: "posts", value: documentId } }
         : { ...previous, linkType, newTab, url: url.trim() };
       // Remove only the mutually exclusive destination on an explicit link edit.
       if (linkType === "internal") delete (fields as Record<string, unknown>).url;
@@ -194,12 +200,12 @@ function Toolbar({ disabled }: { disabled: boolean }) {
       <button type="button" disabled={disabled || !redo} onMouseDown={event => event.preventDefault()} onClick={() => { editor.dispatchCommand(REDO_COMMAND, undefined); }}>Redo</button>
     </div>
     {linkPanel ? <div className="rich-editor-link" id={`${id}-link`} role="group" aria-label="Link destination">
-      <label>Destination<select value={linkType} disabled={disabled} onChange={event => setLinkType(event.target.value as "custom" | "internal")}><option value="custom">URL</option><option value="internal">Site document</option></select></label>
+      <label>Destination<select value={linkType} disabled={disabled} onChange={event => setLinkType(event.target.value as "custom" | "internal")}><option value="custom">URL</option><option value="internal">Journal post</option></select></label>
       {linkType === "custom" ? <label>URL<input type="text" value={url} disabled={disabled} onChange={event => setUrl(event.target.value)} placeholder="https://…" /></label>
-        : <>
-          <label>Section<select value={relationTo} disabled={disabled} onChange={event => setRelationTo(event.target.value)}><option value="posts">Journal</option><option value="videos">Video</option><option value="fashion">Fashion</option></select></label>
-          <label>Document ID<input value={documentId} disabled={disabled} onChange={event => setDocumentId(event.target.value)} /></label>
-        </>}
+        : <label>Published post<select value={documentId} disabled={disabled} onChange={event => setDocumentId(event.target.value)}>
+          <option value="">Choose a post</option>
+          {posts.map(post => <option key={post.id} value={post.id}>{post.title}</option>)}
+        </select></label>}
       <label className="rich-editor-checkbox"><input type="checkbox" checked={newTab} disabled={disabled} onChange={event => setNewTab(event.target.checked)} />Open in a new tab</label>
       <div><button type="button" disabled={disabled} onClick={applyLink}>Apply link</button> <button type="button" onClick={() => setLinkPanel(false)}>Cancel</button></div>
       {linkError ? <p role="alert">{linkError}</p> : null}

@@ -137,7 +137,7 @@ function VideoChoices({ onSelect, disabled }: { onSelect: (id: string) => void; 
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    void cmsRequest("/api/cms/documents/videos", { signal: controller.signal }).then(data => {
+    void cmsRequest("/api/cms/documents/videos?live=1", { signal: controller.signal }).then(data => {
       if (!controller.signal.aborted) setVideos((data.docs as Doc[]).filter(doc => doc.isLive));
     }).catch(reason => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Videos could not be loaded."); });
     return () => controller.abort();
@@ -240,7 +240,7 @@ export function DocumentFields({ kind, doc, onChange, disabled, expansion, recor
         : source === "upload" || !doc.videoSource ? <MediaField label="Primary film" kind="video" value={doc.film} disabled={disabled} onChange={next => set("film", next)} />
           : <Notice>No primary player. Only text and images will appear.</Notice>}
     </Section> : kind === "fashion-projects" ? <Section title="Film"><MediaField label="Film" kind="video" value={doc.film} disabled={disabled} onChange={next => set("film", next)} /></Section> : null}
-    <Section title={project ? "Project story" : "Writing"} hint="Drafts and autosaves remain private until you explicitly publish.">
+    <Section title={project ? "Project story" : "Writing"}>
       <RichEditor key={recordKey} value={doc.body} disabled={disabled} onChange={(next: unknown) => set("body", next)} />
     </Section>
     {project ? <>

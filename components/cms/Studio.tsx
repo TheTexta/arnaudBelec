@@ -45,22 +45,22 @@ function Overview({ expansion }: { expansion: boolean }) {
   const items = [
     ["/cms/photographs", "Photographs", "Upload originals and manage photograph descriptions, palettes and catalogue order."],
     ["/cms/collections/posts", "Journal", "Write, preview and publish posts. Recover earlier work from private version history."],
-    ["/cms/collections/media", "Media", "Upload and verify images, films and audio. Review saved uses before removing a file."],
+    ["/cms/collections/media", "Media", "Upload images, films and audio. Check where each file appears."],
     ...(expansion ? [
       ["/cms/collections/videos", "Videos", "Choose uploaded films or YouTube, project covers, galleries and credits."],
       ["/cms/collections/fashion-projects", "Fashion projects", "Arrange project images and garment frames, writing and page colours."],
       ["/cms/globals/site-settings", "Site settings", "Publish homepage covers, video order, contact details and curated photographs."],
     ] : []),
   ];
-  return <section><h1 className="cms-title">Your workspace</h1><p className="cms-note">Choose what to work on. Drafts and autosaves remain private until you deliberately publish.</p>
+  return <section><h1 className="cms-title">Your workspace</h1>
     <ul className="cms-studio-list">{items.map(([href, label, description]) => <li key={href} className="cms-entry"><a className="cms-studio-document-link" href={href}>{label}</a><p className="cms-note">{description}</p></li>)}</ul>
   </section>;
 }
 
-export default function Studio({ segments, expansion, email, userId }: { segments: string[]; expansion: boolean; email: string; userId: string }) {
+export default function Studio({ segments, expansion, email, userId, expiresAt }: { segments: string[]; expansion: boolean; email: string; userId: string; expiresAt: number }) {
   const route = studioRoute(segments, expansion);
   const [sessionError, setSessionError] = useState<string | null>(null);
-  useEffect(() => startCmsSessionRefresh(setSessionError), []);
+  useEffect(() => startCmsSessionRefresh(setSessionError, expiresAt), [expiresAt]);
   const links = [["/cms", "Overview"], ["/cms/photographs", "Photographs"], ["/cms/collections/posts", "Journal"], ["/cms/collections/media", "Media"],
     ...(expansion ? [["/cms/collections/videos", "Videos"], ["/cms/collections/fashion-projects", "Fashion"], ["/cms/globals/site-settings", "Settings"]] : [])];
   const pathname = `/cms${segments.length ? `/${segments.join("/")}` : ""}`;
@@ -74,7 +74,7 @@ export default function Studio({ segments, expansion, email, userId }: { segment
         : route.view === "account" ? <section className="cms-studio-section"><h1 className="cms-title">Account</h1><p>Signed in as <strong>{email}</strong>.</p><p className="cms-note">Access is limited to this workspace. Your sign-in is managed by the shared Supabase identity service.</p>
           <Field label="Appearance"><ThemeSelect /></Field><div className="cms-actions"><a className="cms-action" href="/" target="_blank" rel="noopener noreferrer">View site</a><a className="cms-action" href="/cms/logout">Sign out</a></div></section>
           : route.view === "photographs" ? <PhotographsClient userId={userId} email={email} />
-            : route.view === "media" ? <section><h1 className="cms-title">Media</h1><MediaLibrary key={route.id || "library"} id={route.id} /></section>
+            : route.view === "media" ? <section>{route.id ? <h1 className="cms-title">Media</h1> : null}<MediaLibrary key={route.id || "library"} id={route.id} /></section>
               : route.view === "list" ? <Collection key={route.kind} kind={route.kind} />
                 : route.view === "editor" ? <DocumentEditor key={`${route.kind}/${route.id || "new"}/${route.history ? route.versionId || "history" : "edit"}`} {...route} expansion={expansion} />
                   : <section><h1 className="cms-title">Page not found</h1><p>This editor page is unavailable or its section is disabled.</p><a href="/cms">Return to your workspace</a></section>}

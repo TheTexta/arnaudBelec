@@ -34,7 +34,8 @@ async function refreshSession() {
 }
 
 /** Mount once in the authenticated shell. Cookies remain HttpOnly. */
-export function startCmsSessionRefresh(listener: SessionListener) {
+export function startCmsSessionRefresh(listener: SessionListener, verifiedExpiry?: number) {
+  if (verifiedExpiry) expiry = verifiedExpiry;
   listeners.add(listener);
   function check() {
     if (document.visibilityState !== "hidden" && (expiry === null || expiry * 1000 - Date.now() < 90_000)) void refreshSession().catch(() => {});

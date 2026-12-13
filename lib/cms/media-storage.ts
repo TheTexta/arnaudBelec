@@ -66,17 +66,18 @@ export function privateMediaStorage(env: NodeJS.ProcessEnv = process.env): Media
     scope,
     close: () => client.destroy(),
     async signPut(Key, file) {
-      const headers = { "Content-Type": file.mimeType, "Cache-Control": "private, no-store", "If-None-Match": "*" };
+      // Match staging CORS. Enforce no-store on every signed GET below.
+      const headers = { "Content-Type": file.mimeType, "If-None-Match": "*" };
       const url = await getSignedUrl(client, new PutObjectCommand({
         Bucket, Key, ContentType: file.mimeType, ContentLength: file.size,
-        CacheControl: headers["Cache-Control"], IfNoneMatch: "*",
-      }), { expiresIn: 600, signableHeaders: new Set(["content-type", "content-length", "cache-control", "if-none-match"]) });
+        IfNoneMatch: "*",
+      }), { expiresIn: 600, signableHeaders: new Set(["content-type", "content-length", "if-none-match"]) });
       return { url, headers };
     },
     async verify(Key, file) {
       const head = await client.send(new HeadObjectCommand({ Bucket, Key }), options());
       if (!head.ETag || !/^"[^"\r\n]+"$/.test(head.ETag) || head.ContentLength !== file.size ||
-        canonicalMime(head.ContentType) !== file.mimeType || head.CacheControl !== "private, no-store") {
+        canonicalMime(head.ContentType) !== file.mimeType) {
         throw new MediaError("The stored original does not match its upload receipt.", 409);
       }
       const object = await client.send(new GetObjectCommand({ Bucket, Key, IfMatch: head.ETag }), options());

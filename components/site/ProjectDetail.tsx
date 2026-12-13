@@ -1,5 +1,5 @@
 import Link from "next/link";
-import BlogContent from "./BlogContent";
+import BlogContent from "@/app/blog/content";
 import type { PublicProject } from "@/lib/site/types";
 import { ProjectMedia } from "./ProjectMedia";
 import { ProjectPlayback } from "./ProjectPlayback";
