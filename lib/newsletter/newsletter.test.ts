@@ -2,33 +2,33 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { PgDialect } from "drizzle-orm/pg-core";
-import type { Payload, PayloadRequest } from "payload";
+import type { PoolClient } from "pg";
 import { NewsletterStore } from "./store";
 import { newsletterConfigured, newsletterEnvironment } from "./config";
 import { authorizedDispatcher, boundedJSON, dispatch, normalizeEmail, subscribe, tokenPage } from "./http";
 import { hash, sendMessage, unsubscribeToken, type Message } from "./provider";
 import { dispatchBatch, type PublishedPost } from "./dispatch";
-import { queuePostAnnouncement } from "./queue";
-import { NewsletterDeliveries, NewsletterRecipients, NewsletterSubscribers } from "./collections";
+import { queueFirstPublication } from "./queue";
+import { cookieNames } from "../cms/session";
 
 const secret = "isolated-newsletter-test-secret-0123456789";
 const config = { origin: "https://newsletter.example.test", secret, from: "journal@example.test" };
 function enable() {
   Object.assign(process.env, { ARNAUD_SITE_EXPANSION_ENABLED: "true", ARNAUD_NEWSLETTER_ENABLED: "true", ARNAUD_CMS_ENABLED: "true",
     ARNAUD_NEWSLETTER_API_KEY: "re_isolated_fixture_only_not_a_real_key", ARNAUD_NEWSLETTER_FROM: config.from,
-    ARNAUD_NEWSLETTER_TOKEN_SECRET: secret, ARNAUD_CMS_ORIGIN: config.origin, ARNAUD_CMS_DATABASE_URL: "postgresql://unused.invalid/unused",
-    PAYLOAD_SECRET: secret });
+    ARNAUD_NEWSLETTER_TOKEN_SECRET: secret, ARNAUD_CMS_ORIGIN: config.origin, ARNAUD_CMS_DATABASE_URL: "postgresql://unused.invalid/unused" });
 }
 
-// Isolated operational fixture, NOT a replacement for the parent's generated
-// migration, grants/RLS and native Payload integration checks.
+// Isolated operational fixture; integration.test.ts also checks the existing
+// migration SQL and restricted runtime grants without any external backend.
 async function fixture() {
   const db = await PGlite.create();
   await db.exec(`create schema arnaud_cms;
     create type arnaud_cms.subscriber_status as enum ('pending','confirmed','suppressed');
     create type arnaud_cms.delivery_status as enum ('queued','complete','cancelled');
     create type arnaud_cms.recipient_status as enum ('pending','sending','retry','sent','skipped','failed','reconcile');
+    create table arnaud_cms.posts(id uuid primary key,title text,slug text,_status text,first_published_at timestamptz,body jsonb);
+    create table arnaud_cms.site_settings(id uuid primary key,_status text,newsletter_enabled boolean);
     create table arnaud_cms.newsletter_subscribers(id uuid primary key,email text unique not null,status arnaud_cms.subscriber_status not null,
       confirmation_hash text unique,confirmation_expires_at timestamptz,confirmation_requested_at timestamptz,unsubscribe_hash text not null unique,
       confirmed_at timestamptz,suppressed_at timestamptz,created_at timestamptz not null,updated_at timestamptz not null);
@@ -55,15 +55,24 @@ async function fixture() {
 test("newsletter is disabled with no settings, database or provider I/O; unsafe configuration and origin fail closed", async () => {
   const old = { ...process.env }, original = globalThis.fetch;
   try {
-    enable(); process.env.ARNAUD_NEWSLETTER_ENABLED = "false";
     let reads = 0;
     globalThis.fetch = async () => { throw new Error("Unexpected network"); };
-    const payload = { findGlobal: async () => { reads++; throw new Error("Unexpected database"); } } as unknown as Payload;
-    assert.equal(await newsletterConfigured(payload), false); assert.equal(reads, 0);
+    const query = async () => { reads++; throw new Error("Unexpected database"); };
+    for (const flag of ["ARNAUD_CMS_ENABLED", "ARNAUD_SITE_EXPANSION_ENABLED", "ARNAUD_NEWSLETTER_ENABLED"]) {
+      enable(); process.env[flag] = "false";
+      assert.equal(await newsletterConfigured(query), false);
+      await queueFirstPublication({ query } as unknown as PoolClient, randomUUID());
+    }
+    assert.equal(reads, 0);
     const request = new Request(`${config.origin}/api/newsletter/subscribe`, { method: "POST" });
     assert.equal((await subscribe(request)).status, 503);
     assert.equal((await dispatch(request)).status, 503);
-    assert.equal((await tokenPage(request, "confirm")).status, 503);
+    for (const action of ["confirm", "unsubscribe"] as const) {
+      const response = await tokenPage(request, action);
+      assert.equal(response.status, 503);
+      assert.equal(response.headers.get("cache-control"), "no-store");
+      assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    }
     assert.deepEqual(await sendMessage({ to: "fixture@example.test", subject: "fixture", text: "fixture" }, "fixture"), { status: "failed", error: "configuration_unavailable" });
     enable(); process.env.ARNAUD_CMS_ORIGIN = "https://newsletter.example.test/path";
     assert.equal(newsletterEnvironment(), null);
@@ -71,61 +80,29 @@ test("newsletter is disabled with no settings, database or provider I/O; unsafe 
     assert.equal(newsletterEnvironment(), null);
     enable();
     assert.equal((await dispatch(new Request(`${config.origin}/api/newsletter/dispatch`, { method: "POST", headers: { Origin: "https://hostile.example.test" } }))).status, 403);
-    for (const collection of [NewsletterSubscribers, NewsletterDeliveries, NewsletterRecipients]) {
-      assert.equal(await (collection.access!.read as (args: unknown) => boolean)({ req: { user: null } }), false);
-      for (const action of ["create", "update", "delete"] as const) assert.equal(await collection.access![action]!({ req: {} } as never), false);
-    }
+    assert.equal((await tokenPage(new Request(`${config.origin}/api/newsletter/unsubscribe?token=invalid`), "unsubscribe")).status, 400);
   } finally { process.env = old; globalThis.fetch = original; }
 });
 
 test("newsletter readiness requires explicitly published settings as well as opt-in", async () => {
   const old = { ...process.env }; enable();
+  const { db } = await fixture();
   try {
-    for (const [settings, expected] of [
-      [{ _status: "draft", newsletterEnabled: true }, false],
-      [{ newsletterEnabled: true }, false],
-      [{ _status: "published", newsletterEnabled: false }, false],
-      [{ _status: "published", newsletterEnabled: true }, true],
+    const query = (text: string, values?: unknown[]) => db.query<Record<string, unknown>>(text, values);
+    assert.equal(await newsletterConfigured(query), false);
+    const id = randomUUID();
+    await db.query("insert into arnaud_cms.site_settings values ($1,null,true)", [id]);
+    for (const [status, enabled, expected] of [
+      ["draft", true, false],
+      [null, true, false],
+      ["published", false, false],
+      ["published", true, true],
     ] as const) {
-      let reads = 0;
-      const payload = { findGlobal: async (args: Record<string, unknown>) => {
-        reads++;
-        assert.equal(args.slug, "site-settings");
-        assert.equal(args.draft, false);
-        assert.equal(args.depth, 0);
-        return settings;
-      } } as unknown as Payload;
-      assert.equal(await newsletterConfigured(payload), expected);
-      assert.equal(reads, 1);
+      await db.query("update arnaud_cms.site_settings set _status=$1,newsletter_enabled=$2 where id=$3", [status, enabled, id]);
+      assert.equal(await newsletterConfigured(query), expected);
     }
-  } finally { process.env = old; }
-});
-
-test("disabled newsletter collections stay unlocked, hidden and reject operations before I/O", async () => {
-  const old = { ...process.env }; enable();
-  const id = randomUUID(); process.env.SUPABASE_ADMIN_USER_IDS = id;
-  let reads = 0;
-  const req = { user: { id, collection: "cms-users", _strategy: "supabase" },
-    get payload() { reads++; throw new Error("Disabled operation touched Payload"); },
-  } as unknown as PayloadRequest;
-  try {
-    for (const disabledFlag of ["ARNAUD_SITE_EXPANSION_ENABLED", "ARNAUD_CMS_ENABLED"]) {
-      process.env[disabledFlag] = "false";
-      for (const collection of [NewsletterSubscribers, NewsletterDeliveries, NewsletterRecipients]) {
-        assert.equal(collection.lockDocuments, false);
-        assert.equal(typeof collection.admin?.hidden, "function");
-        assert.equal((collection.admin!.hidden as (args: unknown) => boolean)({ user: req.user }), true);
-        assert.equal(await collection.access!.read!({ req }), false);
-        const hooks = collection.hooks!.beforeOperation!;
-        assert.ok(hooks.length > 0);
-        for (const operation of ["read", "create", "update", "delete"]) {
-          for (const hook of hooks) await assert.rejects(async () => hook({ operation, args: {}, req } as never), /not enabled/);
-        }
-      }
-      process.env[disabledFlag] = "true";
-    }
-    assert.equal(reads, 0);
-  } finally { process.env = old; }
+    assert.equal(await newsletterConfigured(async () => { throw new Error("fixture unavailable"); }), false);
+  } finally { process.env = old; await db.close(); }
 });
 
 test("bounded JSON and conservative email validation", async () => {
@@ -136,20 +113,28 @@ test("bounded JSON and conservative email validation", async () => {
 
 test("dispatch authorization requires both exact origin and the current Arnaud CMS identity", async () => {
   const old = { ...process.env }; enable();
-  const id = randomUUID(); process.env.SUPABASE_ADMIN_USER_IDS = id;
   let calls = 0;
-  let user: unknown = null;
-  const payload = { auth: async () => { calls++; return { user }; } } as unknown as Pick<Payload, "auth">;
+  const verify = async (value: string) => {
+    calls++;
+    return value === "verified-arnaud-token" ? { id: randomUUID(), email: "admin@example.test", exp: Date.now() / 1000 + 60 } : null;
+  };
   try {
-    assert.equal(await authorizedDispatcher(payload, new Headers()), false); assert.equal(calls, 0);
+    assert.equal(await authorizedDispatcher(new Headers(), verify), false); assert.equal(calls, 0);
     const headers = new Headers({ Origin: config.origin });
-    assert.equal(await authorizedDispatcher(payload, headers), false);
-    user = { id, collection: "cms-users", _strategy: "local" };
-    assert.equal(await authorizedDispatcher(payload, headers), false);
-    user = { id: randomUUID(), collection: "cms-users", _strategy: "supabase" };
-    assert.equal(await authorizedDispatcher(payload, headers), false);
-    user = { id, collection: "cms-users", _strategy: "supabase" };
-    assert.equal(await authorizedDispatcher(payload, headers), true);
+    assert.equal(await authorizedDispatcher(headers, verify), false); assert.equal(calls, 0);
+    headers.set("Authorization", "Bearer unverified-token");
+    assert.equal(await authorizedDispatcher(headers, verify), false);
+    headers.set("Authorization", "Bearer verified-arnaud-token");
+    assert.equal(await authorizedDispatcher(headers, verify), true);
+    headers.set("Origin", "https://hostile.example.test");
+    const before = calls;
+    assert.equal(await authorizedDispatcher(headers, verify), false); assert.equal(calls, before);
+    headers.set("Origin", config.origin);
+    headers.set("Cookie", `${cookieNames().access}=verified-arnaud-token`);
+    headers.set("Authorization", "malformed");
+    assert.equal(await authorizedDispatcher(headers, verify), false); assert.equal(calls, before);
+    headers.delete("Authorization");
+    assert.equal(await authorizedDispatcher(headers, verify), true);
   } finally { process.env = old; }
 });
 
@@ -176,29 +161,35 @@ test("double opt-in is hashed, expiring and single-use; cooldown survives store 
   } finally { await db.close(); }
 });
 
-test("first publication queues once inside its transaction; no autosaves, restores, republish or backfill", async () => {
+test("publication enqueue is parameterized and checks committed settings/post state without reading history", async () => {
   const old = { ...process.env }; enable();
-  const { db } = await fixture();
-  const dialect = new PgDialect();
-  let reads = 0;
-  const req = { payload: { findGlobal: async (args: Record<string, unknown>) => {
-    reads++; assert.equal(args.draft, false); assert.equal(args.depth, 0); assert.equal(args.req, req);
-    return { _status: "published", newsletterEnabled: true };
-  }, db: { sessions: { local: { db: { execute: (query: Parameters<typeof dialect.sqlToQuery>[0]) => {
-    const parsed = dialect.sqlToQuery(query); return db.query(parsed.sql, parsed.params);
-  } } } } } }, transactionID: Promise.resolve("local"), context: {}, query: {} } as unknown as PayloadRequest;
-  const doc = { id: randomUUID(), _status: "published", firstPublishedAt: new Date().toISOString() };
-  const run = (previousDoc: Record<string, unknown> = {}) => queuePostAnnouncement({ doc, previousDoc, req } as never);
+  const { db, store } = await fixture();
+  const id = randomUUID(), settings = randomUUID();
+  const query = (text: string, values?: unknown[]) => {
+    assert.ok(!text.includes(id));
+    return db.query(text, values);
+  };
+  const client = { query } as unknown as PoolClient;
+  const count = async () => (await db.query("select id from arnaud_cms.newsletter_deliveries")).rows.length;
   try {
-    await run(); await run();
-    assert.equal((await db.query("select * from arnaud_cms.newsletter_deliveries")).rows.length, 1);
-    const before = reads;
-    await run({ firstPublishedAt: doc.firstPublishedAt });
-    req.query.autosave = "true"; await run(); delete req.query.autosave;
-    req.context.arnaudNativeJournal = { restoring: true }; await run(); delete req.context.arnaudNativeJournal;
-    assert.equal(reads, before);
-    req.transactionID = undefined;
-    await assert.rejects(run(), /transaction/);
+    await db.query("insert into arnaud_cms.posts values ($1,'Published title','entry','draft',null,$2)", [id, { private: "not for email" }]);
+    await db.query("insert into arnaud_cms.site_settings values ($1,'published',true)", [settings]);
+    await queueFirstPublication(client, id);
+    assert.equal(await count(), 0);
+    assert.equal(await store.publishedPost(id), null);
+    await db.query("update arnaud_cms.posts set _status='published',first_published_at=now() where id=$1", [id]);
+    await db.query("update arnaud_cms.site_settings set _status='draft'");
+    await queueFirstPublication(client, id);
+    assert.equal(await count(), 0);
+    await db.query("update arnaud_cms.site_settings set _status='published',newsletter_enabled=false");
+    await queueFirstPublication(client, id);
+    assert.equal(await count(), 0);
+    await db.query("update arnaud_cms.site_settings set newsletter_enabled=true");
+    await queueFirstPublication(client, id); await queueFirstPublication(client, id);
+    assert.equal(await count(), 1);
+    assert.deepEqual(await store.publishedPost(id), { id, title: "Published title", slug: "entry", _status: "published" });
+    assert.equal(await store.publishedPost(randomUUID()), null);
+    await assert.rejects(queueFirstPublication({ query: async () => { throw new Error("fixture transaction failed"); } } as unknown as PoolClient, id), /transaction failed/);
   } finally { process.env = old; await db.close(); }
 });
 
