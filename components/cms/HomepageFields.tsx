@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { FieldError, FieldLabel, TextField, useField } from "@payloadcms/ui";
 import type { SelectFieldClientProps, TextFieldClientProps } from "payload";
+import { galleryItem, ImageGallery } from "@/lib/shared-cms/react";
 import { validHexColour } from "@/lib/site/homepage";
 import "./homepage-fields.css";
 
@@ -27,7 +28,14 @@ export function ImageSourceField({ path, field, readOnly }: SelectFieldClientPro
   </div>;
 }
 
-type Photograph = { id: string; src: string; label: string; alt: string };
+type Photograph = { id: string; src: string; label: string; alt: string; width: number; height: number };
+
+function PhotographPreview({ photo }: { photo: Photograph }) {
+  const [failed, setFailed] = useState(false);
+  return failed ? <span className="cms-gallery-error">Preview unavailable</span> :
+    <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" onError={() => setFailed(true)} />;
+}
+
 export function PhotographField({ path, field, readOnly }: TextFieldClientProps) {
   const { value, setValue, showError } = useField<string>({ path });
   const [photos, setPhotos] = useState<Photograph[]>([]);
@@ -47,11 +55,15 @@ export function PhotographField({ path, field, readOnly }: TextFieldClientProps)
     <FieldError path={path} showError={showError} />
     {status ? <p role="status">{status}</p> : null}
     {status.startsWith("Unable") ? <button type="button" onClick={() => { setStatus("Loading published photographs…"); setAttempt(attempt + 1); }}>Try again</button> : null}
-    <div className="cms-home-photograph-options" role="group" aria-label={typeof field.label === "string" ? field.label : "Published photographs"}>
-      {photos.map(photo => <button key={photo.id} type="button" disabled={readOnly} aria-pressed={value === photo.id} onClick={() => setValue(photo.id)}>
-        <img src={photo.src} alt="" loading="lazy" /><span>{photo.label}</span>
-      </button>)}
-    </div>
+    {photos.length > 0 && <ImageGallery label={typeof field.label === "string" ? field.label : "Published photographs"}>
+      {photos.map(photo => <div key={photo.id} {...galleryItem(photo.width, photo.height)}>
+        <button className="cms-thumbnail" type="button" disabled={readOnly} aria-label={photo.label}
+          aria-pressed={value === photo.id} onClick={() => setValue(photo.id)}>
+          <PhotographPreview photo={photo} />
+        </button>
+        <span className="cms-gallery-caption">{photo.label}</span>
+      </div>)}
+    </ImageGallery>}
     {value && !status && !photos.some(photo => photo.id === value) ? <p role="status">The selected photograph is unavailable. Choose another before publishing.</p> : null}
     {value ? <button type="button" disabled={readOnly} onClick={() => setValue("")}>Clear photograph</button> : null}
   </fieldset>;

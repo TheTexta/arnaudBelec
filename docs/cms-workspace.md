@@ -6,7 +6,7 @@ processing or playback enablement is included.
 ## Authoring
 
 `/cms` uses the supplied `lib/shared-cms/` Red Hat Text/Display fonts, workspace,
-controls, notices and theme helpers from release 1.2.0. The Payload layout
+controls, notices, photograph gallery and theme helpers from release 1.3.0. The Payload layout
 places `WorkspaceFooter` after the native editor, with a link to Dexter Young's
 portfolio in a new tab. Host adapters
 use supported Payload `header`, `beforeDashboard`, UI fields and array
@@ -47,6 +47,9 @@ at 390px and 320px, with 16px text insets and a full-width rule at each size.
 
 ### Existing authoring workflows
 
+- **Site settings → Published photograph** uses the shared contact sheet.
+  The authenticated picker returns dimensions with each published preview;
+  selection and clearing still update the native Payload field.
 - Project **cover** precedes writing and is a separate verified image, not a
   primary film. The project list includes its cover column.
 - Videos distinguish uploaded Media, YouTube URL/ID and no primary player.

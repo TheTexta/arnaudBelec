@@ -73,5 +73,5 @@ export async function homepagePhotographs(req: PayloadRequest) {
   const { siteAdmin } = await import("./site-access");
   if (!siteAdmin({ req })) throw new APIError("Sign in to Arnaud’s admin.", 403);
   const photos = await loadPublicPhotographs();
-  return Response.json({ photographs: photos.map(({ id, src, title, altText, filename }) => ({ id, src, label: title || filename, alt: altText || "" })) }, { headers: { "Cache-Control": "private, no-store" } });
+  return Response.json({ photographs: photos.map(({ id, src, title, altText, filename, width, height }) => ({ id, src, width, height, label: title || filename, alt: altText || "" })) }, { headers: { "Cache-Control": "private, no-store" } });
 }

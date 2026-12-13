@@ -19,6 +19,8 @@ const evidence = {
 const stub = `
 import React from 'react';
 export const useAuth=()=>({user:{id:'synthetic-user'}});
+export const FieldLabel=()=>null,FieldError=()=>null,TextField=()=>null;
+export function useField(){const [value,setValue]=React.useState('');return {value,setValue};}
 export const useDocumentInfo=()=>({id:${JSON.stringify(film)}});
 export const useRowLabel=()=>({rowNumber:1});
 export const useFormFields=(select)=>select([{videoSource:{value:window.fixtureSource||'upload'},film:{value:'retained'}}]);
@@ -34,9 +36,11 @@ import {WorkspaceHeader,WorkspaceGuidance} from './components/cms/Workspace';
 import {VideoWorkflow,VideoOrderLabel} from './components/cms/ProjectWorkflow';
 import {AdaptiveReviewPanel} from './components/cms/AdaptiveReview';
 import {MediaUsageField} from './components/cms/MediaUsage';
+import {PhotographField} from './components/cms/HomepageFields';
 import './lib/shared-cms/workspace.css';import './components/cms/cms.css';
 const root=createRoot(document.getElementById('root'));
 window.renderWorkspace=(source='upload',saved=true)=>{window.fixtureSource=source;root.render(<><WorkspaceHeader/><main className="cms-body"><h1 className="cms-heading">Synthetic workspace fixture</h1><WorkspaceGuidance expansionEnabled/><h2>Project cover and film</h2><VideoWorkflow/><VideoOrderLabel/><AdaptiveReviewPanel key={saved?'saved':'new'} id={saved?${JSON.stringify(id)}:null}/><MediaUsageField/></main></>)};
+window.renderPicker=()=>root.render(<PhotographField path="photography.photographId" field={{label:"Published photographs"}}/>);
 window.renderWorkspace();`, loader: "tsx", resolveDir: root },
   bundle: true, write: false, outdir: "fixture-output", platform: "browser", jsx: "automatic",
   loader: { ".ttf": "dataurl" }, define: { "process.env.NODE_ENV": '"test"' },
@@ -131,7 +135,23 @@ try {
     await page.keyboard.press("Tab");
     await page.keyboard.press("Shift+Tab");
     assert.notEqual(await page.getByRole("button", { name: "Review published film metadata" }).evaluate(node => getComputedStyle(node).outlineStyle), "none");
-    checks.push(`${width}/${theme}: Account tray, 16px masthead inset, navigation, source guidance, no automatic review, private evidence, denied/error state, focus and overflow`);
+    await page.route("**/homepage-photographs", route => route.fulfill({ json: { photographs: [
+      { id: "first", label: "Portrait", width: 100, height: 200, src: "/portrait.svg", alt: "" },
+      { id: "second", label: "Landscape", width: 200, height: 100, src: "/missing.png", alt: "" },
+    ] } }));
+    await page.route("**/portrait.svg", route => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="200"/>' }));
+    await page.evaluate(() => window.renderPicker());
+    const portrait = page.getByRole("button", { name: "Portrait" });
+    await page.getByText("Preview unavailable").waitFor();
+    await portrait.focus();
+    await page.keyboard.press("Space");
+    assert.equal(await portrait.getAttribute("aria-pressed"), "true");
+    const tile = await portrait.boundingBox();
+    assert.ok(Math.abs(tile.width / tile.height - 0.5) < 0.01);
+    await page.getByRole("button", { name: "Clear photograph" }).click();
+    assert.equal(await portrait.getAttribute("aria-pressed"), "false");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    checks.push(`${width}/${theme}: Account tray, 16px masthead inset, navigation, source guidance, no automatic review, private evidence, denied/error state, focus, photograph picker and overflow`);
     await page.close();
   }
   await context.close();
