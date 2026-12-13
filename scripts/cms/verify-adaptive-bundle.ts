@@ -3,7 +3,7 @@ import { createReadStream } from "node:fs";
 import { open, realpath, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Payload } from "payload";
+import type { AdaptiveDatabase } from "../../lib/media/adaptive-publication";
 import { localOriginal } from "../../lib/cms/original-import/source";
 import { adaptiveConfig } from "../../lib/media/adaptive-config";
 import { ADAPTIVE_LIMITS, adaptiveAssetPolicy, createAdaptiveHandler, parseAdaptiveReceipt } from "../../lib/media/adaptive-delivery";
@@ -15,7 +15,7 @@ No .env, credentials, HTTP server, R2/DB, uploads, encoding or writes.
   npm run originals:verify-adaptive -- --bundle /local/generation-directory \\
     --file /local/synthetic.mp4 --receipt-sha256 REVIEWED_64_LOWERCASE_HEX
 
-Uses the real delivery handler and current-publication gate with a mock CMS
+Uses the real delivery handler and current-publication gate with a mock database
 and local file reader. Verifies all assets for GET/HEAD, then removes the mock
 published reference and requires denial without further object reads.
 This is not native Safari/iOS playback or production publication acceptance.`;
@@ -53,13 +53,13 @@ export async function verifyBundle(options: NonNullable<ReturnType<typeof parseA
   const original = await localOriginal(options.file).scan();
   const receipt = parseAdaptiveReceipt(receiptBytes, config, { sha256: original.sha256, bytes: original.bytes });
   let published = true, reads = 0;
-  const cms = { findByID: async (query: { collection: string }) => query.collection === "videos"
-    ? { id: config.videoId, _status: published ? "published" : "draft", videoSource: "upload", film: config.mediaId }
-    : { id: config.mediaId, verified: true, mimeType: "video/mp4", sha256: original.sha256, filesize: original.bytes },
-  } as unknown as Pick<Payload, "findByID">;
+  const database = { query: async (query: { text: string }) => ({ rows: [query.text.includes("FROM arnaud_cms.videos v")
+    ? { id: config.videoId, _status: published ? "published" : "draft", videoSource: "upload", film: config.mediaId, editRevision: "3", referenced: published, filmVerified: true }
+    : { id: config.mediaId, verified: true, mimeType: "video/mp4", sha256: original.sha256, filesize: String(original.bytes) }] }),
+  } as unknown as AdaptiveDatabase;
   const prefix = `adaptive/${config.mediaId}/${config.generation}/`;
   const handler = createAdaptiveHandler({
-    env, getSource: selection => readCurrentAdaptiveSource(cms, selection),
+    env, getSource: selection => readCurrentAdaptiveSource(database, selection),
     read: async key => {
       reads++;
       assert.ok(key.startsWith(prefix));

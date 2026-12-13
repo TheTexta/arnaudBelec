@@ -64,7 +64,7 @@ export function parseAdaptivePilotInput(value: unknown): AdaptivePilotInput {
 
 function sourceKey(media: Media) {
   if (media.prefix !== "journal-native" || !/\.mp4$/i.test(media.filename) || /[/\\%?#]/.test(media.filename)) return null;
-  // Installed Payload layout is prefix / _objectKey / filename. The private
+  // Existing immutable layout is prefix / _objectKey / filename. The private
   // importer uses its Media UUID, not a full object path, as uploadIdentity.
   const native = uuid(media._objectKey) && media.uploadIdentity === media._objectKey;
   const imported = media._objectKey === `large-originals/${media.id}` &&

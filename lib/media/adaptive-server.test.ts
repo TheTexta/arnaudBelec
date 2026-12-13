@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Payload } from "payload";
+import type { AdaptiveDatabase } from "./adaptive-publication";
 import { readCurrentAdaptiveSource } from "./adaptive-server";
 import { GET, HEAD } from "../../app/api/video/[videoId]/adaptive/[generation]/[...asset]/route";
 import { toPublicProject } from "../site/public";
@@ -8,46 +8,38 @@ import { parseArguments } from "../../scripts/cms/verify-adaptive-bundle";
 
 const config = { videoId: "12345678-1234-4234-8234-123456789abc", mediaId: "22345678-1234-4234-8234-123456789abc", generation: "32345678-1234-4234-8234-123456789abc", receiptSha256: "a".repeat(64) };
 
-test("real CMS adapter checks current public project and existing anonymous Media authorization before private checksum metadata", async () => {
+test("Postgres adapter checks current published project, saved references and verified film before private checksum metadata", async () => {
   const calls: Record<string, unknown>[] = [];
-  let project = { id: config.videoId, _status: "published", videoSource: "upload" as string | null, film: config.mediaId };
-  let accessible: Record<string, unknown> | null = { id: config.mediaId, verified: true };
+  let project = { id: config.videoId, _status: "published", videoSource: "upload" as string | null, film: config.mediaId, editRevision: "3", referenced: true, filmVerified: true };
   let media = { id: config.mediaId, verified: true, mimeType: "video/mp4", sha256: "e".repeat(64), filesize: 7_834_547_136 };
-  const cms = { findByID: async (options: Record<string, unknown>) => {
+  const database = { query: async (options: Record<string, unknown>) => {
     calls.push(options);
-    return options.collection === "videos" ? project : options.overrideAccess === false ? accessible : media;
-  } } as unknown as Pick<Payload, "findByID">;
-  assert.deepEqual(await readCurrentAdaptiveSource(cms, config), { sha256: media.sha256, bytes: media.filesize });
+    return { rows: [String(options.text).includes("FROM arnaud_cms.videos v") ? project : media] };
+  } } as unknown as AdaptiveDatabase;
+  assert.deepEqual(await readCurrentAdaptiveSource(database, config), { sha256: media.sha256, bytes: media.filesize });
   assert.equal(calls.length, 3);
-  assert.equal(calls[0].draft, false);
-  assert.equal(calls[0].user, null);
-  assert.equal(calls[0].overrideAccess, false);
-  assert.equal(calls[1].user, null);
-  assert.equal(calls[1].overrideAccess, false);
-  assert.equal(calls[2].overrideAccess, true);
-  assert.deepEqual(calls[2].select, { verified: true, sha256: true, filesize: true, mimeType: true });
-  for (const change of [{ _status: "draft" }, { videoSource: "youtube" }, { videoSource: "none" }, { film: config.videoId }, { id: config.mediaId }]) {
+  assert.deepEqual(calls.map(call => call.values), [[config.videoId], [config.mediaId], [config.videoId]]);
+  assert.match(String(calls[0].text), /r\.path = 'mediaReferences'/);
+  assert.match(String(calls[0].text), /m\.verified = true/);
+  assert.doesNotMatch(String(calls[1].text), /filename|prefix|objectkey|upload_identity/);
+  assert.equal(calls[0].text, calls[2].text);
+  for (const change of [{ _status: "draft" }, { videoSource: "youtube" }, { videoSource: "none" }, { film: config.videoId }, { id: config.mediaId }, { referenced: false }, { filmVerified: false }]) {
     const before: number = calls.length;
     const saved = { ...project };
     project = { ...project, ...change };
-    assert.equal(await readCurrentAdaptiveSource(cms, config), null);
+    assert.equal(await readCurrentAdaptiveSource(database, config), null);
     assert.equal(calls.length, before + 1);
     project = saved;
   }
   project.videoSource = null;
-  assert.ok(await readCurrentAdaptiveSource(cms, config), "Legacy uploaded primary remains compatible.");
-  accessible = null;
-  let before = calls.length;
-  assert.equal(await readCurrentAdaptiveSource(cms, config), null);
-  assert.equal(calls.length, before + 2, "Public Media denial must not read privileged metadata.");
-  accessible = { id: config.mediaId, verified: true };
+  assert.ok(await readCurrentAdaptiveSource(database, config), "Legacy uploaded primary remains compatible.");
   for (const change of [{ verified: false }, { mimeType: "image/jpeg" }, { sha256: "etag" }, { filesize: 7_834_547_136.5 }, { id: config.videoId }]) {
     const saved = media; media = { ...media, ...change };
-    assert.equal(await readCurrentAdaptiveSource(cms, config), null);
+    assert.equal(await readCurrentAdaptiveSource(database, config), null);
     media = saved;
   }
-  before = calls.length;
-  const failed = { findByID: async () => { throw new Error("private-backend-error"); } } as unknown as Pick<Payload, "findByID">;
+  const before = calls.length;
+  const failed = { query: async () => { throw new Error("private-backend-error"); } } as unknown as AdaptiveDatabase;
   await assert.rejects(readCurrentAdaptiveSource(failed, config));
   assert.equal(calls.length, before);
 });

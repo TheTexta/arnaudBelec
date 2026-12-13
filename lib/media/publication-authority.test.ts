@@ -3,47 +3,49 @@ import { test } from "node:test";
 import { createPublicationAuthority } from "./publication-authority";
 import { parseAdaptiveReceipt, validateAdaptivePlaylist } from "./adaptive-delivery";
 import { parseAdaptivePilotInput } from "./adaptive-pilot";
-import type { Payload } from "payload";
+import type { AdaptiveDatabase } from "./adaptive-publication";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
 const videoId = "12345678-1234-4234-8234-123456789abc", mediaId = "22345678-1234-4234-8234-123456789abc";
 function fixture() {
-  const video = { id: videoId, _status: "published", videoSource: "upload" as string | null, film: mediaId, editRevision: 3 };
-  const media = { id: mediaId, filename: `${mediaId}.mp4`, mimeType: "video/mp4", filesize: 1234, verified: true, sha256: "a".repeat(64), prefix: "journal-native", _objectKey: `large-originals/${mediaId}`, uploadIdentity: mediaId };
-  const queries: Record<string, unknown>[] = [];
-  const state = { enabled: true, publicMedia: true, withdrawDuringMetadata: false, changeRevision: false, fail: false };
-  const cms = { findByID: async (query: Record<string, unknown>) => {
+  const video = { id: videoId, _status: "published", videoSource: "upload" as string | null, film: mediaId, editRevision: "3", referenced: true, filmVerified: true };
+  const media = { id: mediaId, filename: `${mediaId}.mp4`, mimeType: "video/mp4", filesize: "1234", verified: true, sha256: "a".repeat(64), prefix: "journal-native", _objectKey: `large-originals/${mediaId}`, uploadIdentity: mediaId };
+  const queries: { text: string; values: string[]; query_timeout: number }[] = [];
+  const state = { enabled: true, withdrawDuringMetadata: false, changeRevision: false, removeReference: false, unverify: false, disableDuringMetadata: false, fail: false };
+  const database = { query: async (query: typeof queries[number]) => {
     queries.push(query);
     if (state.fail) throw new Error("private dependency message");
-    if (query.collection === "videos") return query.overrideAccess ? { ...video } : { ...video, editRevision: undefined };
-    if (query.overrideAccess) {
-      if (state.withdrawDuringMetadata) video._status = "draft";
-      if (state.changeRevision) video.editRevision++;
-      return { ...media };
-    }
-    return { id: mediaId, verified: state.publicMedia };
-  } } as unknown as Pick<Payload, "findByID">;
-  const authority = createPublicationAuthority({ cms, enabled: () => state.enabled });
-  return { video, media, state, queries, cms, authority, read: () => authority.readCurrentPublication({ videoId, mediaId, signal: new AbortController().signal }) };
+    if (query.text.includes("FROM arnaud_cms.videos v")) return { rows: [{ ...video }] };
+    if (state.withdrawDuringMetadata) video._status = "draft";
+    if (state.changeRevision) video.editRevision = "4";
+    if (state.removeReference) video.referenced = false;
+    if (state.unverify) video.filmVerified = false;
+    if (state.disableDuringMetadata) state.enabled = false;
+    return { rows: [{ ...media }] };
+  } } as unknown as AdaptiveDatabase;
+  const authority = createPublicationAuthority({ database, enabled: () => state.enabled });
+  return { video, media, state, queries, database, authority, read: () => authority.readCurrentPublication({ videoId, mediaId, signal: new AbortController().signal }) };
 }
 
-test("operator bridge uses actual validators and fresh public main/media gates before protected metadata and final revision recheck", async () => {
+test("operator bridge uses actual validators and fresh published-main/reference/verification gates before protected metadata and final revision recheck", async () => {
   const f = fixture(), started = Date.now(), value = await f.read();
   assert.ok(value);
   assert.equal(f.authority.parseAdaptiveReceipt, parseAdaptiveReceipt);
   assert.equal(f.authority.validateAdaptivePlaylist, validateAdaptivePlaylist);
   assert.deepEqual(parseAdaptivePilotInput(value), value);
   assert.ok(Date.parse(value.snapshot.capturedAt) >= started);
-  assert.equal(f.queries.length, 6);
-  assert.deepEqual(f.queries.map(query => [query.collection, query.overrideAccess]), [["videos", false], ["media", false], ["videos", true], ["media", true], ["videos", false], ["videos", true]]);
-  for (const query of f.queries) {
-    assert.equal(query.user, null); assert.equal(query.draft, false); assert.equal(query.depth, 0);
-    assert.equal(query.disableErrors, true);
-    assert.equal("req" in query, false, "no inherited admin identity");
+  assert.equal(value.snapshot.video.editRevision, 3);
+  assert.equal(value.snapshot.media.filesize, 1234);
+  assert.equal(f.queries.length, 3);
+  assert.match(f.queries[0].text, /r\.path = 'mediaReferences'/);
+  assert.match(f.queries[0].text, /m\.verified = true/);
+  assert.equal(f.queries[0].text, f.queries[2].text);
+  for (const [index, query] of f.queries.entries()) {
+    assert.deepEqual(query.values, [index === 1 ? mediaId : videoId]);
+    assert.equal(query.query_timeout, 15_000);
+    assert.doesNotMatch(query.text, /\b(?:UPDATE|INSERT|DELETE|_videos_v)\b/);
   }
-  assert.equal(f.queries[3].showHiddenFields, true, "installed native object identity is hidden");
-  assert.deepEqual(f.queries[2].select, { editRevision: true }, "protected project reads expose only the private revision scalar");
   f.video.videoSource = null;
   assert.equal((await f.read())?.snapshot.video.videoSource, null);
   assert.notEqual(value, await f.read(), "no cached evidence");
@@ -58,38 +60,43 @@ test("disabled, aborted, malformed, draft and inactive sources return no authori
   assert.equal(f.queries.length, 0);
   for (const source of ["youtube", "none", "foreign"]) { f.video.videoSource = source; assert.equal(await f.read(), null); }
   f.video.videoSource = "upload"; f.video._status = "draft"; assert.equal(await f.read(), null);
-  assert.ok(f.queries.every(query => query.collection === "videos"));
+  assert.ok(f.queries.every(query => query.text.includes("FROM arnaud_cms.videos v")));
 });
 
-test("anonymous Media denial and missing/invalid immutable metadata never yield authority", async () => {
-  const f = fixture();
-  f.state.publicMedia = false; assert.equal(await f.read(), null); assert.equal(f.queries.length, 2);
-  f.state.publicMedia = true;
-  const original = { ...f.media };
-  for (const change of [{ verified: false }, { prefix: "foreign" }, { _objectKey: "../original" }, { sha256: "bad" }, { filesize: 9 * 1024 ** 3 }, { mimeType: "video/webm" }]) {
+test("missing saved reference, unverified film and invalid immutable metadata never yield authority", async () => {
+  for (const change of [{ referenced: false }, { filmVerified: false }]) {
+    const f = fixture(); Object.assign(f.video, change);
+    assert.equal(await f.read(), null); assert.equal(f.queries.length, 1);
+  }
+  const f = fixture(), original = { ...f.media };
+  for (const change of [{ verified: false }, { prefix: "foreign" }, { _objectKey: "../original" }, { sha256: "bad" }, { filesize: String(9 * 1024 ** 3) }, { mimeType: "video/webm" }]) {
     Object.assign(f.media, original, change);
+    assert.equal(await f.read(), null);
+  }
+  for (const editRevision of ["3.5", "-1", "9007199254740993", "NaN"]) {
+    f.video.editRevision = editRevision;
     assert.equal(await f.read(), null);
   }
   f.state.fail = true; assert.equal(await f.read(), null);
 });
 
-test("publication or even benign revision changes during the protected read invalidate the complete evidence", async () => {
-  const f = fixture();
-  f.state.withdrawDuringMetadata = true; assert.equal(await f.read(), null);
-  f.state.withdrawDuringMetadata = false; f.video._status = "published"; f.state.changeRevision = true;
-  assert.equal(await f.read(), null);
+test("publication, references, verified state, flags or even benign revisions changing during metadata reads invalidate evidence", async () => {
+  for (const key of ["withdrawDuringMetadata", "changeRevision", "removeReference", "unverify", "disableDuringMetadata"] as const) {
+    const f = fixture(); f.state[key] = true;
+    assert.equal(await f.read(), null, key);
+  }
 });
 
 test("cancellation bounds a pending read and cannot resurrect an earlier result", async () => {
   const controller = new AbortController();
-  const authority = createPublicationAuthority({ enabled: () => true, cms: { findByID: async () => {
+  const authority = createPublicationAuthority({ enabled: () => true, database: { query: async () => {
     queueMicrotask(() => controller.abort());
     return new Promise<never>(() => {});
-  } } });
+  } } as unknown as AdaptiveDatabase });
   assert.equal(await authority.readCurrentPublication({ videoId, mediaId, signal: controller.signal }), null);
 });
 
-test("actual TypeScript bridge is import-inert and disabled calls/close never initialize CMS or any external dependency", async () => {
+test("actual TypeScript bridge is import-inert and disabled calls/close never initialize Postgres or any external dependency", async () => {
   const env = { ...process.env }, fetch = globalThis.fetch;
   try {
     process.env.ARNAUD_CMS_ENABLED = "false";
