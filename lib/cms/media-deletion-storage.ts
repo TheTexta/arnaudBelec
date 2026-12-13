@@ -19,7 +19,7 @@ export function deletionStorage(): DeletionStorage {
       // object or any multipart/partial inventory is not deletion authority.
       const list = await client.send(new ListObjectsV2Command({ Bucket, Prefix, MaxKeys: 2 }), options());
       const multipart = await client.send(new ListMultipartUploadsCommand({ Bucket, Prefix, MaxUploads: 1 }), options());
-      if (list.IsTruncated || list.Contents?.length !== 1 || list.Contents[0].Key !== Key || multipart.IsTruncated || multipart.Uploads?.length) throw new Error("Derivative inventory or active upload evidence is incomplete; no files were removed.");
+      if (list.IsTruncated !== false || list.Contents?.length !== 1 || list.Contents[0].Key !== Key || multipart.IsTruncated !== false || multipart.Uploads?.length) throw new Error("Derivative inventory or active upload evidence is incomplete; no files were removed.");
       const head = await client.send(new HeadObjectCommand({ Bucket, Key }), options());
       if (!head.ETag || head.ContentLength !== media.bytes || head.ContentType !== media.mime) throw new Error("Stored original metadata changed.");
       const object = await client.send(new GetObjectCommand({ Bucket, Key, IfMatch: head.ETag }), options());

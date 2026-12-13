@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { MEDIA_FORMATS } from "../blog/media";
 import { digest } from "./reset";
 
 export type ManagedOriginal = {
@@ -27,8 +28,8 @@ export function originalBlockers(media: ManagedOriginal, now = Date.now()) {
   const uuid = /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
   if (!media.verified || !/^[a-f0-9]{64}$/.test(media.sha256) || !Number.isSafeInteger(media.bytes) || media.bytes < 1 || media.bytes > 100 * 1024 ** 2) reasons.push("Original verification is missing or outside the native upload limit.");
   if (media.prefix !== "journal-native" || !uuid.test(media.objectKey) || media.uploadIdentity !== media.objectKey ||
-      !/^[a-z0-9][a-z0-9._ -]{0,199}\.(jpg|png|webp|mp3|ogg|wav)$/i.test(media.filename) ||
-      !/^(image\/(jpeg|png|webp)|audio\/(mpeg|ogg|wav))$/.test(media.mime)) reasons.push("Ownership or derivative lineage is unsupported. Operator imports, video/adaptive bundles and unfamiliar paths require separate reconciliation.");
+      !/^[a-z0-9][a-z0-9._ -]{0,199}\.(jpe?g|png|webp|mp3|ogg|wav)$/i.test(media.filename) ||
+      MEDIA_FORMATS[media.filename.split(".").pop()!.toLowerCase()]?.contentType !== media.mime) reasons.push("Ownership or derivative lineage is unsupported. Operator imports, video/adaptive bundles and unfamiliar paths require separate reconciliation.");
   const created = Date.parse(media.createdAt);
   if (!Number.isFinite(created) || now - created < MIN_ORIGINAL_AGE) reasons.push("Wait at least seven hours after upload so native PUT capabilities and six-hour registration receipts have expired.");
   return reasons;

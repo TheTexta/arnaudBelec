@@ -81,6 +81,10 @@ test("unused Media cleanup uses complete SQL/history guards, native auth and con
     const cms = payload;
     (cms.db.pool as unknown as { _clients: { release: () => void }[] })._clients[0].release();
     await pg.exec(`create role arnaud_cms_owner superuser; create role arnaud_cms_runtime; create role anon; create role authenticated; create role service_role;
+      create table arnaud_cms.media_imports(id uuid primary key, media_id uuid references arnaud_cms.media(id));
+      grant usage on schema arnaud_cms to arnaud_cms_runtime;
+      grant select on all tables in schema arnaud_cms to arnaud_cms_runtime;
+      revoke all on arnaud_cms.media_imports from arnaud_cms_runtime;
       alter default privileges for role arnaud_cms_owner in schema arnaud_cms grant select,insert,update,delete on tables to arnaud_cms_runtime;`);
     await cms.db.drizzle.transaction(async db => {
       await db.execute(sql`set local role arnaud_cms_owner`);
@@ -121,6 +125,21 @@ test("unused Media cleanup uses complete SQL/history guards, native auth and con
       return response.json() as Promise<{ eligible: boolean; filename: string; blockers: string[]; plan: string }>;
     };
     const deletes = () => commands.filter(item => item instanceof DeleteObjectCommand).length;
+    await t.test("runtime can check import provenance without reading the operator journal", async () => {
+      const media = await make();
+      await pg.query("insert into arnaud_cms.media_imports values(gen_random_uuid(),$1)", [media.id]);
+      await pg.exec("set role arnaud_cms_runtime");
+      try {
+        await assert.rejects(pg.query("select * from arnaud_cms.media_imports"), /permission denied/);
+        assert.deepEqual((await pg.query("select arnaud_cms.media_has_import($1) as used", [media.id])).rows, [{ used: true }]);
+      } finally { await pg.exec("reset role"); }
+      assert.equal((await review(media.id)).eligible, false);
+    });
+    await t.test("encoded file links count even without a native relationship", async () => {
+      const media = await make();
+      await pg.query("insert into arnaud_cms.posts(excerpt) values($1)", ["/api/cms/media/file/" + media.filename.replace("-", "%252D")]);
+      assert.equal((await review(media.id)).eligible, false);
+    });
     await t.test("disabled and unauthenticated inspection never touches storage; exact-origin and native membership gate deletion", async () => {
       const media = await make();
       process.env.ARNAUD_MEDIA_DELETION_ENABLED = "false";
@@ -202,6 +221,7 @@ test("unused Media cleanup uses complete SQL/history guards, native auth and con
       const checked = await inspectDeletion(repo, adapter, media.id); adapter.close?.();
       assert.ok(checked.manifest);
       await repo.reserve(checked.manifest, identity.id);
+      await assert.rejects(pg.query("insert into arnaud_cms.posts(excerpt) values($1)", ["/api/cms/media/file/" + media.filename]), /reserved for deletion/);
       await assert.rejects(cms.create({ collection: "posts", user, overrideAccess: false, draft: true, data: { title: "Racing saved use", body: body(media.id) } }), reserved);
       await assert.rejects(cms.update({ collection: "media", id: media.id, user, overrideAccess: false, data: { alt: "Racing metadata" } }), reserved);
       await assert.rejects(cms.updateGlobal({ slug: "site-settings", user, overrideAccess: false, draft: true, data: { homepage: { photography: { source: "none", image: media.id } }, editRevision: 0 } }), reserved);

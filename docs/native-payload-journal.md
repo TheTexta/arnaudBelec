@@ -306,8 +306,10 @@ history, and current shared-membership revocation. The client DOM test exercises
 the actual action with substituted native providers/primitives, not a complete
 browser a11y audit. PGlite cannot emulate Payload’s second-connection document-lock
 read; fixture locks are disabled while the endpoint still passes
-`overrideLock:false`. True PostgreSQL overlapping-writer/document-lock and full
-browser focus/desktop/mobile acceptance remain release checks. Lint/typecheck,
+`overrideLock:false`. `NODE_ENV=test node --import tsx scripts/cms/test-removal-postgres.ts`
+also passed with actual PostgreSQL 15, installed native migrations, synthetic
+identities, an active foreign editor lock (423), a competing revision change
+(409), and deletion of the current private version. Lint/typecheck,
 93 CMS tests (one unrelated disposable-PostgreSQL check skipped), 20 focused
 deletion/newsletter checks and the offline production build passed locally. The
 build ran only after free disk exceeded the separately approved 2.1 GiB floor

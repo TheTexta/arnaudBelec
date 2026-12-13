@@ -21,6 +21,63 @@ CREATE UNIQUE INDEX media_deletion_upload_identity ON arnaud_cms.media_deletion_
 REVOKE ALL ON arnaud_cms.media_deletion_intents FROM PUBLIC, anon, authenticated, service_role, arnaud_cms_runtime;
 GRANT SELECT, INSERT, UPDATE ON arnaud_cms.media_deletion_intents TO arnaud_cms_runtime;
 
+-- The runtime deliberately cannot read the operator journal. Only answer for
+-- an existing native Media row, without disclosing import details or credentials.
+CREATE FUNCTION arnaud_cms.media_has_import(target uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM arnaud_cms.media m JOIN arnaud_cms.media_imports i
+      ON i.media_id=m.id OR i.id=m.id OR i.id::text=m.upload_identity
+    WHERE m.id=target
+  )
+$$;
+REVOKE ALL ON FUNCTION arnaud_cms.media_has_import(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION arnaud_cms.media_has_import(uuid) TO arnaud_cms_runtime;
+
+-- Raw pasted URLs don't necessarily produce a Payload relationship. Canonical
+-- filenames and IDs are ASCII; decode their escaped characters before matching.
+CREATE FUNCTION arnaud_cms.media_link_text(value text) RETURNS text
+LANGUAGE plpgsql IMMUTABLE STRICT SET search_path = pg_catalog AS $$
+DECLARE code text; result text := lower(value);
+BEGIN
+  IF strpos(result, '%') > 0 THEN
+    result := regexp_replace(result, '%(25)+([0-9a-f]{2})', '%\\2', 'g');
+    FOR code IN SELECT DISTINCT m[1] FROM regexp_matches(result, '%([2-7][0-9a-f])', 'g') m LOOP
+      result := replace(result, '%' || code, lower(chr(get_byte(decode(code, 'hex'), 0))));
+    END LOOP;
+  END IF;
+  RETURN result;
+END $$;
+CREATE FUNCTION arnaud_cms.guard_media_deletion_links() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE content text;
+BEGIN
+  PERFORM pg_advisory_xact_lock_shared(hashtextextended('arnaud_cms.media_links', 0));
+  content := arnaud_cms.media_link_text(to_jsonb(NEW)::text);
+  IF EXISTS (SELECT 1 FROM arnaud_cms.media_deletion_intents i
+    WHERE strpos(content,i.media_id::text)>0
+       OR strpos(content,lower(i.manifest->'media'->>'uploadIdentity'))>0
+       OR (strpos(content,lower(i.manifest->'media'->>'filename'))>0
+           AND (i.phase<>'complete' OR NOT EXISTS (
+             SELECT 1 FROM arnaud_cms.media m WHERE m.filename=i.manifest->'media'->>'filename'
+           )))) THEN
+    RAISE EXCEPTION 'This upload is reserved for deletion or has been deleted';
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION arnaud_cms.media_link_text(text), arnaud_cms.guard_media_deletion_links()
+  FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION arnaud_cms.media_link_text(text), arnaud_cms.guard_media_deletion_links()
+  TO arnaud_cms_runtime;
+DO $$ DECLARE target text;
+BEGIN
+  FOREACH target IN ARRAY ARRAY['posts','_posts_v','videos','_videos_v','fashion_projects',
+    '_fashion_projects_v','site_settings','_site_settings_v','site_settings_social_links',
+    '_site_settings_v_version_social_links'] LOOP
+    EXECUTE format('CREATE TRIGGER arnaud_delete_guard_links BEFORE INSERT OR UPDATE ON arnaud_cms.%I FOR EACH ROW EXECUTE FUNCTION arnaud_cms.guard_media_deletion_links()', target);
+  END LOOP;
+END $$;
+
 -- The per-original SHARE/UPDATE lock order serializes new saved relationships
 -- against reservation. A durable intent blocks references even after a crash.
 CREATE FUNCTION arnaud_cms.guard_media_deletion_reference() RETURNS trigger

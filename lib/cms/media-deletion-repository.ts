@@ -7,11 +7,13 @@ type DB = PostgresAdapter["drizzle"];
 type Raw = Record<string, unknown>;
 // Complete native content/history scopes, not the bounded usage summary. Missing
 // scopes (including disabled-but-retained categories) are incomplete evidence.
+const linkTables = [
+  "posts", "_posts_v", "videos", "_videos_v", "fashion_projects", "_fashion_projects_v",
+  "site_settings", "_site_settings_v", "site_settings_social_links", "_site_settings_v_version_social_links",
+] as const;
 export const DELETION_CONTENT_TABLES = [
-  "posts", "_posts_v", "posts_rels", "_posts_v_rels",
-  "videos", "_videos_v", "videos_rels", "_videos_v_rels",
-  "fashion_projects", "_fashion_projects_v", "fashion_projects_rels", "_fashion_projects_v_rels",
-  "site_settings", "_site_settings_v", "site_settings_rels", "_site_settings_v_rels",
+  ...linkTables, "posts_rels", "_posts_v_rels", "videos_rels", "_videos_v_rels",
+  "fashion_projects_rels", "_fashion_projects_v_rels", "site_settings_rels", "_site_settings_v_rels",
 ] as const;
 const table = (name: string) => sql`${sql.identifier("arnaud_cms")}.${sql.identifier(name)}`;
 
@@ -50,14 +52,20 @@ export async function inspectMediaDeletion(db: DB, id: string, actor: string, lo
       if (record.global_slug || users.length !== 1 || documents.length !== 1 || relationships.length !== 2 || unexpected) blockers.push("Another editor or an unclear native document lock blocks removal.");
     }
   }
+  const linkGuards = await db.execute(sql`select c.relname from pg_trigger t
+    join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='arnaud_cms' and t.tgname='arnaud_delete_guard_links' and t.tgenabled in ('O','A')
+      and t.tgfoid='arnaud_cms.guard_media_deletion_links()'::regprocedure`);
+  if (linkTables.some(name => !linkGuards.rows.some(row => row.relname === name))) blockers.push("Saved link guards are incomplete.");
   for (const name of DELETION_CONTENT_TABLES) {
     if (!names.has(name)) { blockers.push(`Saved-use coverage is incomplete: ${name} is unavailable.`); continue; }
     // Include raw Lexical bodies, inactive selections, orphan/null-parent
     // versions and filename links, not just server-derived relationship indexes.
-    const used = await db.execute(sql`select exists(select 1 from ${table(name)} t where
-      strpos(lower(to_jsonb(t)::text), lower(${id}))>0 or
-      (${media.uploadIdentity}<>'' and strpos(lower(to_jsonb(t)::text),lower(${media.uploadIdentity}))>0) or
-      (${media.filename}<>'' and strpos(lower(to_jsonb(t)::text),lower(${media.filename}))>0)) as used`);
+    const used = await db.execute(sql`select exists(select 1 from ${table(name)} t,
+      lateral arnaud_cms.media_link_text(to_jsonb(t)::text) as content where
+      strpos(content, lower(${id}))>0 or
+      (${media.uploadIdentity}<>'' and strpos(content,lower(${media.uploadIdentity}))>0) or
+      (${media.filename}<>'' and strpos(content,lower(${media.filename}))>0)) as used`);
     if (used.rows[0]?.used !== false) blockers.push(`A saved use or retained history exists in ${name}.`);
   }
   // Every actual Media FK must be guarded, even one added after this feature.
@@ -75,7 +83,7 @@ export async function inspectMediaDeletion(db: DB, id: string, actor: string, lo
       blockers.push("A Media relationship lacks the reservation guard; saved-use evidence is incomplete.");
       continue;
     }
-    if (row.relname === "payload_locked_documents_rels" && row.attname === "media_id") continue;
+    if ((row.relname === "payload_locked_documents_rels" || row.relname === "media_imports") && row.attname === "media_id") continue;
     const used = await db.execute(sql`select exists(select 1 from ${table(String(row.relname))} where ${sql.identifier(String(row.attname))}=${id}::uuid) as used`);
     if (used.rows[0]?.used !== false) blockers.push(`A saved relationship exists in ${String(row.relname)}.`);
   }
@@ -83,12 +91,8 @@ export async function inspectMediaDeletion(db: DB, id: string, actor: string, lo
     where t.tgrelid='arnaud_cms.media'::regclass and t.tgname='arnaud_media_deletion_identity'
       and t.tgenabled in ('O','A') and p.proname='guard_media_deletion_identity') as guarded`);
   if (identityGuard.rows[0]?.guarded !== true) blockers.push("The Media identity reservation guard is missing.");
-  if (names.has("media_imports")) {
-    const imports = await db.execute(sql`select exists(select 1 from arnaud_cms.media_imports i where
-      strpos(lower(to_jsonb(i)::text),lower(${id}))>0 or
-      (${media.uploadIdentity}<>'' and strpos(lower(to_jsonb(i)::text),lower(${media.uploadIdentity}))>0)) as used`);
-    if (imports.rows[0]?.used !== false) blockers.push("Operator import/provenance records require separate retention review.");
-  }
+  const imports = await db.execute(sql`select arnaud_cms.media_has_import(${id}::uuid) as used`);
+  if (imports.rows[0]?.used !== false) blockers.push("Operator import/provenance records require separate retention review.");
   if (names.has("payload_jobs")) {
     if ((await db.execute(sql`select exists(select 1 from arnaud_cms.payload_jobs) as used`)).rows[0]?.used !== false) blockers.push("Native job history or active jobs exist; task ownership cannot be proven here.");
   }
@@ -111,6 +115,7 @@ export function mediaDeletionRepository(payload: Payload, actor: string): Deleti
       await db.transaction(async transaction => {
         const tx = transaction as unknown as DB;
         await tx.execute(sql`set local statement_timeout='5s'`);
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('arnaud_cms.media_links', 0))`);
         const current = await inspectMediaDeletion(tx, manifest.media.id, actor, true);
         same(current.media, manifest);
         if (current.blockers.length) throw new Error(current.blockers.join(" "));

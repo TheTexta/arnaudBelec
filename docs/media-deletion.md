@@ -52,7 +52,8 @@ model.
 A public/private visibility result or the bounded 25-match Used in report is
 **never** deletion authority. The deletion proof separately checks all fixed
 native main/version/relationship tables, including disabled-but-retained schema,
-raw Lexical JSON, filename links, inactive film/homepage selections, and orphan/
+raw Lexical JSON, filename links (including escaped ASCII and saved social
+links), inactive film/homepage selections, and orphan/
 null-parent versions. It also inspects every actual Media FK in `pg_constraint`.
 Unknown/new or unguarded relationships block removal. Matching a filename in
 unrelated text can conservatively block cleanup; the panel does not guess away
@@ -80,8 +81,10 @@ reservation prevents them later becoming saved uses of a removed original.
    exact Media/user lease is not mistaken for a content use.
 5. Database triggers acquire `FOR SHARE` on referenced originals and reject any
    relationship insert/update once reserved. They cover actual main/version/
-   gallery/settings/lock FKs, including inactive selections, without a second
-   writer or a parallel media-visibility store. Identity guards prevent metadata
+   gallery/settings/lock FKs, including inactive selections. Pasted URLs can
+   bypass relationship columns, so content/history writes take a shared
+   transaction lock and check deletion intents; reservation takes the matching
+   exclusive lock before scanning. Identity guards prevent metadata
    edits and reusing deleted Media IDs/upload identities. No network request runs
    while the reservation/finalization transaction holds a row lock.
 6. Storage receives **one exact-key conditional `DeleteObject` with the observed
@@ -113,6 +116,10 @@ an isolated rehearsal. It creates the durable journal, exact Media identity guar
 and guards for actual single-column Arnaud Media FKs. Browser/service roles are
 explicitly denied journal access; the runtime gets only SELECT/INSERT/UPDATE, not
 journal deletion. It adds no shared administrator grant or cross-project access.
+The private operator `media_imports` table remains inaccessible to the
+application. `arnaud_cms.media_has_import(uuid)` is the only provenance check:
+an owner-executed Boolean for the specified native Media row. Install after the
+large-originals migration. Do not grant the runtime direct journal access.
 The migration is forward-only: removing guards while reservations/tombstones exist
 would make recovery unsafe. Subsequent schema work must preserve guards; a new
 unguarded relationship blocks cleanup until a reviewed migration guards it.
@@ -134,6 +141,7 @@ Never remove history or a reservation just to make the panel say eligible.
 
 ```sh
 NODE_ENV=test npx tsx --test --test-concurrency=1 lib/cms/media-deletion.test.ts components/cms/media-deletion.test.tsx
+NODE_ENV=test node --import tsx scripts/cms/test-removal-postgres.ts
 npm run check
 npm run test:cms
 ```
@@ -149,9 +157,12 @@ identity tombstones and a lost storage response without blind retry. DOM tests
 exercise the actual controls with native-provider/primitive substitutes; they do
 not claim real-browser focus/keyboard/mobile acceptance.
 
-Real PostgreSQL overlapping-transaction races, real R2 conditional-delete semantics,
-full desktop/mobile native-modal checks, and production enablement are outstanding
-separate gates. No real file, catalogue item or service was deleted or contacted.
+The second command requires local Docker and cached `postgres:15-alpine`.
+It uses a disposable database on a random loopback port with temporary
+credentials. Native migrations, the restricted runtime role, newsletter retention,
+foreign Journal locks, stale deletion during a concurrent edit, and both lock
+orders for direct and pasted Media uses passed. Real provider acceptance and
+production enablement require separate approval.
 
 Local verification passed: lint/typecheck, 317 offline tests (two unrelated
 disposable-PostgreSQL checks skipped), 11 focused Media-deletion/DOM checks, the

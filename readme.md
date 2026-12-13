@@ -18,6 +18,8 @@ journal posts, with private authoring rather than source-file editing.
   Media includes a default-off, explicitly confirmed unused-file cleanup review;
   saved uses/history and incomplete ownership/derivative evidence block removal.
   [Supported scope and release gates](docs/media-deletion.md) are intentionally narrow.
+  The local PostgreSQL rehearsal there covers native editor locks, conflicting
+  saves and the restricted import-journal access needed for Media cleanup.
   The Site settings photograph picker uses the shared uncropped contact sheet.
   The compact masthead's **Account** menu contains View site, Appearance and Sign out;
   the footer opens Dexter Young's portfolio in a separate tab.
