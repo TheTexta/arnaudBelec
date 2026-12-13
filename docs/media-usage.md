@@ -77,7 +77,10 @@ All truncated, unavailable or expansion-disabled areas are shown explicitly.
 Disabled expansion tables are not queried. The complete report also always
 states that unsaved edits, external links and relationships outside these
 sections are not covered. Empty results are **not a deletion or retention
-assessment**. No delete action, cleanup recommendation or new role is added.
+assessment**. This read-only summary adds no delete action, cleanup recommendation
+or new role. The separate default-off [unused-file deletion review](media-deletion.md)
+requires a different, complete SQL/storage proof and must never consume this bounded
+summary as deletion authority.
 
 Responses, including denials, use `Cache-Control: private, no-store` and
 `Vary: Cookie, Authorization`. The client uses same-origin credentials,

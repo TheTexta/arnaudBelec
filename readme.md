@@ -15,6 +15,9 @@ journal posts, with private authoring rather than source-file editing.
   Journal’s editor menu can permanently delete an unpublished post and its saved
   versions after explicit confirmation; Media and newsletter receipts are retained.
   Live posts must be unpublished separately. See [deletion and retention](docs/native-payload-journal.md#permanent-post-deletion).
+  Media includes a default-off, explicitly confirmed unused-file cleanup review;
+  saved uses/history and incomplete ownership/derivative evidence block removal.
+  [Supported scope and release gates](docs/media-deletion.md) are intentionally narrow.
   The Site settings photograph picker uses the shared uncropped contact sheet.
   The compact masthead's **Account** menu contains View site, Appearance and Sign out;
   the footer opens Dexter Young's portfolio in a separate tab.
@@ -87,6 +90,7 @@ are not routine validation commands.
 - [Palette extraction/backfill](docs/palette-extraction.md) · [R2 storage/recovery](docs/r2-storage.md)
 - [Native CMS/media](docs/native-payload-journal.md) · [Postgres gateway](deploy/cms/gateway/README.md)
 - [Media usage and visibility](docs/media-usage.md) · [Native HLS pilot, default off](docs/adaptive-playback-pilot.md)
+  · [Unused Media deletion, default off](docs/media-deletion.md).
   · Check with `npm run test:media-usage`, `npm run test:cms` and `npm run test:adaptive`.
 - [Workspace, cover/order workflows and access modes](docs/cms-workspace.md) ·
   [App-owned existing-source reader bridge](docs/arnaud-publication-bridge.md).

@@ -339,7 +339,9 @@ it now includes retained published originals, drafts and unused recoverable uplo
 4. Native Media metadata and unique receipt-derived upload identity are persisted.
    The server ignores forged verification/storage/byte-derived metadata. Metadata
    edits are limited to descriptions/captions. Upload original-byte replacement,
-   cropping, transformations, duplication and deletion are disabled. A replacement
+   cropping, transformations, duplication and generic deletion are disabled. The
+   separate [unused-file review](media-deletion.md) is default-off and rejects saved
+   uses/history or incomplete derivative evidence. A replacement
    means a new Media item; failures retain originals for reconciliation.
 5. Native file reads apply collection access first, then issue 60-second signed R2
    redirects. Redirects are `private, no-store`. Expiring URLs are never stored in

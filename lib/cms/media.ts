@@ -9,6 +9,7 @@ import { MAX_MEDIA_BYTES, MEDIA_FORMATS, validateMedia } from "../blog/media";
 import { r2Config } from "../photographs/storage.mjs";
 import { mediaId, siteExpansionEnabled } from "./site-access";
 import { mediaUsageEndpoint } from "./media-usage";
+import { mediaDeleteUnused, mediaDeletionReview } from "./media-deletion";
 
 export const JOURNAL_PREFIX = "journal-native";
 const admin = ({ req }: { req: PayloadRequest }) => isCmsUser(req.user);
@@ -37,9 +38,9 @@ export async function verifyOriginal(source: AsyncIterable<Uint8Array>, claimedS
 
 export const Media: CollectionConfig = {
   slug: "media", labels: { singular: "Media item", plural: "Media" },
-  disableDuplicate: true,
-  admin: { useAsTitle: "filename", defaultColumns: ["filename", "usage", "mimeType", "updatedAt"], description: "Private originals. Files become anonymously readable only while referenced by a published Journal post, project or Site settings. Homepage selections stay private until Site settings are published. To replace a file, upload a new original." },
-  endpoints: [{ path: "/:id/usage", method: "get", handler: mediaUsageEndpoint }],
+  disableDuplicate: true, disableBulkDelete: true,
+  admin: { useAsTitle: "filename", defaultColumns: ["filename", "usage", "mimeType", "updatedAt"], components: { beforeList: ["/components/cms/MediaDeletion#MediaLibraryGuidance"] }, description: "Private originals. Files become anonymously readable only while referenced by a published Journal post, project or Site settings. Homepage selections stay private until Site settings are published. To replace a file, upload a new original." },
+  endpoints: [{ path: "/:id/usage", method: "get", handler: mediaUsageEndpoint }, { path: "/:id/deletion-review", method: "get", handler: mediaDeletionReview }, { path: "/:id/delete-unused", method: "post", handler: mediaDeleteUnused }],
   upload: {
     disableLocalStorage: true, filesRequiredOnCreate: true,
     mimeTypes: [...new Set(Object.values(MEDIA_FORMATS).map(item => item.contentType)), "audio/x-wav", "audio/wave", "audio/ogg; codecs=opus"],
@@ -75,6 +76,7 @@ export const Media: CollectionConfig = {
   },
   hooks: {
     beforeOperation: [({ args, operation, req }) => {
+      if (operation === "delete") throw new APIError("Use the confirmed unused-file deletion review in the Media editor.", 403);
       if (!["create", "update"].includes(operation)) return args;
       if (!isCmsUser(req.user)) throw new APIError("Sign in to upload journal media.", 403);
       if (operation === "create" && process.env.ARNAUD_BLOG_UPLOADS_ENABLED !== "true") throw new APIError("Journal uploads are not enabled.", 503);
@@ -99,6 +101,7 @@ export const Media: CollectionConfig = {
     }],
   },
   fields: [
+    { name: "unusedFileDeletion", type: "ui", admin: { disableListColumn: true, components: { Field: "/components/cms/MediaDeletion#MediaDeletionField" } } },
     { name: "usage", type: "ui", label: "Used in", admin: { disableListColumn: false, components: { Field: "/components/cms/MediaUsage#MediaUsageField", Cell: "/components/cms/MediaUsage#MediaUsageCell" } } },
     { name: "alt", type: "text", maxLength: 500, admin: { description: "Describe the image for people who cannot see it. Required before publishing images." } },
     { name: "caption", type: "textarea", maxLength: 1000 },

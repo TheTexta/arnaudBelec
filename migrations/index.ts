@@ -7,6 +7,7 @@ import * as migration_20261105_120000_homepage from './20261105_120000_homepage'
 import * as migration_20261106_120000_large_originals from './20261106_120000_large_originals';
 import * as migration_20261109_120000_page_customization from './20261109_120000_page_customization';
 import * as migration_20261212_120000_post_deletion_retention from './20261212_120000_post_deletion_retention';
+import * as migration_20261212_130000_media_deletion_intents from './20261212_130000_media_deletion_intents';
 
 export const migrations = [
   {
@@ -53,5 +54,10 @@ export const migrations = [
     up: migration_20261212_120000_post_deletion_retention.up,
     down: migration_20261212_120000_post_deletion_retention.down,
     name: '20261212_120000_post_deletion_retention',
+  },
+  {
+    up: migration_20261212_130000_media_deletion_intents.up,
+    down: migration_20261212_130000_media_deletion_intents.down,
+    name: '20261212_130000_media_deletion_intents',
   },
 ];
