@@ -1,7 +1,7 @@
 # Inspecting and deleting unused Media
 
-**Local source, 2026-12-13. Default off; not deployed, enabled or exercised against
-real uploads/storage.** This is distinct from [post deletion](native-payload-journal.md#permanent-post-deletion)
+**Inspection only, 2026-12-13.** File deletion remains disabled pending separate
+storage acceptance. This is distinct from [post deletion](native-payload-journal.md#permanent-post-deletion)
 and the existing read-only [usage/visibility summary](media-usage.md).
 
 ## Where to inspect uploads
