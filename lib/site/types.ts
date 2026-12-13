@@ -1,4 +1,4 @@
-import type { Post } from "@/payload-types";
+import type { RichTextBody } from "./content-types";
 import { defaultHomepage, type HomepageSettings } from "./homepage";
 import type { PagePalette } from "./page-palette";
 import type { VideoSource } from "../media/youtube";
@@ -22,7 +22,7 @@ export type PublicProject = {
   title: string;
   slug: string;
   excerpt: string;
-  body: Post["body"];
+  body: RichTextBody;
   cover: PublicMedia | null;
   film: PublicMedia | null;
   adaptivePlayback?: string;

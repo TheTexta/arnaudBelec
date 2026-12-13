@@ -1,5 +1,5 @@
 import Link from "next/link";
-import BlogContent from "@/app/blog/content";
+import BlogContent from "./BlogContent";
 import type { PublicProject } from "@/lib/site/types";
 import { ProjectMedia } from "./ProjectMedia";
 import { ProjectPlayback } from "./ProjectPlayback";
@@ -20,7 +20,7 @@ export function ProjectDetail({ project, preview = false }: { project: PublicPro
     <ProjectPlayback project={project} eager />
     {!hasMedia ? <p className="site-detail-empty">Images and media for this project are not available yet.</p> : null}
     {!isFashion && project.excerpt ? <p className="site-project-excerpt">{project.excerpt}</p> : null}
-    {project.body ? <div className="site-project-body"><BlogContent body={project.body} /></div> : null}
+    {project.body ? <div className="site-project-body"><BlogContent body={project.body} preview={preview} /></div> : null}
     {project.credits ? <section className="site-project-credits"><h2>Credits</h2><p>{project.credits}</p></section> : null}
     {project.turntableFrames.length ? <section className="site-project-views" aria-labelledby="project-views-heading">
       <h2 id="project-views-heading">Views</h2>

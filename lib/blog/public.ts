@@ -1,32 +1,56 @@
 import { cache } from "react";
-import { getCms } from "../cms/client";
 import { cmsEnabled } from "../cms/session";
-import type { Post } from "@/payload-types";
+import type { RichTextBody } from "../site/content-types";
+import { hydrateDocuments, object, publicBody, sortPublished, text, validSlug, type ContentScope } from "../site/content";
+import { pagePalette, type PagePalette } from "../site/page-palette";
 
-export type PublishedPost = Post;
-export type PostSummary = Pick<Post, "id" | "title" | "slug" | "excerpt" | "firstPublishedAt" | "updatedAt">;
+export type PublishedPost = {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt?: string | null;
+  body: RichTextBody;
+  palette?: ({ mode: "custom" } & PagePalette) | { mode: "inherit" };
+  editRevision: number;
+  firstPublishedAt?: string | null;
+  mediaReferences?: string[] | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: "draft" | "published" | null;
+};
+export type PostSummary = Pick<PublishedPost, "id" | "title" | "slug" | "excerpt" | "firstPublishedAt" | "updatedAt">;
+
+function summary(value: unknown): PostSummary {
+  const raw = object(value);
+  return {
+    id: text(raw.id), title: text(raw.title), slug: text(raw.slug), excerpt: text(raw.excerpt),
+    firstPublishedAt: text(raw.firstPublishedAt) || null, updatedAt: text(raw.updatedAt),
+  };
+}
+
+export function toPublicPost(value: unknown, scope: ContentScope = "live"): PublishedPost {
+  const raw = object(value), palette = pagePalette(raw.palette);
+  return {
+    ...summary(raw), body: publicBody(raw.body, scope), palette: palette ? { mode: "custom", ...palette } : { mode: "inherit" },
+    editRevision: typeof raw.editRevision === "number" ? raw.editRevision : 0, createdAt: text(raw.createdAt),
+    _status: raw._status === "published" ? "published" : "draft",
+  };
+}
 
 // Request-only memoization: no stale publication or populated media survives
 // into another request, including after a database failure.
 export const publishedPosts = cache(async (page: number): Promise<{ posts: PostSummary[]; more: boolean }> => {
   if (!cmsEnabled()) return { posts: [], more: false };
-  const cms = await getCms();
-  const result = await cms.find({
-    collection: "posts", draft: false, overrideAccess: false, user: null,
-    where: { _status: { equals: "published" } }, sort: "-firstPublishedAt,-id",
-    page, limit: 20, depth: 0,
-    select: { title: true, slug: true, excerpt: true, firstPublishedAt: true, updatedAt: true },
-  });
-  return { posts: result.docs, more: result.hasNextPage };
+  const { readDocuments } = await import("../cms/store");
+  const posts = sortPublished(await readDocuments("posts", "live"));
+  const currentPage = Number.isFinite(page) ? Math.max(1, Math.min(10_000, Math.trunc(page))) : 1;
+  const start = (currentPage - 1) * 20;
+  return { posts: posts.slice(start, start + 20).map(summary), more: posts.length > start + 20 };
 });
 
 export const publishedPost = cache(async (slug: string): Promise<PublishedPost | null> => {
-  if (!cmsEnabled() || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 100) return null;
-  const cms = await getCms();
-  const result = await cms.find({
-    collection: "posts", draft: false, overrideAccess: false, user: null,
-    where: { and: [{ slug: { equals: slug } }, { _status: { equals: "published" } }] },
-    limit: 1, depth: 1,
-  });
-  return result.docs[0] ?? null;
+  if (!cmsEnabled() || !validSlug(slug)) return null;
+  const { readDocuments } = await import("../cms/store");
+  const raw = (await readDocuments("posts", "live")).find(doc => doc.slug === slug && doc._status === "published");
+  return raw ? toPublicPost((await hydrateDocuments([raw], "live"))[0]) : null;
 });
