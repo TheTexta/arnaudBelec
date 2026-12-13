@@ -19,7 +19,7 @@ const fixtureURL = `data:text/javascript,${encodeURIComponent(`
   export const useModal=()=>{const [open,setOpen]=useState("");return {openModal:setOpen,closeModal:()=>setOpen(""),isModalOpen:slug=>open===slug};};
   export const Button=({children,buttonStyle,size,...props})=>h("button",props,children);
   export const PopupList={Button};
-  export const Modal=({children,slug,closeOnBlur,...props})=>h("dialog",{...props,open:true,"aria-modal":true},children);
+  export const Modal=({children,slug,closeOnBlur,focusTrapOptions,...props})=>h("dialog",{...props,open:true,"aria-modal":true},children);
   export const toast={error:value=>fixture.errors.push(value),success:value=>fixture.success.push(value)};
   export const useRouter=()=>({push:path=>fixture.route.push(path),refresh:()=>fixture.route.push("refresh")});
 `)}`;
@@ -35,10 +35,10 @@ hooks.deregister();
 
 test("Journal action names the post, protects unsaved/live work, cancels without I/O and reports failures accessibly", async () => {
   const window = new Window();
-  const previous = { window: globalThis.window, document: globalThis.document, fetch: globalThis.fetch };
+  const previous = { window: globalThis.window, document: globalThis.document, fetch: globalThis.fetch, HTMLElement: globalThis.HTMLElement };
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const oldAct = environment.IS_REACT_ACT_ENVIRONMENT;
-  Object.assign(globalThis, { window, document: window.document });
+  Object.assign(globalThis, { window, document: window.document, HTMLElement: window.HTMLElement });
   environment.IS_REACT_ACT_ENVIRONMENT = true;
   const target = window.document.createElement("div");
   window.document.body.append(target);

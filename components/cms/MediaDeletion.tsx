@@ -28,7 +28,9 @@ function DeletionReview({ id }: { id: string }) {
   const [review, setReview] = useState<Review | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [confirmedFilename, setConfirmedFilename] = useState("");
   const slug = `delete-unused-media-${id}`;
+  const inspectionId = `${slug}-inspect`;
   const busy = modified || processing || background || pending || documentIsLocked;
   async function inspect() {
     setPending(true); setError(""); setReview(null);
@@ -50,17 +52,17 @@ function DeletionReview({ id }: { id: string }) {
   return <section className="cms-media-usage" aria-label="Unused-file deletion">
     <h3>Unused-file deletion</h3>
     <p>Only a complete, current check can authorize deletion. Any saved use, including private history, active jobs, unclear ownership or untracked derivatives blocks removal. Media visibility alone is not proof that a file is unused.</p>
-    <Action disabled={busy} onClick={inspect}>{pending ? "Checking…" : "Inspect unused-file deletion"}</Action>
-    {error ? <Notice error>{error}</Notice> : null}
+    <Action id={inspectionId} disabled={busy} onClick={inspect}>{pending ? "Checking…" : "Inspect unused-file deletion"}</Action>
+    {error && !isModalOpen(slug) ? <Notice error>{error}</Notice> : null}
     {review ? review.eligible ? <>
       <p>Verified unused: <strong>{review.filename}</strong>. One original; no generated derivatives. All saved-content/history scopes and native relationship guards were checked. Confirmation expires after five minutes and is rechecked before removal.</p>
-      <Action disabled={busy} onClick={() => openModal(slug)}>Delete unused file permanently…</Action>
+      <Action disabled={busy} onClick={() => { setConfirmedFilename(review.filename); openModal(slug); }}>Delete unused file permanently…</Action>
     </> : <div role="status"><p>Deletion blocked. No files have been removed.</p><ul>{review.blockers.map(reason => <li key={reason}>{reason}</li>)}</ul></div> : null}
-    {isModalOpen(slug) ? <Modal slug={slug} className="confirmation-modal" closeOnBlur={false} aria-labelledby={`${slug}-heading`} aria-describedby={`${slug}-description`}>
+    {isModalOpen(slug) ? <Modal slug={slug} className="confirmation-modal" closeOnBlur={false} focusTrapOptions={{ setReturnFocus: previous => previous?.isConnected ? previous : document.getElementById(inspectionId) || false }} aria-labelledby={`${slug}-heading`} aria-describedby={`${slug}-description`}>
       <div className="confirmation-modal__wrapper">
         <div className="confirmation-modal__content">
           <h2 id={`${slug}-heading`}>Permanently delete this unused file?</h2>
-          <p id={`${slug}-description`}>Delete <strong>“{review?.filename}”</strong>, its verified original bytes and its Media record? No generated derivatives were found. This cannot be undone. Catalogue photographs and other uploads are not included.</p>
+          <p id={`${slug}-description`}>Delete <strong>“{confirmedFilename}”</strong>, its verified original bytes and its Media record? No generated derivatives were found. This cannot be undone. Catalogue photographs and other uploads are not included.</p>
           {error ? <p role="alert">{error}</p> : null}
         </div>
         <div className="confirmation-modal__controls">

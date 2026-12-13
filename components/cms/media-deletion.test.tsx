@@ -14,7 +14,7 @@ const fixtureURL = `data:text/javascript,${encodeURIComponent(`
   export const useFormBackgroundProcessing=()=>fixture.background;
   export const useModal=()=>{const [open,setOpen]=useState("");return {openModal:setOpen,closeModal:()=>setOpen(""),isModalOpen:slug=>open===slug};};
   export const Button=({children,buttonStyle,size,...props})=>h("button",props,children);
-  export const Modal=({children,slug,closeOnBlur,...props})=>h("dialog",{...props,open:true,"aria-modal":true},children);
+  export const Modal=({children,slug,closeOnBlur,focusTrapOptions,...props})=>h("dialog",{...props,open:true,"aria-modal":true},children);
   export const useRouter=()=>({push:path=>fixture.routes.push(path),refresh:()=>fixture.routes.push("refresh")});
   export default function Link({href,children}){return h("a",{href},children);}
 `)}`;
@@ -75,6 +75,8 @@ test("Media inspection is explicit, labels catalogue retention, blocks incomplet
     failure = true;
     await act(async () => { find("Permanently delete unused file").click(); });
     assert.match(target.querySelector("dialog [role='alert']")?.textContent ?? "", /reconciliation/);
+    assert.match(target.querySelector("dialog")?.textContent ?? "", /Synthetic <script>file<\/script>\.png/);
+    assert.equal(target.querySelectorAll("[role='alert']").length, 1, "Do not announce the same failure outside the modal");
     assert.equal(find("Permanently delete unused file").disabled, true);
     assert.deepEqual(fixture.routes, []);
     await act(async () => { find("Keep file").click(); });
