@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { test, type TestContext } from "node:test";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { Window } from "happy-dom";
+
+const hooks = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.endsWith(".css")) return { url: "data:text/javascript,export default {};", shortCircuit: true };
+    return nextResolve(specifier, context);
+  },
+});
+const { default: MediaLibrary } = await import("./MediaLibrary");
+hooks.deregister();
+const id = "12345678-1234-4234-8234-123456789abc";
+const otherId = "22345678-1234-4234-8234-123456789abc";
+const item = {
+  id, filename: "Synthetic image.png", mimeType: "image/png", filesize: 1024, verified: true,
+  alt: "Synthetic image description", caption: "Synthetic caption", width: 100, height: 80,
+  sha256: "a".repeat(64), uploadIdentity: id, updatedAt: "2026-12-13T12:00:00.000Z",
+};
+const report = {
+  mediaId: id, checkedAt: "2026-12-13T12:00:00.000Z", visibility: "private", verified: true,
+  usage: [{ source: "posts", title: "Private <script>title</script>", state: "history", retainedOnly: false,
+    href: `/cms/collections/posts/${otherId}/versions/${id}`, updatedAt: "2026-12-12T11:00:00.000Z" }],
+  coverage: [{ source: "posts", area: "main", state: "complete" }, { source: "posts", area: "versions", state: "complete" }],
+};
+async function setup(t: TestContext) {
+  const window = new Window();
+  const previous = { window: globalThis.window, document: globalThis.document, fetch: globalThis.fetch, self: globalThis.self };
+  const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const oldAct = environment.IS_REACT_ACT_ENVIRONMENT;
+  Object.assign(globalThis, { window, document: window.document, self: window });
+  environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const target = window.document.createElement("div");
+  window.document.body.append(target);
+  const root = createRoot(target as unknown as HTMLElement);
+  const calls: { url: string; init?: RequestInit }[] = [];
+  let failUsage = false;
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    calls.push({ url, init });
+    if (url.includes("/usage")) return failUsage ? Response.json({ error: "private diagnostic" }, { status: 503 }) : Response.json(report);
+    if (init?.method === "PATCH") return Response.json({ doc: item });
+    if (url.includes(`/media/${id}`)) return Response.json({ ...item, uploadsEnabled: false });
+    if (url.includes(`/media/${otherId}`)) return Response.json({ ...item, id: otherId, filename: "New identity.png", uploadsEnabled: false });
+    return Response.json({ docs: [item], page: 1, hasNextPage: false, uploadsEnabled: false });
+  };
+  t.after(async () => {
+    await act(async () => root.unmount());
+    Object.assign(globalThis, previous); environment.IS_REACT_ACT_ENVIRONMENT = oldAct;
+    await window.happyDOM.close();
+  });
+  const click = async (label: RegExp) => {
+    const button = [...target.querySelectorAll("button")].find(element => label.test(element.textContent ?? ""));
+    assert.ok(button, `Missing action: ${label}`);
+    await act(async () => { button.click(); });
+  };
+  return { window, root, target, calls, click, failUsage: () => { failUsage = true; } };
+}
+test("custom Media library uses private previews, on-demand usage and no file removal affordance", async t => {
+  const f = await setup(t);
+  await act(async () => { f.root.render(<MediaLibrary />); });
+  assert.match(f.target.textContent!, /Media/);
+  assert.match(f.target.textContent!, /File deletion is disabled/);
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls[0].init?.credentials, "same-origin");
+  assert.equal(f.calls[0].init?.cache, "no-store");
+  assert.equal(f.target.querySelector("img")?.getAttribute("src"), `/blog/media/${id}`);
+  assert.ok(!f.calls.some(call => call.url.endsWith("/usage")));
+  await f.click(/Inspect file/);
+  assert.equal(f.target.querySelector("input")?.value, item.alt);
+  assert.equal(f.target.querySelector("textarea")?.value, item.caption);
+  assert.match(f.target.textContent!, /SHA-256/);
+  assert.match(f.target.textContent!, /Upload identity/);
+  await f.click(/Check visibility and usage/);
+  assert.match(f.target.textContent!, /New public access denied/);
+  assert.match(f.target.textContent!, /Saved history/);
+  assert.equal(f.target.querySelector("script"), null);
+  f.failUsage();
+  await f.click(/Refresh usage/);
+  assert.match(f.target.textContent!, /Usage could not be checked/);
+  assert.doesNotMatch(f.target.textContent!, /private diagnostic|Private <script>/);
+  assert.ok(![...f.target.querySelectorAll("button")].some(button => /delete|remove/i.test(button.textContent ?? "")));
+});
+test("compact picker filters on kind, selects only saved verified files and resets on an external identity change", async t => {
+  const f = await setup(t);
+  let selected = "";
+  await act(async () => { f.root.render(<MediaLibrary kind="image" onSelect={value => { selected = value; }} />); });
+  assert.match(f.calls[0].url, /kind=image/);
+  assert.match(f.calls[0].url, /limit=12/);
+  assert.equal(f.target.querySelector("select"), null);
+  await f.click(/Inspect \/ select/);
+  await f.click(/Use this file/);
+  assert.equal(selected, id);
+  await act(async () => { f.root.render(<MediaLibrary id={otherId} />); });
+  assert.match(f.target.textContent!, /New identity.png/);
+  assert.doesNotMatch(f.target.textContent!, /Synthetic image.png/);
+});
+test("changing media aborts stale reads before they can expose a previous private item", async t => {
+  const f = await setup(t);
+  let finish: ((response: Response) => void) | undefined;
+  globalThis.fetch = async (input, init) => {
+    f.calls.push({ url: String(input), init });
+    if (String(input).endsWith(id)) return new Promise<Response>(resolve => { finish = resolve; });
+    return Response.json({ ...item, id: otherId, filename: "Current private item.png", uploadsEnabled: false });
+  };
+  await act(async () => { f.root.render(<MediaLibrary id={id} />); });
+  const old = f.calls.at(-1);
+  await act(async () => { f.root.render(<MediaLibrary id={otherId} />); });
+  assert.equal(old?.init?.signal?.aborted, true);
+  await act(async () => { finish?.(Response.json(item)); });
+  assert.match(f.target.textContent!, /Current private item/);
+  assert.doesNotMatch(f.target.textContent!, /Synthetic image.png/);
+});

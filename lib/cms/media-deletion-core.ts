@@ -20,8 +20,9 @@ export interface DeletionStorage {
   absent(object: StoredOriginal): Promise<boolean>;
   close?(): void;
 }
-// Installed Payload 3.92.1 issues 10-minute PUTs and six-hour registration
-// receipts. Seven hours also exceeds this app's five-minute request lifetime.
+// Retained historical receipts and the custom CMS both allow six-hour
+// registration after a 10-minute PUT. This is an operator evidence primitive,
+// not a live CMS removal permission; seven hours exceeds both capabilities.
 export const MIN_ORIGINAL_AGE = 7 * 60 * 60 * 1000;
 export function originalBlockers(media: ManagedOriginal, now = Date.now()) {
   const reasons: string[] = [];

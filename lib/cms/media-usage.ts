@@ -1,11 +1,7 @@
-import { APIError, type CollectionSlug, type GlobalSlug, type PayloadRequest, type SelectIncludeType, type Where } from "payload";
-import { isCmsUser } from "./auth";
-import { mediaId, siteExpansionEnabled } from "./site-access";
-import { HOME_SECTIONS } from "../site/homepage";
+import { isMediaId, liveMediaClause, MediaError, type MediaDatabase } from "./media-core";
 
 export const MEDIA_USAGE_LIMIT = 25;
 type Scope = "posts" | "videos" | "fashion-projects" | "site-settings";
-type Raw = Record<string, unknown>;
 export type MediaUsage = {
   source: Scope;
   title: string;
@@ -22,133 +18,84 @@ export type MediaUsageReport = {
   usage: MediaUsage[];
   coverage: { source: Scope; area: "main" | "versions"; state: "complete" | "limited" | "unavailable" | "disabled" }[];
 };
-const object = (value: unknown): Raw => value && typeof value === "object" ? value as Raw : {};
-const uuid = (value: unknown): value is string => typeof value === "string" && /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(value);
-const contains = (values: unknown, id: string) => Array.isArray(values) && values.some(value => mediaId(value) === id);
-const timestamp = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
-const headers = { "Cache-Control": "private, no-store", Vary: "Cookie, Authorization" };
+const sources: Scope[] = ["posts", "videos", "fashion-projects", "site-settings"];
+const settingsImages = ["photography", "journal", "video", "fashion"].map(key => `homepage_${key}_image_id`);
+const time = (value: unknown) => value instanceof Date ? value.toISOString()
+  : typeof value === "string" && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
 
-function uses(record: Raw, source: Scope, id: string) {
-  const indexed = contains(record.mediaReferences, id);
-  // Retained inactive upload/homepage choices are still relationships, but do
-  // not grant public access. Never infer a grant from these descriptive fields.
-  const retained = source === "site-settings"
-    ? mediaId(record.ambientAudio) === id || HOME_SECTIONS.some(({ key }) => mediaId(object(object(record.homepage)[key]).image) === id)
-    : source !== "posts" && mediaId(record.film) === id;
-  return { referenced: indexed || retained, retainedOnly: !indexed };
+function usageQuery(source: Scope, area: "main" | "versions") {
+  const table = source.replaceAll("-", "_");
+  const versions = area === "versions";
+  const name = versions ? `_${table}_v` : table;
+  const prefix = versions ? "version_" : "";
+  const retainedFields = source === "site-settings" ? ["ambient_audio_id", ...settingsImages]
+    : source === "posts" ? [] : ["cover_id", "film_id"];
+  const retained = retainedFields.map(field => `d.${prefix}${field} = $1::uuid`).join(" OR ") || "false";
+  const indexed = `EXISTS (SELECT 1 FROM arnaud_cms.${name}_rels r
+    WHERE r.parent_id = d.id AND r.path = '${versions ? "version." : ""}mediaReferences' AND r.media_id = $1::uuid)`;
+  // All interpolated identifiers come from the fixed source/area lists above.
+  return `SELECT d.id, ${versions && source !== "site-settings" ? "d.parent_id" : "NULL::uuid"} AS parent_id,
+    ${source === "site-settings" ? "'Site settings'" : `d.${prefix}title`} AS title,
+    d.${prefix}_status AS status, d.updated_at,
+    ${versions ? "d.latest" : "false"} AS latest, ${indexed} AS indexed
+    FROM arnaud_cms.${name} d
+    WHERE (${indexed}) OR (${retained})
+    ORDER BY d.updated_at DESC NULLS LAST, d.id LIMIT ${MEDIA_USAGE_LIMIT + 1}`;
 }
 
-function whereUsed(source: Scope, id: string, prefix = ""): Where {
-  const paths = ["mediaReferences", ...(source === "site-settings"
-    ? ["ambientAudio", ...HOME_SECTIONS.map(({ key }) => `homepage.${key}.image`)]
-    : source === "posts" ? [] : ["film"])];
-  return { or: paths.map(path => ({ [`${prefix}${path}`]: { in: [id] } })) };
-}
-
-function selection(source: Scope): SelectIncludeType {
-  return {
-    _status: true, mediaReferences: true, updatedAt: true,
-    ...(source === "site-settings" ? { ambientAudio: true, homepage: Object.fromEntries(HOME_SECTIONS.map(({ key }) => [key, { image: true as const }])) } : { title: true }),
-    ...(source !== "site-settings" && source !== "posts" ? { film: true } : {}),
-  };
-}
-
-export async function getMediaUsage(req: PayloadRequest, value: unknown): Promise<MediaUsageReport> {
-  if (!isCmsUser(req.user)) throw new APIError("Sign in to Arnaud’s admin.", 403);
-  if (!uuid(value)) throw new APIError("Select a Media item.", 400);
+/** Trusted editor-only caller. No content bodies, storage keys or hashes escape. */
+export async function getMediaUsage(db: MediaDatabase, value: unknown, expansion = true): Promise<MediaUsageReport> {
+  if (!isMediaId(value)) throw new MediaError("Select a Media item.", 400);
   const id = value.toLowerCase();
-  const media = await req.payload.findByID({ collection: "media", id, depth: 0, overrideAccess: false, req, disableErrors: true, select: { verified: true } });
-  if (!media) throw new APIError("Media item not found.", 404);
-  const report: MediaUsageReport = { mediaId: id, checkedAt: new Date().toISOString(), visibility: "unknown", verified: media.verified === true, usage: [], coverage: [] };
-  const expansion = siteExpansionEnabled();
-  const scopes: Scope[] = ["posts", "videos", "fashion-projects", "site-settings"];
-
-  // At most eight narrow, depth-zero queries after the Media read. Library
-  // cells invoke this only on demand, never one scan per visible row on load.
-  await Promise.all(scopes.map(async source => {
+  const media = (await db.query("SELECT verified FROM arnaud_cms.media WHERE id = $1::uuid", [id])).rows[0];
+  if (!media) throw new MediaError("Media item not found.", 404);
+  const report: MediaUsageReport = {
+    mediaId: id, checkedAt: new Date().toISOString(), visibility: "unknown",
+    verified: media.verified === true, usage: [], coverage: [],
+  };
+  await Promise.all(sources.map(async source => {
     if (source !== "posts" && !expansion) {
       for (const area of ["main", "versions"] as const) report.coverage.push({ source, area, state: "disabled" });
       return;
     }
-    const select = selection(source);
-    const options = { depth: 0, overrideAccess: false, req, showHiddenFields: true };
-    // Payload 3.92 does not pass showHiddenFields to where validation. Only
-    // fixed, server-built queries on the hidden index may use the override,
-    // after the corresponding access rule grants unrestricted read below.
-    const query = { ...options, overrideAccess: true, limit: MEDIA_USAGE_LIMIT, page: 1, pagination: true, where: whereUsed(source, id), sort: "-updatedAt" };
-    const versionQuery = {
-      ...query, where: whereUsed(source, id, "version."),
-      // Global versions use the outer projection for afterRead and the nested
-      // projection for DB columns. Supply both or Payload drops the relations.
-      select: { ...(source === "site-settings" ? select : { parent: true as const }), latest: true as const, updatedAt: true as const, version: select },
-    };
     await Promise.all((["main", "versions"] as const).map(async area => {
       try {
-        if (area === "versions" || source !== "site-settings") {
-          const access = source === "site-settings"
-            ? req.payload.config.globals.find(global => global.slug === source)?.access
-            : req.payload.collections[source].config.access;
-          const rule = area === "versions" ? access?.readVersions : access?.read;
-          if (await rule?.({ req }) !== true) throw new Error("Usage read restricted.");
-        }
-        const result = area === "main"
-          ? source === "site-settings"
-            ? { docs: [await req.payload.findGlobal({ ...options, slug: source as GlobalSlug, draft: false, select })], hasNextPage: false }
-            : await req.payload.find({ ...query, collection: source as CollectionSlug, draft: false, select })
-          : source === "site-settings"
-            ? await req.payload.findGlobalVersions({ ...versionQuery, slug: source as GlobalSlug })
-            : await req.payload.findVersions({ ...versionQuery, collection: source as CollectionSlug });
-        const limited = result.hasNextPage || result.docs.length > MEDIA_USAGE_LIMIT ||
-          ("totalDocs" in result && typeof result.totalDocs === "number" && result.totalDocs > result.docs.length);
+        const { rows } = await db.query(usageQuery(source, area), [id]);
         let incomplete = false;
-        for (const value of result.docs.slice(0, MEDIA_USAGE_LIMIT)) {
-          const item = object(value), record = area === "versions" ? object(item.version) : item;
-          const use = uses(record, source, id);
-          if (!use.referenced) {
-            // Only the settings singleton is unfiltered. A match without
-            // projected references elsewhere cannot establish a denial.
-            if (area !== "main" || source !== "site-settings") incomplete = true;
-            continue;
-          }
-          const parent = area === "versions" ? mediaId(item.parent) : mediaId(item);
-          const versionId = mediaId(item);
-          if (source !== "site-settings" && !uuid(parent)) {
-            incomplete = true;
-            continue;
-          }
-          const base = source === "site-settings" ? "/cms/globals/site-settings" : `/cms/collections/${source}/${encodeURIComponent(parent!)}`;
+        for (const item of rows.slice(0, MEDIA_USAGE_LIMIT)) {
+          const versions = area === "versions";
+          const parent = versions ? item.parent_id : item.id;
+          if (source !== "site-settings" && !isMediaId(parent)) incomplete = true;
+          const base = source === "site-settings" ? "/cms/globals/site-settings"
+            : isMediaId(parent) ? `/cms/collections/${source}/${encodeURIComponent(parent)}` : `/cms/collections/${source}`;
           report.usage.push({
-            source, title: source === "site-settings" ? "Site settings" : typeof record.title === "string" ? record.title.slice(0, 200) || "Untitled" : "Untitled",
-            state: area === "main" ? record._status === "published" ? "published" : "unpublished-main" : item.latest === true && record._status === "draft" ? "latest-draft" : "history",
-            retainedOnly: use.retainedOnly,
-            href: area === "versions" && uuid(versionId) ? `${base}/versions/${encodeURIComponent(versionId)}` : base,
-            updatedAt: timestamp(item.updatedAt ?? record.updatedAt),
+            source, title: typeof item.title === "string" ? item.title.slice(0, 200) || "Untitled" : "Untitled",
+            state: !versions ? item.status === "published" ? "published" : "unpublished-main"
+              : item.latest === true && item.status === "draft" ? "latest-draft" : "history",
+            retainedOnly: item.indexed !== true,
+            href: versions && isMediaId(item.id) && (source === "site-settings" || isMediaId(parent))
+              ? `${base}/versions/${encodeURIComponent(item.id)}` : base,
+            updatedAt: time(item.updated_at),
           });
         }
-        report.coverage.push({ source, area, state: incomplete ? "unavailable" : limited ? "limited" : "complete" });
+        report.coverage.push({ source, area, state: incomplete ? "unavailable" : rows.length > MEDIA_USAGE_LIMIT ? "limited" : "complete" });
       } catch {
-        // A failed scope never masquerades as no usage or public denial. Do not
-        // expose raw DB/auth errors or private document bodies.
         report.coverage.push({ source, area, state: "unavailable" });
       }
     }));
   }));
-
-  const publicUse = report.usage.some(use => use.state === "published" && !use.retainedOnly);
-  const mainComplete = report.coverage.filter(check => check.area === "main").every(check => check.state === "complete" || check.state === "disabled");
-  report.visibility = !report.verified ? "private" : publicUse ? "public" : mainComplete ? "private" : "unknown";
+  // Visibility is an exact, fresh query, never inferred from a bounded history
+  // summary, a retained field or a formerly published snapshot.
+  if (!report.verified) report.visibility = "private";
+  else try {
+    const { rows } = await db.query(`SELECT EXISTS (
+      SELECT 1 FROM arnaud_cms.media m WHERE m.id = $1::uuid AND ${liveMediaClause(expansion)}
+    ) AS allowed`, [id]);
+    report.visibility = rows[0]?.allowed === true ? "public" : rows[0]?.allowed === false ? "private" : "unknown";
+  } catch { report.visibility = "unknown"; }
   const rank = { published: 0, "latest-draft": 1, "unpublished-main": 2, history: 3 };
-  report.usage.sort((a, b) => rank[a.state] - rank[b.state] || scopes.indexOf(a.source) - scopes.indexOf(b.source) || (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "") || a.href.localeCompare(b.href));
-  report.coverage.sort((a, b) => scopes.indexOf(a.source) - scopes.indexOf(b.source) || a.area.localeCompare(b.area));
+  report.usage.sort((a, b) => rank[a.state] - rank[b.state] || sources.indexOf(a.source) - sources.indexOf(b.source) ||
+    (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "") || a.href.localeCompare(b.href));
+  report.coverage.sort((a, b) => sources.indexOf(a.source) - sources.indexOf(b.source) || a.area.localeCompare(b.area));
   return report;
-}
-
-export async function mediaUsageEndpoint(req: PayloadRequest) {
-  try {
-    return Response.json(await getMediaUsage(req, req.routeParams?.id), { headers });
-  } catch (error) {
-    const status = error instanceof APIError && [400, 403, 404].includes(error.status) ? error.status : 503;
-    const message = status === 403 ? "Sign in to Arnaud’s admin." : status === 404 ? "Media item not found." : status === 400 ? "Select a Media item." : "Usage check unavailable. Retry after signing in.";
-    return Response.json({ error: message }, { status, headers });
-  }
 }
