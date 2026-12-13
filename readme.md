@@ -62,11 +62,23 @@ databases with production credentials. Never expose privileged keys as `NEXT_PUB
 
 ## Checks and documentation
 
-Run `npm run lint` and `npm run typecheck`; use the relevant `test:palette`,
-`test:admin`, `test:storage`, `test:blog`, `test:cms`, `test:media` and `test:site`
-scripts for affected features. `npm run build` then `npm start` serves a production
-build. Review environment values first: enabled integrations can contact backends.
-Imports, setup, migrations and deployment are not routine validation commands.
+Run `npm run doctor` for read-only local Node/dependency diagnostics, `npm run check`
+for lint/typecheck, and `npm test` for offline unit/integration tests. `npm run verify`
+adds a safe offline production build; `npm run test:e2e` builds offline and checks
+actual loopback HTTP routes (no browser or signed-in CMS). CI runs these checks
+without secrets. Existing feature-specific `test:*` scripts remain available.
+
+Public CMS reads deduplicate within a render. Only previously published homepage
+intro text may survive a database outage for under five minutes in a warm instance;
+admin/private reads and media authorization remain uncached. CMS pooling
+keeps its three-client budget and now handles background idle disconnects without
+replaying queries. See [validation, cache and pooling boundaries](docs/local-validation.md)
+for safety details, the upstream Payload startup-probe limitation and remaining gates.
+
+`npm run build` then `npm start` serves a normal production build. Review environment
+values first: unlike `build:offline`, this can use configured backends. Builds write
+`.next` and need sufficient local disk. Imports, setup, migrations and deployment
+are not routine validation commands.
 
 - [Photography, imports and rendering](docs/photography.md)
 - [Palette extraction/backfill](docs/palette-extraction.md) · [R2 storage/recovery](docs/r2-storage.md)

@@ -13,6 +13,7 @@ import { SiteSettings } from "./lib/cms/site-settings";
 import { NewsletterSubscribers, NewsletterDeliveries, NewsletterRecipients } from "./lib/newsletter/collections";
 import { queuePostAnnouncement } from "./lib/newsletter/queue";
 import { siteExpansionEnabled } from "./lib/cms/site-access";
+import { cmsPoolOptions, observeCmsPool } from "./lib/cms/pool";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const enabled = cmsEnabled();
@@ -32,6 +33,7 @@ const Users: CollectionConfig = {
 
 export default buildConfig({
   telemetry: false,
+  onInit: observeCmsPool,
   secret: process.env.PAYLOAD_SECRET || "disabled-cms-not-an-authentication-secret",
   routes: { admin: "/cms", api: "/api/cms" },
   serverURL: process.env.ARNAUD_CMS_ORIGIN || "",
@@ -69,7 +71,7 @@ export default buildConfig({
   plugins: journalStorage(enabled),
   upload: { limits: { fileSize: MAX_MEDIA_BYTES } },
   db: postgresAdapter({
-    pool: { connectionString: process.env.ARNAUD_CMS_DATABASE_URL || "postgresql://localhost:55439/postgres", max: 3, connectionTimeoutMillis: 5000 },
+    pool: { ...cmsPoolOptions, connectionString: process.env.ARNAUD_CMS_DATABASE_URL || "postgresql://localhost:55439/postgres" },
     schemaName: "arnaud_cms", idType: "uuid", allowIDOnCreate: true,
     push: false, disableCreateDatabase: true, migrationDir: path.resolve(root, "migrations"),
   }),

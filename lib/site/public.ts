@@ -5,6 +5,7 @@ import { projectCollections, siteExpansionEnabled } from "../cms/site-access";
 import { defaultSiteSettings, type ProjectKind, type PublicMedia, type PublicProject, type SiteSettings } from "./types";
 import { HOME_SECTIONS, defaultHomepage, homePalette } from "./homepage";
 import { pagePalette } from "./page-palette";
+import { withPublicIntro } from "./public-intro";
 import { effectiveVideoSource, youtubeVideoId } from "../media/youtube";
 import { adaptiveConfig, adaptiveMasterUrl } from "../media/adaptive-config";
 
@@ -52,7 +53,10 @@ export function toPublicProject(value: unknown, kind: ProjectKind): PublicProjec
   };
 }
 
-export async function getPublicProjects(kind: ProjectKind, selectedVideoIds: string[] = []): Promise<PublicProject[]> {
+// All public CMS caches live only for one React server render. Persisting these
+// populated documents would also persist publication/media access decisions.
+const readPublicProjects = cache(async (kind: ProjectKind, selectedVideoIdsKey: string): Promise<PublicProject[]> => {
+  const selectedVideoIds: string[] = JSON.parse(selectedVideoIdsKey);
   if (!siteExpansionEnabled()) return [];
   const cms = await getCms();
   const select = { _status: true, title: true, slug: true, excerpt: true, cover: true, year: true, firstPublishedAt: true, ...(kind === "video" ? { film: true as const, videoSource: true as const, youtubeUrl: true as const } : {}) } as const;
@@ -68,9 +72,16 @@ export async function getPublicProjects(kind: ProjectKind, selectedVideoIds: str
     projects.push(...selected.docs.map(doc => toPublicProject(doc, kind)));
   }
   return projects;
+});
+
+export function getPublicProjects(kind: ProjectKind, selectedVideoIds: string[] = []): Promise<PublicProject[]> {
+  // Primitive canonical arguments allow independently constructed curation
+  // arrays to share a read. Feed ordering is independent of this membership set.
+  const selected = kind === "video" ? [...new Set(selectedVideoIds)].slice(0, 101).sort() : [];
+  return readPublicProjects(kind, JSON.stringify(selected));
 }
 
-export async function getPublicProject(kind: ProjectKind, slug: string): Promise<PublicProject | null> {
+export const getPublicProject = cache(async (kind: ProjectKind, slug: string): Promise<PublicProject | null> => {
   if (!siteExpansionEnabled() || slug.length > 100 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return null;
   const cms = await getCms();
   const result = await cms.find({
@@ -78,7 +89,7 @@ export async function getPublicProject(kind: ProjectKind, slug: string): Promise
     where: { and: [{ slug: { equals: slug } }, { _status: { equals: "published" } }] }, limit: 1, depth: 1,
   });
   return result.docs[0] ? toPublicProject(result.docs[0], kind) : null;
-}
+});
 
 export function toPublicSiteSettings(value: unknown): SiteSettings {
   const raw = object(value);
@@ -109,10 +120,12 @@ export function toPublicSiteSettings(value: unknown): SiteSettings {
   };
 }
 
-export const getPublicSiteSettings = cache(async (): Promise<SiteSettings> => {
-  if (!siteExpansionEnabled()) return structuredClone(defaultSiteSettings);
+const readSettings = withPublicIntro(async () => {
+  if (!siteExpansionEnabled()) return null;
   const cms = await getCms();
   const result = await cms.findGlobal({ slug: "site-settings" as GlobalSlug, draft: false, overrideAccess: false, user: null, depth: 1 }) as unknown as Raw;
   // A never-published/unpublished global is an empty result, not a draft fallback.
-  return result._status === "published" ? toPublicSiteSettings(result) : structuredClone(defaultSiteSettings);
+  return result._status === "published" ? toPublicSiteSettings(result) : null;
 });
+
+export const getPublicSiteSettings = cache(readSettings);
