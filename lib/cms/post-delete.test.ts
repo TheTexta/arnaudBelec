@@ -186,19 +186,23 @@ test("confirmed native Journal deletion removes only an unpublished post and its
   }
 });
 
-test("retention migration changes only nullable newsletter reference and keeps existing publication records", async () => {
+test("a parent deletion removes even unprocessed versions but retains newsletter records", async () => {
   const pg = await PGlite.create();
   try {
     await pg.exec(`create role arnaud_cms_owner; create schema arnaud_cms authorization arnaud_cms_owner; set role arnaud_cms_owner;
       create table arnaud_cms.posts(id uuid primary key);
+      create table arnaud_cms._posts_v(id uuid primary key, parent_id uuid constraint "_posts_v_parent_id_posts_id_fk" references arnaud_cms.posts on delete set null);
       create table arnaud_cms.newsletter_deliveries(id uuid primary key,publication_key text not null,post_id uuid not null references arnaud_cms.posts on delete set null);
       insert into arnaud_cms.posts values ('12345678-1234-4234-8234-123456789abc');
+      insert into arnaud_cms._posts_v select gen_random_uuid(),id from arnaud_cms.posts;
       insert into arnaud_cms.newsletter_deliveries values ('22345678-1234-4234-8234-123456789abc','first:12345678-1234-4234-8234-123456789abc','12345678-1234-4234-8234-123456789abc');`);
     const { PgDialect } = await import("drizzle-orm/pg-core");
     const dialect = new PgDialect();
     const db = { execute: (statement: Parameters<typeof dialect.sqlToQuery>[0]) => { const query = dialect.sqlToQuery(statement); return pg.exec(query.sql); } };
     await retentionUp({ db } as unknown as Parameters<typeof retentionUp>[0]);
+    assert.equal((await pg.query("select id from arnaud_cms._posts_v")).rows.length, 1);
     await pg.exec("delete from arnaud_cms.posts");
+    assert.equal((await pg.query("select id from arnaud_cms._posts_v")).rows.length, 0);
     assert.deepEqual((await pg.query("select publication_key,post_id from arnaud_cms.newsletter_deliveries")).rows, [{ publication_key: "first:12345678-1234-4234-8234-123456789abc", post_id: null }]);
     await assert.rejects(retentionDown(), /forward-only/);
     await pg.exec("reset role");

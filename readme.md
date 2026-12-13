@@ -13,7 +13,8 @@ journal posts, with private authoring rather than source-file editing.
   previews, explicit publication, Media, projects and Site settings. Admin-only
   shared Red Hat workspace controls retain native Payload editing/history.
   Journal’s editor menu can permanently delete an unpublished post and its saved
-  versions after explicit confirmation; Media and newsletter receipts are retained.
+  versions after explicit confirmation. The database also removes any versions
+  skipped by the adapter; Media and newsletter receipts are retained.
   Live posts must be unpublished separately. See [deletion and retention](docs/native-payload-journal.md#permanent-post-deletion).
   Media includes a default-off, explicitly confirmed unused-file cleanup review;
   saved uses/history and incomplete ownership/derivative evidence block removal.

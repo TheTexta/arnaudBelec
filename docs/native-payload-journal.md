@@ -238,8 +238,6 @@ No shared administrator permissions or independent Payload password login is add
 
 ## Permanent post deletion
 
-**Local source change, 2026-12-12; not deployed or production-tested.**
-
 Open a saved Journal post’s three-dot editor menu and choose **Delete post
 permanently…**. Wait for autosave first. The native Payload modal names the saved
 post and explains that all private drafts/autosaves and retained versions are
@@ -279,9 +277,12 @@ Newsletter deliveries/recipient/provider history and stable `first:<post UUID>`
 publication keys are retained, not cascaded away. Apply the forward-only
 `20261212_120000_post_deletion_retention` migration with the existing Arnaud-only
 migration identity **after the site-expansion/newsletter schema exists and before
-releasing deletion against it**. This only removes `NOT NULL` from
+releasing deletion against it**. This removes `NOT NULL` from
 `newsletter_deliveries.post_id`, matching its existing `ON DELETE SET NULL` FK and
-the now-optional Payload relationship. It changes no grants, roles or RLS.
+the now-optional Payload relationship. It changes `_posts_v.parent_id` to
+`ON DELETE CASCADE` so a missed native version cleanup cannot leave detached
+post content. Preserve this constraint in future generated schema migrations.
+It changes no grants, roles or RLS.
 Detached queued deliveries are treated as withdrawn by dispatch; sent receipts
 remain intact. No new tables, content snapshots, credentials or storage writes.
 If the migration is missing, the FK/NOT-NULL failure rolls deletion and version
