@@ -1,34 +1,89 @@
-import { LinkJSXConverter, RichText, type JSXConvertersFunction } from "@payloadcms/richtext-lexical/react";
-import type { DefaultNodeTypes } from "@payloadcms/richtext-lexical";
-import type { Post } from "@/payload-types";
+import { Fragment, type ReactNode } from "react";
 import { OriginalVideo } from "@/components/media/OriginalVideo";
+import { richBlockStyle, richLinkHref, richMediaUrl, richRecord } from "@/components/cms/rich-document";
 
-const converters: JSXConvertersFunction<DefaultNodeTypes> = ({ defaultConverters }) => ({
-  ...defaultConverters,
-  ...LinkJSXConverter({ internalDocToHref: ({ linkNode }) => {
-    const doc = linkNode.fields.doc;
-    if (doc?.relationTo !== "posts" || typeof doc.value !== "object" || !doc.value || typeof doc.value.slug !== "string") return "#";
-    return `/blog/${encodeURIComponent(doc.value.slug)}`;
-  } }),
-  upload: ({ node }) => {
-    if (node.relationTo !== "media" || typeof node.value !== "object" || !node.value) return null;
-    const media = node.value;
-    if (typeof media.url !== "string" || !media.url.startsWith("/api/cms/media/file/")) return null;
-    const caption = typeof media.caption === "string" ? media.caption : "";
-    const alt = typeof media.alt === "string" ? media.alt : "";
-    const mime = typeof media.mimeType === "string" ? media.mimeType : "";
-    return <figure>
-      {mime.startsWith("image/") ? (
-        // Access-controlled redirects deliberately bypass the public image optimizer.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={media.url} alt={alt} width={media.width ?? undefined} height={media.height ?? undefined} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
-      ) : mime.startsWith("video/") ? <OriginalVideo src={media.url} label={caption || media.filename || "Video"} />
-        : mime.startsWith("audio/") ? <audio src={media.url} controls preload="metadata" aria-label={caption || media.filename || "Audio"} /> : null}
-      {caption ? <figcaption>{caption}</figcaption> : null}
-    </figure>;
-  },
-});
+function formattedText(node: Record<string, unknown>): ReactNode {
+  let text: ReactNode = typeof node.text === "string" ? node.text : "";
+  const format = typeof node.format === "number" ? node.format : 0;
+  if (format & 1) text = <strong>{text}</strong>;
+  if (format & 2) text = <em>{text}</em>;
+  if (format & 4) text = <s>{text}</s>;
+  if (format & 8) text = <span style={{ textDecoration: "underline" }}>{text}</span>;
+  if (format & 16) text = <code>{text}</code>;
+  if (format & 32) text = <sub>{text}</sub>;
+  if (format & 64) text = <sup>{text}</sup>;
+  if (format & 128) text = <mark>{text}</mark>;
+  if (format & 256) text = <span style={{ textTransform: "lowercase" }}>{text}</span>;
+  if (format & 512) text = <span style={{ textTransform: "uppercase" }}>{text}</span>;
+  if (format & 1024) text = <span style={{ textTransform: "capitalize" }}>{text}</span>;
+  return text;
+}
 
-export default function BlogContent({ body }: { body: Post["body"] }) {
-  return body ? <div className="journal-content"><RichText data={body} converters={converters} /></div> : null;
+function dimension(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+function mediaNode(node: Record<string, unknown>): ReactNode {
+  if (node.relationTo !== "media") return null;
+  const media = richRecord(node.value);
+  const src = richMediaUrl(media?.url);
+  if (!media || !src) return null;
+  const caption = typeof media.caption === "string" ? media.caption : "";
+  const alt = typeof media.alt === "string" ? media.alt : "";
+  const filename = typeof media.filename === "string" ? media.filename : "";
+  const mime = typeof media.mimeType === "string" ? media.mimeType : "";
+  if (!/^(image|video|audio)\//.test(mime)) return null;
+  return <figure>
+    {mime.startsWith("image/") ? (
+      // Access-controlled redirects deliberately bypass the public image optimizer.
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={src} alt={alt} width={dimension(media.width)} height={dimension(media.height)} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+    ) : mime.startsWith("video/") ? <OriginalVideo src={src} label={caption || filename || "Video"} />
+      : <audio src={src} controls preload="metadata" aria-label={caption || filename || "Audio"} />}
+    {caption ? <figcaption>{caption}</figcaption> : null}
+  </figure>;
+}
+
+/** Render a closed set of JSX tags. No stored HTML, arbitrary props, or CSS. */
+export default function BlogContent({ body }: { body: unknown }) {
+  const root = richRecord(richRecord(body)?.root);
+  if (root?.type !== "root" || !Array.isArray(root.children)) return null;
+  let count = 0;
+  function renderNode(value: unknown, depth: number): ReactNode {
+    const node = richRecord(value);
+    if (!node || ++count > 10000 || depth > 100) return null;
+    const children = Array.isArray(node.children) ? node.children.map((child, index) => <Fragment key={index}>{renderNode(child, depth + 1)}</Fragment>) : null;
+    const props = { dir: node.direction === "rtl" || node.direction === "ltr" ? node.direction : undefined, style: richBlockStyle(node) } as const;
+    switch (node.type) {
+      case "text": return formattedText(node);
+      case "tab": return "\t";
+      case "linebreak": return <br />;
+      case "paragraph": return <p {...props}>{children || <br />}</p>;
+      case "heading": {
+        const tag = typeof node.tag === "string" && /^h[1-6]$/.test(node.tag) ? node.tag : "h2";
+        if (tag === "h1") return <h1 {...props}>{children}</h1>;
+        if (tag === "h3") return <h3 {...props}>{children}</h3>;
+        if (tag === "h4") return <h4 {...props}>{children}</h4>;
+        if (tag === "h5") return <h5 {...props}>{children}</h5>;
+        if (tag === "h6") return <h6 {...props}>{children}</h6>;
+        return <h2 {...props}>{children}</h2>;
+      }
+      case "quote": return <blockquote {...props}>{children}</blockquote>;
+      case "list": return node.listType === "number" || node.tag === "ol" ? <ol {...props} start={dimension(node.start)}>{children}</ol> : <ul {...props}>{children}</ul>;
+      case "listitem": return <li {...props} value={dimension(node.value)}>{typeof node.checked === "boolean" ? <input type="checkbox" checked={node.checked} readOnly disabled aria-label="Checklist item" /> : null}{children}</li>;
+      case "link":
+      case "autolink": {
+        const href = richLinkHref(node);
+        const fields = richRecord(node.fields);
+        const newTab = fields ? fields.newTab === true : node.target === "_blank";
+        return href ? <a href={href} target={newTab ? "_blank" : undefined} rel={newTab ? "noopener noreferrer" : undefined}>{children}</a> : children;
+      }
+      case "upload": return mediaNode(node);
+      case "horizontalrule": return <hr />;
+      // An unfamiliar container cannot inject markup, but its readable children
+      // are still useful. The editor refuses to rewrite unsupported documents.
+      default: return children;
+    }
+  }
+  return <div className="journal-content"><div className="payload-richtext">{root.children.map((child, index) => <Fragment key={index}>{renderNode(child, 0)}</Fragment>)}</div></div>;
 }

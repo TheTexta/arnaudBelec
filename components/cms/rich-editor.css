@@ -1,0 +1,48 @@
+.rich-editor {
+  border: 1px solid var(--theme-border-color, currentColor);
+  background: var(--cms-canvas, var(--theme-bg, #fff));
+  color: var(--cms-ink, var(--theme-text, #111));
+  caret-color: currentColor;
+  scrollbar-color: currentColor transparent;
+}
+.rich-editor ::selection { background: var(--cms-ink, #111); color: var(--cms-canvas, #fff); }
+.rich-editor :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.rich-editor-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 12px; border-bottom: 1px solid var(--theme-border-color, currentColor); }
+.rich-editor :is(button, select, input) { min-height: 44px; max-width: 100%; border: 1px solid var(--theme-border-color, currentColor); border-radius: 0; padding: 8px 12px; background: inherit; color: inherit; font: inherit; }
+.rich-editor button { cursor: pointer; }
+.rich-editor button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+.rich-editor button[aria-pressed="true"] { background: var(--cms-ink, #111); color: var(--cms-canvas, #fff); }
+.rich-editor :is(button, select, input):disabled { opacity: .5; cursor: not-allowed; }
+.rich-editor label { display: grid; gap: 4px; min-width: 0; font-size: 14px; }
+.rich-editor-writing { position: relative; }
+.rich-editor-input { min-height: 320px; padding: 24px; overflow-wrap: anywhere; line-height: 1.7; outline-offset: -3px; }
+.rich-editor-input :is(p, h1, h2, h3, h4, h5, h6, blockquote, ul, ol) { margin-block: 16px; }
+.rich-editor-input h1 { font-size: 2em; } .rich-editor-input h2 { font-size: 1.7em; } .rich-editor-input h3 { font-size: 1.4em; }
+.rich-editor-input :is(h4, h5, h6) { font-size: 1.15em; }
+.rich-editor-input ul { list-style: disc; padding-inline-start: 28px; } .rich-editor-input ol { list-style: decimal; padding-inline-start: 28px; }
+.rich-editor-input blockquote { margin-inline: 0; padding: 16px; border: 1px solid var(--theme-border-color, currentColor); font-style: italic; }
+.rich-editor-placeholder { position: absolute; top: 24px; left: 24px; margin: 16px 0; pointer-events: none; }
+.rich-editor-bold { font-weight: 700; } .rich-editor-italic { font-style: italic; }
+.rich-editor-underline { text-decoration: underline; } .rich-editor-strike { text-decoration: line-through; }
+.rich-editor-underline-strike { text-decoration: underline line-through; }
+.rich-editor-code { padding-inline: 4px; border: 1px solid var(--theme-border-color, currentColor); font-family: monospace; }
+.rich-editor-sub { vertical-align: sub; font-size: .8em; } .rich-editor-super { vertical-align: super; font-size: .8em; }
+.rich-editor-anchor { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.rich-editor-link { display: grid; gap: 16px; padding: 20px; border-bottom: 1px solid var(--theme-border-color, currentColor); }
+.rich-editor .rich-editor-checkbox { display: flex; align-items: center; gap: 10px; }
+.rich-editor .rich-editor-checkbox input { width: 20px; min-height: 20px; accent-color: currentColor; }
+.rich-editor-picker { padding: 20px; border-bottom: 1px solid var(--theme-border-color, currentColor); }
+.rich-editor-media { margin: 24px 0; padding: 16px; border: 1px solid var(--theme-border-color, currentColor); }
+.rich-editor-media :is(img, video) { display: block; max-width: 100%; max-height: 400px; object-fit: contain; }
+.rich-editor-media audio { width: 100%; }
+.rich-editor-media figcaption { margin-top: 12px; overflow-wrap: anywhere; }
+.rich-editor-media a { color: inherit; text-decoration: underline; }
+.rich-editor-protected { border: 1px solid currentColor; padding: 20px; overflow-wrap: anywhere; }
+.rich-editor-protected summary { cursor: pointer; padding-block: 12px; }
+.rich-editor-protected pre { max-height: 400px; overflow: auto; white-space: pre-wrap; }
+@media (max-width: 600px) {
+  .rich-editor-toolbar { gap: 6px; padding: 8px; }
+  .rich-editor-input { padding: 16px; }
+  .rich-editor-placeholder { top: 16px; left: 16px; }
+  .rich-editor-link, .rich-editor-picker { padding: 16px; }
+}
