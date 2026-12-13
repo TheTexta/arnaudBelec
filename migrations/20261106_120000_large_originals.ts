@@ -1,4 +1,4 @@
-import { sql, type MigrateUpArgs } from "@payloadcms/db-postgres";
+import { sql, type MigrateUpArgs } from "./static";
 
 // Operator journal only, deliberately not a Payload collection or generated snapshot.
 export async function up({ db }: MigrateUpArgs) {

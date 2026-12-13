@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { api, nativeInventory, parsedSourceBundle } from "./upload.mjs";
+import { api, nativeInventory, parsedSourceBundle, readDocument, saveDocument } from "./upload.mjs";
 import { cmsOrigin, importSession } from "./operator-session.mjs";
 import { verifyBundle } from "./prepare.mjs";
-import { checkpoint, editable, publicationPayload, same, saveNew, sha } from "./publication.mjs";
+import { checkpoint, disabledNewsletter, editable, publicationPayload, same, saveNew, sha } from "./publication.mjs";
 
 const alt = [
   "A person with curly hair sits beside windows holding a bunch of flowers.",
@@ -37,7 +37,7 @@ try {
     const images = await parsedSourceBundle(imagesDirectory, JSON.parse(imageBytes)), videos = JSON.parse(videoBytes);
     assert.equal(videos.sourceBundle.manifestSha256, sha(imageBytes));
     const baseline = await nativeInventory(await importSession(sessionDirectory));
-    const { data: settings } = await request("/api/cms/globals/site-settings?depth=0&draft=false"); assert.equal(settings.newsletterEnabled, false);
+    const settings = await disabledNewsletter(request);
     const imported = await readJSON(".local/adobe-portfolio-upload-20261107/import-journal.json"); assert.equal(imported.completed, true);
     const frozen = await readJSON(".local/adobe-portfolio-upload-20261107/upload-plan.json");
     assert.equal(sha(await readFile(".local/adobe-portfolio-upload-20261107/upload-plan.json")), imported.planSha256);
@@ -72,18 +72,18 @@ try {
     const plan = JSON.parse(bytes); assert.equal(plan.origin, cmsOrigin); assert.equal(plan.drafts.length, 4);
     const journal = { planSha256: sha(bytes), drafts: [], completed: false }; const journalPath = join(audit, "linked-videos-publication.json"); await saveNew(journalPath, journal);
     for (const target of plan.drafts) {
-      const { data: settings } = await request("/api/cms/globals/site-settings?depth=0&draft=false"); same(settings, plan.settings); assert.equal(settings.newsletterEnabled, false);
-      const { data: current } = await request(`/api/cms/videos/${target.id}?draft=true&depth=0`); same(editable(current, "videos"), target.content); same(current.editRevision, target.editRevision);
+      same(await disabledNewsletter(request), plan.settings);
+      const current = await readDocument(request, "videos", target.id); same(editable(current, "videos"), target.content); same(current.editRevision, target.editRevision);
       const record = { id: target.id, slug: target.slug, state: "publishing" }; journal.drafts.push(record); await checkpoint(journalPath, journal);
-      await request(`/api/cms/videos/${target.id}?depth=0`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(publicationPayload(current, "videos")) });
-      const r = await fetch(`${cmsOrigin}/api/cms/videos/${target.id}?depth=0`, { signal: AbortSignal.timeout(60000) }); assert.equal(r.status, 200); const published = await r.json();
+      await saveDocument(request, "videos", "publish", target.id, current.editRevision, publicationPayload(current, "videos"));
+      const published = await readDocument(request, "videos", target.id, true);
       assert.equal(published._status, "published"); same(editable(published, "videos"), target.content);
       const page = await fetch(`${cmsOrigin}/video/${target.slug}`, { signal: AbortSignal.timeout(60000) }); assert.equal(page.status, 200); assert.ok((await page.text()).includes(target.youtubeUrl.replaceAll("&", "&amp;")));
       record.state = "verified-public-link"; await checkpoint(journalPath, journal);
     }
     const after = await nativeInventory(await importSession(sessionDirectory));
     for (const [collection, docs] of Object.entries(plan.baseline)) for (const doc of docs) if (!plan.drafts.some(d => d.id === doc.id)) same(after[collection].find(d => d.id === doc.id), doc);
-    const { data: settings } = await request("/api/cms/globals/site-settings?depth=0&draft=false"); same(settings, plan.settings);
+    same(await disabledNewsletter(request), plan.settings);
     journal.completed = true; journal.unrelatedContentAndSettingsPreserved = true; await checkpoint(journalPath, journal);
     console.log(JSON.stringify({ publishedYouTubeLinkedVideos: journal.drafts.length, unrelatedContentAndSettingsPreserved: true, embeddedPlayersAdded: false }));
   } else throw new Error("Use plan or publish-links with exact plan checksum.");

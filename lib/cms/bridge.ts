@@ -1,6 +1,4 @@
-import { getPayload } from "payload";
 import { adminErrorResponse, AdminRequestError, readAdminJson } from "../admin/server";
-import { provisionIdentity } from "./auth";
 import { accessToken, assertOrigin, authClient, cmsEnabled, cookie, cookieNames, sessionCookies, verifyToken } from "./session";
 
 export async function authBridge(request: Request, action: "login" | "me" | "refresh" | "logout") {
@@ -34,13 +32,8 @@ export async function authBridge(request: Request, action: "login" | "me" | "ref
       identity = session ? await verifyToken(session.access_token) : null;
     }
     if (!identity) throw new AdminRequestError("Sign-in failed or this account cannot access Arnaud’s admin.", 401);
-    const { default: config } = await import("../../payload.config");
-    const payload = await getPayload({ config });
-    if (action !== "me") await provisionIdentity(payload, identity);
-    else {
-      const found = await payload.find({ collection: "cms-users", where: { id: { equals: identity.id } }, limit: 1, overrideAccess: true });
-      if (!found.docs.length) throw new AdminRequestError("Sign in again.", 401);
-    }
+    // Supabase identity and the project access decision are verified on every
+    // request. The historical cms_users identity map never grants access.
     const response = Response.json({ user: { id: identity.id, email: identity.email, collection: "cms-users" }, exp: identity.exp }, { headers: { "Cache-Control": "no-store" } });
     return session ? sessionCookies(response, { ...session, expires_at: identity.exp }) : response;
   } catch (error) {

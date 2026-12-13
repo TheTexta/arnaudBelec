@@ -54,18 +54,27 @@ export function validateUploadScope(plan) {
   }
 }
 
+export async function readDocument(request, collection, id, live = false) {
+  const { data } = await request(`/api/cms/documents/${collection}?id=${encodeURIComponent(id)}${live ? "&live=1" : ""}`);
+  assert.equal(data.docs.length, 1, "Expected exactly one matching document.");
+  assert.equal(data.docs[0].id, id);
+  return data.docs[0];
+}
+
+export async function saveDocument(request, collection, action, id, revision, data) {
+  const result = await request(`/api/cms/documents/${collection}`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, id, revision, data }),
+  });
+  return result.data.doc;
+}
+
 export async function nativeInventory(session) {
   const request = api(session), result = {};
   for (const collection of collections) {
-    const docs = [];
-    for (let page = 1; ; page++) {
-      assert.ok(page <= 20, "Unexpected inventory pagination.");
-      const { data } = await request(`/api/cms/${collection}?limit=100&page=${page}&depth=0&draft=true`);
-      assert.ok(Array.isArray(data?.docs));
-      docs.push(...data.docs);
-      if (!data.hasNextPage) break;
-    }
-    result[collection] = docs;
+    const { data } = await request(collection === "media" ? "/api/cms/media" : `/api/cms/documents/${collection}`);
+    assert.ok(Array.isArray(data?.docs) && !data.hasNextPage);
+    result[collection] = data.docs;
   }
   return result;
 }
@@ -142,7 +151,7 @@ export function verifyDraftContent(expected, actual) {
 }
 
 export async function verifyRecordedDraft(record, expected, request, anonymousGet = fetch) {
-  const { data: doc } = await request(`/api/cms/${record.collection}/${record.id}?draft=true&depth=0`);
+  const doc = await readDocument(request, record.collection, record.id);
   verifyDraftContent(expected, doc);
   const prefix = record.collection === "posts" ? "/blog" : record.collection === "videos" ? "/video" : "/fashion";
   const denied = await anonymousGet(`${cmsOrigin}${prefix}/${doc.slug}`, { redirect: "manual", signal: AbortSignal.timeout(30000) });
@@ -282,14 +291,12 @@ export async function applyUploadPlan(planPath, confirmation, sessionDirectory) 
       await checkpoint(); continue;
     }
     assert.ok(!record, "An uncertain draft creation requires slug/content reconciliation before retry.");
-    const { data: conflict } = await request(`/api/cms/${draft.collection}?where[slug][equals]=${encodeURIComponent(draft.data.slug)}&depth=0&draft=true`);
-    assert.equal(conflict.totalDocs, 0, "Draft slug now exists; do not overwrite.");
+    const { data: inventory } = await request(`/api/cms/documents/${draft.collection}`);
+    assert.ok(!inventory.docs.some(doc => doc.slug === draft.data.slug), "Draft slug now exists; do not overwrite.");
     assert.equal(data._status, "draft");
     record = { key: draft.key, collection: draft.collection, slug: data.slug, state: "creating", submittedContentSha256: hash(Buffer.from(JSON.stringify(data))) };
     journal.drafts.push(record); await checkpoint();
-    const created = await request(`/api/cms/${draft.collection}?draft=true&depth=0`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-    assert.equal(created.status, 201);
-    const doc = created.data.doc;
+    const doc = await saveDocument(request, draft.collection, "save", undefined, 0, data);
     record.id = doc.id; record.state = "created-private"; await checkpoint();
     Object.assign(record, await verifyRecordedDraft(record, data, request));
     await checkpoint();
@@ -303,10 +310,8 @@ export async function applyUploadPlan(planPath, confirmation, sessionDirectory) 
     });
   }
   assert.ok(Object.values(preservation).every(Boolean), "Existing CMS records changed; inspect preservation evidence, never revert user edits.");
-  const newIds = new Set(journal.media.filter(record => !record.reused).map(record => record.id));
-  const publishedMedia = await fetch(`${cmsOrigin}/api/cms/media?limit=100&depth=0&draft=true`, { signal: AbortSignal.timeout(30000) });
-  assert.equal(publishedMedia.status, 200);
-  assert.ok((await publishedMedia.json()).docs.every(doc => !newIds.has(doc.id)), "New private Media was exposed anonymously.");
+  const publishedMedia = await fetch(`${cmsOrigin}/api/cms/media`, { signal: AbortSignal.timeout(30000) });
+  assert.equal(publishedMedia.status, 401, "The editor inventory must stay private.");
   assert.ok(journal.media.length === plan.media.length && journal.media.every(record => record.id && record.readbackVerified && (record.reused || record.anonymousDenied)), "Media acceptance is incomplete.");
   assert.ok(journal.drafts.length === plan.drafts.length && journal.drafts.every(record => record.id && record.contentVerified && record.anonymousDenied), "Draft acceptance is incomplete.");
   journal.completed = true; journal.completedAt = new Date().toISOString(); journal.existingRecordsPreserved = preservation;

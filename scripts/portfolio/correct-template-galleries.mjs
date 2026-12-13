@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { api, draftData, nativeInventory, parsedSourceBundle, verifyDraftContent } from "./upload.mjs";
+import { api, draftData, nativeInventory, parsedSourceBundle, readDocument, saveDocument, verifyDraftContent } from "./upload.mjs";
 import { cmsOrigin, importSession } from "./operator-session.mjs";
 import { draftMappings, verifyBundle } from "./prepare.mjs";
 
@@ -49,9 +49,8 @@ for (const key of ["phassion", "xix-visuals-for-december"]) {
   assert.ok(Number.isSafeInteger(current.editRevision));
   const record = { key, collection: draft.collection, id: imported.id, state: "patching-own-private-draft", beforeGalleryLength: current.gallery.length, expectedGalleryLength: expected.gallery.length, beforeRevision: current.editRevision };
   receipt.projects.push(record); await save();
-  await request(`/api/cms/${draft.collection}/${imported.id}?draft=true&depth=0`, { method: "PATCH", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ _status: "draft", editRevision: current.editRevision, gallery: expected.gallery }) });
-  const { data: after } = await request(`/api/cms/${draft.collection}/${imported.id}?draft=true&depth=0`);
+  await saveDocument(request, draft.collection, "save", imported.id, current.editRevision, { gallery: expected.gallery });
+  const after = await readDocument(request, draft.collection, imported.id);
   verifyDraftContent(expected, after);
   const prefix = draft.collection === "videos" ? "/video" : "/fashion";
   const denied = await fetch(`${cmsOrigin}${prefix}/${after.slug}`, { redirect: "manual", signal: AbortSignal.timeout(30000) });

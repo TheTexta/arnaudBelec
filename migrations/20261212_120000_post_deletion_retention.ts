@@ -1,4 +1,4 @@
-import { sql, type MigrateUpArgs } from "@payloadcms/db-postgres";
+import { sql, type MigrateUpArgs } from "./static";
 
 // Preserve publication keys, recipients and provider receipts when native
 // Payload removes an unpublished post. The existing FK already uses SET NULL.

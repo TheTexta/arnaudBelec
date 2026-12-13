@@ -1,4 +1,4 @@
-import { sql, type MigrateUpArgs } from "@payloadcms/db-postgres";
+import { sql, type MigrateUpArgs } from "./static";
 
 // Generated 2026-11-06 from the released native-journal snapshot.
 // Category collections only; no homepage, newsletter, or global settings.

@@ -17,6 +17,7 @@ test("retired legacy routes never read, write, recover or sign journal content, 
       assert.equal((await response.json()).code, "journal_retired");
       assert.match(response.headers.get("Cache-Control") ?? "", /no-store/);
     }
-    assert.equal(publicMedia().status, 404);
+    const id = "12345678-1234-4234-8234-123456789abc";
+    assert.equal((await publicMedia(new Request(`https://test.invalid/blog/media/${id}`), { params: Promise.resolve({ id }) })).status, 404);
   } finally { globalThis.fetch = original; }
 });

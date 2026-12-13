@@ -44,11 +44,11 @@ test("a registered draft is re-fetched and re-accepted after interruption, never
   const record = { collection: "posts", id: "draft-id" };
   const expected = { title: "Title", slug: "title", _status: "draft", body: document([]) };
   let reads = 0, anonymous = 0;
-  const request = async path => { reads++; assert.match(path, /draft-id\?draft=true/); return { data: { ...expected, firstPublishedAt: null } }; };
+  const request = async path => { reads++; assert.equal(path, "/api/cms/documents/posts?id=draft-id"); return { data: { docs: [{ id: record.id, ...expected, firstPublishedAt: null }] } }; };
   const denied = async () => { anonymous++; return new Response(null, { status: 404 }); };
   assert.deepEqual(await verifyRecordedDraft(record, expected, request, denied), { contentVerified: true, anonymousDenied: true });
   assert.equal(reads, 1); assert.equal(anonymous, 1);
-  await assert.rejects(verifyRecordedDraft(record, expected, async () => ({ data: { ...expected, body: null } }), denied));
+  await assert.rejects(verifyRecordedDraft(record, expected, async () => ({ data: { docs: [{ id: record.id, ...expected, body: null }] } }), denied));
   await assert.rejects(verifyRecordedDraft(record, expected, request, async () => new Response("Visible", { status: 200 })));
 });
 

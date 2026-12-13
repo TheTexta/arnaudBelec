@@ -3,7 +3,7 @@ import "../cms/offline-network.mjs";
 import { createRequire } from "node:module";
 
 // Next normally loads ignored .env files even with a clean child environment.
-// Disable that loader before Next or Payload is imported; inherited credentials
+// Disable that loader before Next is imported; inherited credentials
 // are separately excluded by run.mjs.
 const require = createRequire(import.meta.url);
 const envPath = require.resolve("@next/env");

@@ -3,8 +3,6 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
-import { PgDialect } from "drizzle-orm/pg-core";
-import type { SQL } from "drizzle-orm";
 import { up as initial } from "../../migrations/20261031_200002_payload_journal";
 import { up as history } from "../../migrations/20261031_202034_history_precision";
 import { up as native } from "../../migrations/20261102_200000_native_journal";
@@ -16,9 +14,8 @@ import type { ImportRecord } from "./original-import/core";
 
 test("additive private operator migration preserves native/category data, grants and numeric sizes", { timeout: 90000 }, async () => {
   const pg = await PGlite.create();
-  const dialect = new PgDialect();
-  const db = { execute: (query: SQL) => pg.exec(dialect.sqlToQuery(query).sql) };
-  const migrate = (fn: typeof up) => fn({ db } as unknown as Parameters<typeof up>[0]);
+  const db = { execute: (query: string) => pg.exec(query) };
+  const migrate = (fn: typeof up) => fn({ db });
   try {
     await pg.exec("create role anon; create role authenticated; create role service_role bypassrls;");
     await pg.exec(await readFile(new URL("../../supabase/migrations/20261030231725_create_arnaud_blog.sql", import.meta.url), "utf8"));

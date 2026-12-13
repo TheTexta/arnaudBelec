@@ -1,4 +1,4 @@
-import { sql, type MigrateUpArgs } from "@payloadcms/db-postgres";
+import { sql, type MigrateUpArgs } from "./static";
 
 // Additive only: existing photographs, journal documents, versions and originals remain.
 export async function up({ db }: MigrateUpArgs) {

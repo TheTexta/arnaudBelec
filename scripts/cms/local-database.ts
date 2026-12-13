@@ -1,15 +1,17 @@
 import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
-import { readFile, mkdir } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
+import { initializeFixture } from "./fixture-database";
 
 // This command never consumes production connection strings or Supabase keys.
 await mkdir(".local/cms-postgres", { recursive: true });
 const db = await PGlite.create(".local/cms-postgres");
 if (!(await db.query("select 1 from pg_roles where rolname = 'anon'")).rows.length) {
-  await db.exec("create role anon; create role authenticated; create role service_role bypassrls; grant usage on schema public to anon, authenticated, service_role;");
-  await db.exec(await readFile(new URL("../../supabase/migrations/20261030231725_create_arnaud_blog.sql", import.meta.url), "utf8"));
+  await initializeFixture(db);
 }
-await db.exec("create schema if not exists arnaud_cms");
+if (!(await db.query<{ ready: string | null }>("select to_regclass('arnaud_cms.media_deletion_intents') as ready")).rows[0]?.ready) {
+  throw new Error("This local database predates the current CMS. Move it aside before starting a new fixture.");
+}
 const server = new PGLiteSocketServer({ db, host: "127.0.0.1", port: 55439, maxConnections: 32 });
 await server.start();
 console.log("Isolated local CMS Postgres: 127.0.0.1:55439. No production systems are connected.");

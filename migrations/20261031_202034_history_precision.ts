@@ -1,4 +1,4 @@
-import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
+import { type MigrateUpArgs, type MigrateDownArgs, sql } from './static'
 
 export async function up({ db }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`

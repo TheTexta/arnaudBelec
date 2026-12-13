@@ -1,4 +1,4 @@
-import { sql, type MigrateUpArgs } from "@payloadcms/db-postgres";
+import { sql, type MigrateUpArgs } from "./static";
 
 // Additive: no existing settings, content, versions or originals are removed.
 export async function up({ db }: MigrateUpArgs) {

@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { cmsOrigin, importSession, publicStorageConfiguration } from "./operator-session.mjs";
-import { api, nativeInventory } from "./upload.mjs";
+import { api, nativeInventory, readDocument, saveDocument } from "./upload.mjs";
 
 export const sha = value => createHash("sha256").update(value).digest("hex");
 export const saveNew = (file, value) => writeFile(file, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx", mode: 0o600 });
@@ -50,8 +50,10 @@ export function publicationPayload(doc, collection) {
   assert.equal(doc._status, "draft"); assert.ok(!doc.firstPublishedAt); assert.ok(Number.isSafeInteger(doc.editRevision));
   return { ...editable(doc, collection), _status: "published", editRevision: doc.editRevision };
 }
-async function disabledNewsletter(request) {
-  const { data } = await request("/api/cms/globals/site-settings?depth=0&draft=false");
+export async function disabledNewsletter(request) {
+  const { data: result } = await request("/api/cms/documents/site-settings?live=1");
+  assert.ok(Array.isArray(result.docs) && result.docs.length <= 1);
+  const data = result.docs[0] ?? { newsletterEnabled: false };
   assert.equal(data.newsletterEnabled, false, "Newsletter must remain disabled before publishing.");
   return data;
 }
@@ -66,7 +68,7 @@ export async function publishDrafts(audit, sessionDirectory, confirmation) {
   try { journal = JSON.parse(await readFile(journalPath, "utf8")); same(journal.planSha256, confirmation); }
   catch (e) { if (e.code !== "ENOENT") throw e; journal = { planSha256: confirmation, drafts: [], completed: false }; await saveNew(journalPath, journal); }
   for (const target of plan.drafts) {
-    const { data: current } = await request(`/api/cms/${target.collection}/${target.id}?depth=0&draft=true`);
+    const current = await readDocument(request, target.collection, target.id);
     same(editable(current, target.collection), target.content);
     let record = journal.drafts.find(d => d.id === target.id);
     if (current._status !== "published") {
@@ -74,10 +76,9 @@ export async function publishDrafts(audit, sessionDirectory, confirmation) {
       same(current.editRevision, target.editRevision);
       await disabledNewsletter(request);
       record = { id: target.id, slug: target.slug, state: "publishing" }; journal.drafts.push(record); await checkpoint(journalPath, journal);
-      await request(`/api/cms/${target.collection}/${target.id}?depth=0`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(publicationPayload(current, target.collection)) });
+      await saveDocument(request, target.collection, "publish", target.id, current.editRevision, publicationPayload(current, target.collection));
     } else assert.ok(record, "Unexpected intervening publication; stop for review.");
-    const response = await fetch(`${cmsOrigin}/api/cms/${target.collection}/${target.id}?depth=0`, { signal: AbortSignal.timeout(60000) });
-    assert.equal(response.status, 200); const published = await response.json();
+    const published = await readDocument(request, target.collection, target.id, true);
     assert.equal(published._status, "published"); assert.ok(published.firstPublishedAt); same(editable(published, target.collection), target.content);
     const prefix = target.collection === "posts" ? "/blog" : target.collection === "videos" ? "/video" : "/fashion";
     const page = await fetch(`${cmsOrigin}${prefix}/${target.slug}`, { signal: AbortSignal.timeout(60000) }); assert.equal(page.status, 200); await page.arrayBuffer();

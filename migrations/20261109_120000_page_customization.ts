@@ -1,4 +1,4 @@
-import { sql, type MigrateUpArgs } from "@payloadcms/db-postgres";
+import { sql, type MigrateUpArgs } from "./static";
 
 // Additive: no content, versions, originals, inactive films or permissions are rewritten.
 export async function up({ db }: MigrateUpArgs) {
