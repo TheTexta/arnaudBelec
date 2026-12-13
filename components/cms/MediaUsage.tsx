@@ -1,13 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useDocumentInfo } from "@payloadcms/ui";
-import type { DefaultCellComponentProps } from "payload";
 import type { MediaUsageReport } from "@/lib/cms/media-usage";
 import { cmsRequest } from "./request";
 import { MediaUsageSummary } from "./MediaUsageSummary";
 import { Action, Notice } from "@/lib/shared-cms/react";
-import "./media-usage.css";
 
 type State = { kind: "loading" } | { kind: "error" } | { kind: "ready"; report: MediaUsageReport };
 
@@ -31,15 +28,14 @@ function Usage({ id }: { id: string }) {
   </div>;
 }
 
-export function MediaUsageField() {
-  const { id } = useDocumentInfo();
+export function MediaUsageField({ id }: { id?: string }) {
   return <section className="cms-media-usage-field" aria-label="Used in">
     <h3>Used in</h3>
     {typeof id === "string" ? <Usage key={id} id={id} /> : <p>Save to check usage.</p>}
   </section>;
 }
 
-export function MediaUsageCell({ rowData }: DefaultCellComponentProps) {
+export function MediaUsageCell({ rowData }: { rowData: { id?: unknown } }) {
   const [open, setOpen] = useState(false);
   const id = typeof rowData.id === "string" ? rowData.id : null;
   if (!id) return <span>Save to check usage</span>;

@@ -1,9 +1,0 @@
-.cms-home-colour { position: relative; padding-right: 68px; }
-.cms-home-colour input[type="color"] { position: absolute; right: 0; top: 28px; width: 52px; height: 42px; padding: 3px; border: 1px solid var(--theme-elevation-300); background: var(--theme-input-bg); cursor: pointer; }
-.cms-home-photographs { min-width: 0; margin-bottom: 24px; }
-.cms-home-source { margin-bottom: 24px; }
-.cms-home-source select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--theme-elevation-300); background: var(--theme-input-bg); color: var(--theme-text); border-radius: 0; font: inherit; }
-.cms-home-photographs legend { margin-bottom: 8px; }
-.cms-home-photographs > p { margin-block: 8px; }
-.cms-home-photographs .cms-gallery { margin-block: 12px; --cms-ink: var(--theme-text); }
-.cms-home-photographs > button { padding: 8px 12px; color: var(--theme-text); border: 1px solid var(--theme-elevation-300); background: transparent; cursor: pointer; }

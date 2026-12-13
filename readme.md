@@ -9,14 +9,14 @@ journal posts, with private authoring rather than source-file editing.
   Journal at `/blog`; separate Video and Fashion indexes and detail pages.
 - Photography palettes of 1–7 extracted colours, draggable animated gradients,
   colour-similarity browsing and curated colour/monochrome groups.
-- [Custom CMS](/docs/custom-cms.md) at `/cms` (`/admin` redirects here):
+- [Custom CMS](docs/custom-cms.md) at `/cms` (`/admin` redirects here):
   the shared Dexter workspace, standalone Lexical writing, private drafts,
   autosave, version history, previews, explicit publication, Media, photographs,
   videos, fashion projects and Site settings. Unpublish a live Journal post
-  before permanently deleting it and its history. Media and newsletter
+  before permanently deleting it and its history with exact-title confirmation. Media and newsletter
   receipts are retained. Media inspection does not enable file deletion.
-  The compact masthead's **Account** menu contains View site, Appearance and Sign out;
-  the footer opens Dexter Young's portfolio in a separate tab.
+  See the [editor contract](docs/custom-cms-editor.md) for conflict recovery,
+  private restore and the Site settings pickers.
 - Uploaded films or YouTube players, page palettes, opt-in music/colour chords,
   an image-sequence garment viewer and independently gated newsletter support.
 

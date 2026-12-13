@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
 import { test } from "node:test";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Window } from "happy-dom";
-import type { DefaultCellComponentProps } from "payload";
 import type { MediaUsageReport } from "@/lib/cms/media-usage";
 import { MediaUsageSummary } from "./MediaUsageSummary";
 
@@ -51,17 +49,7 @@ test("empty and unverified summaries avoid claiming no use or that history can b
   assert.doesNotMatch(html, /safe to delete|unused|not used/i);
 });
 
-// Import the actual client components, substituting only Payload's document-ID
-// context and CSS bundler. No Next process, filesystem fixture or HTTP server.
-const hooks = registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (specifier.endsWith(".css")) return { url: "data:text/javascript,export default {};", shortCircuit: true };
-    if (specifier === "@payloadcms/ui") return { url: `data:text/javascript,export const useDocumentInfo=()=>({id:${JSON.stringify(id)}});`, shortCircuit: true };
-    return nextResolve(specifier, context);
-  },
-});
 const { MediaUsageCell, MediaUsageField } = await import("./MediaUsage");
-hooks.deregister();
 
 test("actual client UI is on-demand in the library, refreshes authenticated checks, and suppresses aborted old identities", async () => {
   const window = new Window();
@@ -75,7 +63,7 @@ test("actual client UI is on-demand in the library, refreshes authenticated chec
   const root = createRoot(target as unknown as HTMLElement);
   const calls: { url: string; init?: RequestInit }[] = [];
   let reject = false;
-  const props = (mediaId: string): DefaultCellComponentProps => ({ cellData: undefined, collectionSlug: "media", field: { name: "usage", type: "ui", admin: {} }, rowData: { id: mediaId } });
+  const props = (mediaId: string) => ({ rowData: { id: mediaId } });
   const original = report();
   globalThis.fetch = async (input, init) => {
     calls.push({ url: String(input), init });
@@ -110,7 +98,7 @@ test("actual client UI is on-demand in the library, refreshes authenticated chec
       if (String(input).includes(`/${id}/`)) return new Promise<Response>(resolve => { finishOld = resolve; });
       return Response.json({ ...original, mediaId: otherId, usage: [] });
     };
-    await act(async () => { root.render(<MediaUsageField />); });
+    await act(async () => { root.render(<MediaUsageField id={id} />); });
     assert.match(target.textContent ?? "", /Checking usage/);
     const oldRequest = calls.at(-1)!;
     await act(async () => {

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useDocumentInfo } from "@payloadcms/ui";
 import type { AdaptiveReviewReport } from "@/lib/cms/adaptive-review";
 import { Action, Notice } from "@/lib/shared-cms/react";
 import { cmsRequest } from "./request";
@@ -43,9 +42,4 @@ export function AdaptiveReviewPanel({ id }: { id: string | null }) {
       {report.evidence ? <><Action onClick={saveEvidence}>Save private operator evidence</Action><p className="cms-note">Private file details. Keep out of Git. Expires in 15 minutes and grants no access.</p></> : null}
     </> : null}
   </section>;
-}
-
-export function AdaptiveReviewField() {
-  const { id } = useDocumentInfo();
-  return <AdaptiveReviewPanel key={String(id)} id={typeof id === "string" ? id : null} />;
 }
