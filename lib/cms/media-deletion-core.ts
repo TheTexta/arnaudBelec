@@ -6,7 +6,7 @@ export type ManagedOriginal = {
   id: string; filename: string; prefix: string; objectKey: string; uploadIdentity: string;
   verified: boolean; sha256: string; bytes: number; mime: string; createdAt: string; fingerprint: string;
 };
-export type StoredOriginal = { key: string; bytes: number; etag: string; sha256: string };
+export type StoredOriginal = { scope: string; key: string; bytes: number; etag: string; sha256: string };
 export type DeletionManifest = { media: ManagedOriginal; object: StoredOriginal };
 export interface DeletionRepository {
   inspect(id: string): Promise<{ media: ManagedOriginal; blockers: string[] }>;

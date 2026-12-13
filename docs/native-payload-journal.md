@@ -309,7 +309,9 @@ read; fixture locks are disabled while the endpoint still passes
 `overrideLock:false`. `NODE_ENV=test node --import tsx scripts/cms/test-removal-postgres.ts`
 also passed with actual PostgreSQL 15, installed native migrations, synthetic
 identities, an active foreign editor lock (423), a competing revision change
-(409), and deletion of the current private version. Lint/typecheck,
+(409), and deletion of the current private version. The [Media verification
+notes](media-deletion.md#synthetic-verification) cover the Journal menu's
+browser focus, cancellation and confirmation checks. Lint/typecheck,
 93 CMS tests (one unrelated disposable-PostgreSQL check skipped), 20 focused
 deletion/newsletter checks and the offline production build passed locally. The
 build ran only after free disk exceeded the separately approved 2.1 GiB floor

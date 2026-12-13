@@ -75,7 +75,7 @@ try {
     await writer.query("insert into arnaud_cms.media(id,filename,upload_identity) values ($1,$2,$3)", [id, filename, randomUUID()]);
     const { media, blockers } = await repo.inspect(id);
     assert.deepEqual(blockers, []);
-    const manifest = { media, object: { key: filename, bytes: 1, etag: "local", sha256: "local" } };
+    const manifest = { media, object: { scope: "local", key: filename, bytes: 1, etag: "local", sha256: "local" } };
     const save = () => links
       ? writer.query("insert into arnaud_cms.posts(excerpt) values($1)", ["/api/cms/media/file/" + encodeURIComponent(filename)])
       : writer.query("insert into arnaud_cms.site_settings(homepage_photography_image_id) values($1)", [id]);

@@ -48,7 +48,7 @@ test("unused Media cleanup uses complete SQL/history guards, native auth and con
     if (command instanceof ListMultipartUploadsCommand) return { IsTruncated: false, Uploads: activeUpload ? [{ Key: input.Prefix + "active.png", UploadId: "synthetic" }] : [] };
     const object = objects.get(input.Key!);
     if (command instanceof HeadObjectCommand) {
-      if (!object) throw { $metadata: { httpStatusCode: 404 } };
+      if (!object) throw { name: "NotFound", $metadata: { httpStatusCode: 404 } };
       return { ETag: object.etag, ContentLength: object.bytes.length, ContentType: "image/png" };
     }
     if (command instanceof GetObjectCommand) {
@@ -209,6 +209,10 @@ test("unused Media cleanup uses complete SQL/history guards, native auth and con
       assert.equal((await invoke(media.id, "delete-unused", { confirm: false, filename: media.filename, plan: checked.plan })).status, 400);
       assert.equal((await invoke(media.id, "delete-unused", { confirm: true, filename: "wrong.png", plan: checked.plan })).status, 409);
       assert.equal((await invoke(media.id, "delete-unused", { confirm: true, filename: media.filename, plan: checked.plan + "bad" })).status, 409);
+      // A copy in another account can have identical bytes, key and ETag.
+      process.env.R2_ACCOUNT_ID = "b".repeat(32);
+      try { assert.equal((await invoke(media.id, "delete-unused", { confirm: true, filename: media.filename, plan: checked.plan })).status, 409); }
+      finally { process.env.R2_ACCOUNT_ID = "a".repeat(32); }
       await cms.update({ collection: "media", id: media.id, data: { alt: "Updated synthetic description" }, user, overrideAccess: false });
       assert.equal((await invoke(media.id, "delete-unused", { confirm: true, filename: media.filename, plan: checked.plan })).status, 409);
       const current = await review(media.id);

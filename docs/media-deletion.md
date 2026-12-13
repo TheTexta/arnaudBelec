@@ -65,7 +65,8 @@ reservation prevents them later becoming saved uses of a removed original.
 1. **Inspect unused-file deletion** issues an authenticated, private/no-store
    inspection. Eligible results identify the filename, one original, zero derived
    files and a five-minute HMAC-signed plan bound to this Media ID/current user,
-   full native metadata fingerprint, checksum, size and ETag.
+   full native metadata fingerprint, R2 account endpoint and bucket fingerprint,
+   checksum, size and ETag.
 2. **Delete unused file permanently…** opens a labelled native Payload modal
    naming the file, irreversibility and exact scope. **Keep file**/Escape do not
    submit. The action is disabled while metadata is unsaved/saving. Errors appear
@@ -89,7 +90,8 @@ reservation prevents them later becoming saved uses of a removed original.
    while the reservation/finalization transaction holds a row lock.
 6. Storage receives **one exact-key conditional `DeleteObject` with the observed
    ETag**, never a prefix/bulk delete or multipart abort. SDK automatic retries are
-   disabled. A subsequent Head must explicitly report 404. Other failures,
+   disabled. A subsequent Head must explicitly report an object-not-found 404
+   (`NotFound` or `NoSuchKey`). Other failures,
    mismatches or uncertain results leave the Media metadata and reservation
    retained for reconciliation; the UI cannot authorize a blind retry.
 7. Only after verified absence does the final short transaction recheck the
@@ -155,7 +157,12 @@ metadata changes, own/foreign locks, native-save/inactive-settings rejection
 after reservation, exact conditional deletion, unrelated-object preservation,
 identity tombstones and a lost storage response without blind retry. DOM tests
 exercise the actual controls with native-provider/primitive substitutes; they do
-not claim real-browser focus/keyboard/mobile acceptance.
+not claim real-browser focus/keyboard/mobile acceptance. Separately,
+`npm run test:cms:workspace` exercised the installed Payload popup, buttons,
+modal and keyboard focus trap at 320px and 1280px in light and dark themes.
+Cancel, Escape, focus restoration, failure and confirmed submission passed for
+both removal controls with synthetic contexts and API responses. The full
+authenticated shell and nested drawers still require release acceptance.
 
 The second command requires local Docker and cached `postgres:15-alpine`.
 It uses a disposable database on a random loopback port with temporary
