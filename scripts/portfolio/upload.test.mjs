@@ -53,7 +53,7 @@ test("a registered draft is re-fetched and re-accepted after interruption, never
 });
 
 test("registered receipt is reconciled before another signing; unknown receipts remain untouched", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "opencode", "portfolio-receipt-replay-test-"));
+  const directory = await mkdtemp(join(tmpdir(), "portfolio-receipt-replay-test-"));
   const path = join(directory, "pending-upload-receipt.private.json");
   const receipt = { filename: "file.jpg", size: 10, mimeType: "image/jpeg", clientUploadContext: { synthetic: true } };
   const expected = { assetId: "asset", bytes: 10, mimeType: "image/jpeg", sha256: "verified-source-hash" };
@@ -71,7 +71,7 @@ test("registered receipt is reconciled before another signing; unknown receipts 
 });
 
 test("reparsing frozen snapshots also replaces obsolete template-inclusive mapping placements", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "opencode", "portfolio-visible-source-test-"));
+  const directory = await mkdtemp(join(tmpdir(), "portfolio-visible-source-test-"));
   const id = "10000000-0000-4000-8000-000000000001";
   const image = `<img data-src="https://cdn.myportfolio.com/f5a01f46-fd9e-4866-9cc9-b9f5d38cd68e/${id}_rw_1920.jpg?h=synthetic">`;
   try {
