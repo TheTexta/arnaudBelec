@@ -1,12 +1,13 @@
-import { APIError, type Field, type PayloadRequest } from "payload";
+import { CmsError } from "./database";
+import type { Doc } from "./model";
 import { HOME_SECTIONS, DEFAULT_HOME_PALETTE, validHexColour } from "../site/homepage";
 import { loadPublicPhotographs } from "../supabase-public";
-import { mediaId, type MediaUse } from "./site-access";
+import { mediaId, uuid, type MediaUse } from "./site-access";
 
 export const validHomeColour = (value: unknown) => validHexColour(value) || "Use a six-digit hex colour, such as #ff278f.";
-const object = (value: unknown): Record<string, unknown> => value && typeof value === "object" ? value as Record<string, unknown> : {};
+const object = (value: unknown): Doc => value && typeof value === "object" && !Array.isArray(value) ? value as Doc : {};
 const fail = (path: string, message: string): never => { throw new HomepageValidationError(path, message); };
-export class HomepageValidationError extends APIError {
+export class HomepageValidationError extends CmsError {
   constructor(public path: string, message: string) { super(message, 400); }
 }
 
@@ -15,30 +16,42 @@ export function mergeHomepage(original: unknown, incoming: unknown) {
   return Object.fromEntries(["palette", ...HOME_SECTIONS.map(item => item.key)].map(key => [key, { ...object(before[key]), ...object(after[key]) }]));
 }
 
-export async function homepageMediaUses(value: unknown, publishing: boolean): Promise<MediaUse[]> {
-  const home = object(value);
-  const uses: MediaUse[] = [];
-  const selectedPhotos: { path: string; id: string }[] = [];
-  if (publishing) {
-    const palette = object(home.palette);
-    for (const key of Object.keys(DEFAULT_HOME_PALETTE)) {
-      if (palette[key] !== undefined && !validHexColour(palette[key])) fail(`homepage.palette.${key}`, "Use a six-digit hex colour, such as #ff278f.");
-    }
+export function homepageFields(value: unknown, publishing: boolean): Doc {
+  if (value != null && (typeof value !== "object" || Array.isArray(value))) fail("homepage", "Configure the homepage before publishing.");
+  const home = object(value), palette = object(home.palette);
+  if (home.palette != null && (typeof home.palette !== "object" || Array.isArray(home.palette))) fail("homepage.palette", "Choose homepage colours.");
+  const result: Doc = { palette: {} };
+  for (const [key, fallback] of Object.entries(DEFAULT_HOME_PALETTE)) {
+    const colour = palette[key] ?? fallback;
+    if (typeof colour !== "string" || colour.length > 7 || (publishing && !validHexColour(colour))) fail(`homepage.palette.${key}`, "Use a six-digit hex colour, such as #ff278f.");
+    (result.palette as Doc)[key] = validHexColour(colour) ? colour.toLowerCase() : colour;
   }
   for (const { key } of HOME_SECTIONS) {
-    const choice = object(home[key]);
     const path = `homepage.${key}`;
-    if (!choice.source || choice.source === "none") continue;
-    if (choice.source === "media") {
-      const id = mediaId(choice.image);
-      if (!id && (publishing || choice.image)) fail(`${path}.image`, "Choose an image from the Media library, or set Image source to Text link only.");
-      if (id) uses.push({ id, kind: "image" });
-    } else if (choice.source === "photograph") {
-      if (publishing) {
-        if (typeof choice.photographId !== "string" || !/^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(choice.photographId)) fail(`${path}.photographId`, "Choose a published photograph, or set Image source to Text link only.");
-        selectedPhotos.push({ path, id: choice.photographId as string });
-      }
-    } else fail(`${path}.source`, "Choose a supported image source.");
+    if (home[key] != null && (typeof home[key] !== "object" || Array.isArray(home[key]))) fail(path, "Choose a supported image source.");
+    const choice = object(home[key]);
+    const source = choice.source ?? "none";
+    if (typeof source !== "string" || !["none", "media", "photograph"].includes(source)) fail(`${path}.source`, "Choose a supported image source.");
+    const image = mediaId(choice.image);
+    if (choice.image != null && choice.image !== "" && !image) fail(`${path}.image`, "Choose an image from the Media library.");
+    const photographId = choice.photographId == null || choice.photographId === "" ? null : choice.photographId;
+    if (photographId !== null && !uuid(photographId)) fail(`${path}.photographId`, "Choose a published photograph.");
+    if (publishing && source === "media" && !image) fail(`${path}.image`, "Choose an image from the Media library, or set Image source to Text link only.");
+    if (publishing && source === "photograph" && !photographId) fail(`${path}.photographId`, "Choose a published photograph, or set Image source to Text link only.");
+    // Inactive selections remain saved, but never appear in mediaReferences.
+    result[key] = { source, image, photographId: typeof photographId === "string" ? photographId.toLowerCase() : null };
+  }
+  return result;
+}
+
+export async function homepageMediaUses(value: unknown, publishing: boolean): Promise<MediaUse[]> {
+  const home = homepageFields(value, publishing);
+  const uses: MediaUse[] = [];
+  const selectedPhotos: { path: string; id: string }[] = [];
+  for (const { key } of HOME_SECTIONS) {
+    const choice = object(home[key]);
+    if (choice.source === "media" && typeof choice.image === "string") uses.push({ id: choice.image, kind: "image" });
+    if (publishing && choice.source === "photograph" && typeof choice.photographId === "string") selectedPhotos.push({ path: `homepage.${key}`, id: choice.photographId });
   }
   if (selectedPhotos.length) {
     const photographs = new Map((await loadPublicPhotographs()).map(photo => [photo.id, photo]));
@@ -51,27 +64,7 @@ export async function homepageMediaUses(value: unknown, publishing: boolean): Pr
   return uses;
 }
 
-export const homepageField: Field = {
-  name: "homepage", type: "group", label: "Homepage",
-  admin: { description: "Choose the four section images and the fluid palette. Changes stay private until you publish Site settings." },
-  fields: [
-    { name: "palette", type: "group", label: "Colour palette", fields: Object.entries(DEFAULT_HOME_PALETTE).map(([name, defaultValue]) => ({
-      name, type: "text" as const, label: name === "fluidA" ? "Fluid colour A" : name === "fluidB" ? "Fluid colour B" : "Background / filler",
-      defaultValue, validate: validHomeColour, admin: { components: { Field: "/components/cms/HomepageFields#ColourField" } },
-    })) },
-    ...HOME_SECTIONS.map(({ key, label }): Field => ({ name: key, type: "group", label, fields: [
-      { name: "source", label: `${label} image source`, type: "select", defaultValue: "none", admin: { components: { Field: "/components/cms/HomepageFields#ImageSourceField" } }, options: [
-        { label: "Text link only", value: "none" }, { label: "Published photograph", value: "photograph" }, { label: "Media library", value: "media" },
-      ] },
-      { name: "photographId", label: "Photograph", type: "text", admin: { condition: (_data, sibling) => sibling.source === "photograph", components: { Field: "/components/cms/HomepageFields#PhotographField" } } },
-      { name: "image", label: "Section image", type: "upload", relationTo: "media", filterOptions: { and: [{ mimeType: { contains: "image/" } }, { verified: { equals: true } }] }, admin: { condition: (_data, sibling) => sibling.source === "media" } },
-    ] })),
-  ],
-};
-
-export async function homepagePhotographs(req: PayloadRequest) {
-  const { siteAdmin } = await import("./site-access");
-  if (!siteAdmin({ req })) throw new APIError("Sign in to Arnaud’s admin.", 403);
-  const photos = await loadPublicPhotographs();
-  return Response.json({ photographs: photos.map(({ id, src, title, altText, filename, width, height }) => ({ id, src, width, height, label: title || filename, alt: altText || "" })) }, { headers: { "Cache-Control": "private, no-store" } });
+// Authentication belongs to the route; this returns no private catalogue fields.
+export async function homepagePhotographs(): Promise<{ id: string; title: string; url: string }[]> {
+  return (await loadPublicPhotographs()).map(({ id, title, filename, src }) => ({ id, title: title || filename, url: src }));
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { PayloadRequest } from "payload";
+import type { PoolClient } from "pg";
+import { PGlite } from "@electric-sql/pglite";
 import { mergePagePalette, validatePagePalette } from "./page-palette";
 import { projectMediaUses } from "./projects";
 import { mergeVideoPage, validateVideoPage } from "./video-page";
@@ -26,23 +27,22 @@ test("only the active uploaded primary grants film access; body/gallery referenc
 });
 
 test("Video landing publication bounds text/order and resolves only current published documents", async () => {
-  let ids = [id];
-  const req = { payload: { find: async (options: Record<string, unknown>) => {
-    assert.equal(options.draft, false);
-    assert.equal(options.overrideAccess, false);
-    assert.equal(options.depth, 0);
-    assert.deepEqual(options.where, { and: [{ id: { in: [id] } }, { _status: { equals: "published" } }] });
-    return { docs: ids.map(id => ({ id })) };
-  } } } as unknown as PayloadRequest;
-  const page = { heading: "Films", intro: "Introduction", featuredVideo: id, orderedVideos: [{ video: id }] };
-  await validateVideoPage(page, req);
-  assert.deepEqual(mergeVideoPage(page, { heading: "New heading" }), { ...page, heading: "New heading" });
-  for (const invalid of [
-    { heading: "x".repeat(201) }, { intro: "x".repeat(5001) },
-    { orderedVideos: Array.from({ length: 101 }, () => ({ video: id })) },
-    { orderedVideos: [{ video: id }, { video: id }] }, { orderedVideos: [{}] },
-    { featuredVideo: "missing" },
-  ]) await assert.rejects(validateVideoPage(invalid, req));
-  ids = [];
-  await assert.rejects(validateVideoPage(page, req), /currently be published/);
+  const fixture = await PGlite.create();
+  const db = { query: (query: string, values: unknown[]) => fixture.query(query, values) } as PoolClient;
+  try {
+    await fixture.exec("create schema arnaud_cms; create table arnaud_cms.videos (id uuid primary key, _status text);");
+    await fixture.query("insert into arnaud_cms.videos values ($1, 'published')", [id]);
+    const page = { heading: "Films", intro: "Introduction", featuredVideo: id, orderedVideos: [{ video: id }] };
+    assert.deepEqual(await validateVideoPage(page, db), page);
+    assert.deepEqual(mergeVideoPage(page, { heading: "New heading" }), { ...page, heading: "New heading" });
+    for (const invalid of [
+      { heading: "x".repeat(201) }, { intro: "x".repeat(5001) },
+      { orderedVideos: Array.from({ length: 101 }, () => ({ video: id })) },
+      { orderedVideos: [{ video: id }, { video: id }] }, { orderedVideos: [{}] },
+      { featuredVideo: "missing" }, { featuredVideo: { id } },
+    ]) await assert.rejects(validateVideoPage(invalid, db));
+    await fixture.exec("update arnaud_cms.videos set _status = 'draft'");
+    await assert.rejects(validateVideoPage(page, db), /currently be published/);
+    assert.deepEqual(await validateVideoPage(page, db, false), page, "Private settings may retain an unpublished selection");
+  } finally { await fixture.close(); }
 });

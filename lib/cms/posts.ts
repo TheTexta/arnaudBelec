@@ -1,113 +1,44 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "@payloadcms/db-postgres";
-import { APIError, ValidationError, type CollectionBeforeOperationHook, type CollectionBeforeChangeHook, type CollectionConfig, type PayloadRequest } from "payload";
-import { isCmsUser } from "./auth";
-import { contentMedia } from "./content";
-import { hasText } from "@payloadcms/richtext-lexical/shared";
-import { siteExpansionEnabled } from "./site-access";
-import { mergePagePalette, pagePaletteField, validatePagePalette } from "./page-palette";
-import { nativeTransaction, nativeEditRevision, isStatusOnlyUnpublish, isStaleNativeWrite, nextNativeRevision } from "./native-write";
-import { deletePostAccess, deletePostEndpoint, guardPostDelete } from "./post-delete";
+import type { PoolClient } from "pg";
+import { CmsError } from "./database";
+import type { Doc } from "./model";
+import { validateContent } from "./content";
+import { validatePagePalette } from "./page-palette";
+import { validateSiteMedia } from "./site-access";
 
-const WRITE = Symbol("native journal write");
-type Current = { edit_revision: number; first_published_at: string | null; slug: string };
-type WriteContext = { token: typeof WRITE; current?: Current; restoring: boolean; statusOnly?: boolean };
-// Native createLocalReq drops contexts with no enumerable string keys. Keep a
-// named server-only entry, with an unforgeable marker inside, across nested calls.
-const state = (req: PayloadRequest) => req.context as { arnaudNativeJournal?: WriteContext };
-const admin = ({ req }: { req: PayloadRequest }) => isCmsUser(req.user);
+export function textField(value: unknown, field: string, limit: number, fallback = ""): string {
+  if (value == null) return fallback;
+  if (typeof value !== "string" || value.length > limit) throw new CmsError(`${field} must contain at most ${limit} characters.`, 400);
+  return value;
+}
 
-const beforeOperation: CollectionBeforeOperationHook = async ({ args, operation, req }) => {
-  if (operation === "read" && !isCmsUser(req.user) && "draft" in args) args.draft = false;
-  if (!["create", "update", "restoreVersion"].includes(operation)) return args;
-  if (!isCmsUser(req.user)) throw new APIError("Sign in to Arnaud’s admin.", 403);
-  const restoring = operation === "restoreVersion";
-  // 3.92.1 captures restore's draft argument before hooks. The REST adapter sets
-  // it first; fail closed for Local API callers whose wrapper drops that flag.
-  if (restoring && (!("draft" in args) || args.draft !== true)) throw new APIError("Restore this version as a private draft.", 400);
-  state(req).arnaudNativeJournal = { token: WRITE, restoring };
-  if (operation === "create") return args;
-  const db = await nativeTransaction(req, "Journal");
-  const id = "id" in args ? args.id : undefined;
-  const result = restoring
-    ? await db.execute(sql`select p.edit_revision, p.first_published_at, p.slug from arnaud_cms.posts p join arnaud_cms._posts_v v on v.parent_id = p.id where v.id = ${id}::uuid for update of p`)
-    : await db.execute(sql`select edit_revision, first_published_at, slug from arnaud_cms.posts where id = ${id}::uuid for update`);
-  const row = result.rows[0];
-  if (!row) throw new APIError("This journal post no longer exists. Return to the post list.", 404);
-  const revision = nativeEditRevision(row.edit_revision, "journal");
-  const current: Current = { edit_revision: revision, first_published_at: row.first_published_at as string | null, slug: String(row.slug) };
-  const data = "data" in args ? args.data as Record<string, unknown> : {};
-  // Native Unpublish is a status-only command against the latest document, not
-  // a stale form replacement. Restore explicitly selects a historical version.
-  const statusOnly = isStatusOnlyUnpublish(data);
-  if (isStaleNativeWrite(data.editRevision, current.edit_revision, { restoring, statusOnly })) throw new APIError("This post changed in another tab. Reload before saving; saved versions are retained.", 409);
-  state(req).arnaudNativeJournal = { token: WRITE, current, restoring, statusOnly };
-  return args;
-};
-
-const beforeChange: CollectionBeforeChangeHook = async ({ data, originalDoc, req, operation }) => {
-  const write = state(req).arnaudNativeJournal;
-  if (!write || write.token !== WRITE) throw new APIError("The journal write was not initialized.", 503);
-  const current = write.current;
-  const firstPublishedAt = current?.first_published_at ?? null;
-  const slug = data.slug || originalDoc?.slug || `post-${randomUUID()}`;
-  if (firstPublishedAt && current?.slug !== slug && !write.restoring) throw new ValidationError({ collection: "posts", errors: [{ path: "slug", message: "A published post’s URL cannot be changed." }], req });
-  data.slug = firstPublishedAt && write.restoring ? current!.slug : slug;
-  data.firstPublishedAt = firstPublishedAt || (data._status === "published" && !write.restoring ? new Date().toISOString() : null);
-  // Unpublish applies status to latest saved content, not a form replacement.
-  // It must not advance the content token: stock Payload resets from its last
-  // saved props. Actual autosaves, Publish and Restore do advance the token.
-  data.editRevision = nextNativeRevision(current?.edit_revision ?? 0, write.statusOnly);
-  const body = data.body ?? originalDoc?.body;
-  if (siteExpansionEnabled()) {
-    const palette = mergePagePalette(originalDoc?.palette, data.palette);
-    if (data.palette !== undefined) data.palette = palette;
-    const validation = validatePagePalette(palette);
-    if (data._status === "published" && !write.restoring && validation !== true) throw new ValidationError({ collection: "posts", errors: [{ path: "palette", message: validation }], req });
+export function paletteFields(value: unknown, publishing: boolean): Doc | null {
+  if (value == null) return null;
+  if (typeof value !== "object" || Array.isArray(value)) throw new CmsError("Choose the section palette or a custom palette.", 400);
+  const input = value as Doc;
+  const palette: Doc = { mode: input.mode ?? "inherit" };
+  if (typeof palette.mode !== "string" || !["inherit", "custom"].includes(palette.mode)) throw new CmsError("Choose the section palette or a custom palette.", 400);
+  for (const key of ["background", "colourA", "colourB", "accent"]) {
+    if (input[key] != null) palette[key] = textField(input[key], `Palette ${key}`, 7);
   }
-  try {
-    data.mediaReferences = body ? contentMedia(body) : [];
-    if (data._status === "published" && !write.restoring) {
-      if (!body) throw new Error("Write a journal entry before publishing.");
-      const ids = data.mediaReferences as string[];
-      if (!ids.length && !hasText(body)) throw new Error("Write something or insert verified media before publishing.");
-      if (ids.length) {
-        const media = await req.payload.find({ collection: "media", where: { id: { in: ids } }, pagination: false, depth: 0, overrideAccess: true, req });
-        if (media.docs.length !== ids.length || media.docs.some(item => !item.verified || !item.sha256)) throw new Error("Finish verifying every media upload before publishing.");
-        if (media.docs.some(item => item.mimeType?.startsWith("image/") && !item.alt?.trim())) throw new Error("Add an image description in the Media library before publishing.");
-      }
-    }
-  } catch (error) {
-    throw new ValidationError({ collection: "posts", errors: [{ path: "body", message: (error as Error).message }], req });
-  }
-  if (operation !== "create" && !write.statusOnly) {
-    const db = await nativeTransaction(req, "Journal");
-    // Only concurrency metadata changes on the main row during a private save.
-    // Native Payload alone owns body/status/version persistence.
-    await db.execute(sql`update arnaud_cms.posts set edit_revision = ${data.editRevision} where id = ${originalDoc.id}::uuid`);
-  }
-  return data;
-};
+  const validation = validatePagePalette(palette);
+  if (publishing && validation !== true) throw new CmsError(validation, 400);
+  return palette;
+}
 
-export const Posts: CollectionConfig = {
-  slug: "posts", labels: { singular: "Journal post", plural: "Journal" },
-  lockDocuments: { duration: 300 }, disableBulkEdit: true, disableBulkDelete: true,
-  endpoints: [{ path: "/:id/delete-post", method: "post", handler: deletePostEndpoint }],
-  admin: { useAsTitle: "title", defaultColumns: ["title", "_status", "updatedAt"], preview: doc => `/cms/preview?id=${doc.id}`,
-    components: { edit: { UnpublishButton: "/components/cms/NativeUnpublish#NativeUnpublish", editMenuItems: ["/components/cms/PostDelete#PostDelete"] } } },
-  access: { create: admin, update: admin, delete: deletePostAccess, readVersions: admin, read: ({ req }) => isCmsUser(req.user) ? true : { _status: { equals: "published" } } },
-  versions: { drafts: { autosave: { interval: 1500 } }, maxPerDoc: 0 },
-  hooks: { beforeOperation: [guardPostDelete, beforeOperation], beforeChange: [beforeChange] },
-  fields: [
-    ...(siteExpansionEnabled() ? [pagePaletteField()] : []),
-    { name: "title", type: "text", required: true, maxLength: 200, defaultValue: "Untitled" },
-    { name: "slug", type: "text", required: true, unique: true, index: true, maxLength: 100,
-      validate: (value: string | null | undefined) => !value || /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) || "Use lowercase letters, numbers and hyphens.",
-      admin: { description: "Generated for drafts when blank. Fixed after first publication." } },
-    { name: "excerpt", type: "textarea", maxLength: 500 },
-    { name: "body", type: "richText", required: true },
-    { name: "editRevision", type: "number", defaultValue: 0, required: true, access: { read: admin }, admin: { readOnly: true, position: "sidebar" } },
-    { name: "firstPublishedAt", type: "date", admin: { readOnly: true, position: "sidebar" } },
-    { name: "mediaReferences", type: "relationship", relationTo: "media", hasMany: true, hidden: true, access: { read: admin } },
-  ],
-};
+export function documentFields(data: Doc, publishing: boolean, prefix: "post" | "project"): Doc {
+  const title = textField(data.title, "Title", 200, data.title === undefined ? "Untitled" : "");
+  if (publishing && !title.trim()) throw new CmsError("Add a title before publishing.", 400);
+  const slug = textField(data.slug, "Slug", 100).trim() || `${prefix}-${randomUUID()}`;
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new CmsError("Use lowercase letters, numbers and hyphens in the slug.", 400);
+  return { title, slug, excerpt: textField(data.excerpt, "Excerpt", 500), body: data.body ?? null };
+}
+
+export async function validatePost(db: PoolClient, data: Doc, publishing: boolean): Promise<Doc> {
+  const doc = documentFields(data, publishing, "post");
+  doc.palette = paletteFields(data.palette, publishing);
+  const content = doc.body == null ? { mediaReferences: [], hasText: false } : validateContent(doc.body);
+  if (publishing && !content.mediaReferences.length && !content.hasText) throw new CmsError("Write something or insert verified media before publishing.", 400);
+  doc.mediaReferences = await validateSiteMedia(db, content.mediaReferences.map(id => ({ id })), publishing);
+  return doc;
+}
