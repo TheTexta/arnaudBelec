@@ -26,7 +26,7 @@
     "test:palette": "node --test lib/palette/*.test.mjs",
     "test:admin": "tsx --test lib/admin/*.test.ts",
     "test:blog": "tsx --test lib/blog/*.test.ts",
-    "test:cms": "NODE_ENV=test tsx --test lib/cms/*.test.ts",
+    "test:cms": "NODE_ENV=test tsx --test lib/cms/*.test.ts components/cms/post-delete.test.tsx",
     "test:cms:disabled": "node scripts/cms/verify-disabled-build.mjs",
     "test:cms:workspace": "node scripts/cms/verify-workspace-browser.mjs",
     "test:media": "tsx --test lib/media/*.test.ts",

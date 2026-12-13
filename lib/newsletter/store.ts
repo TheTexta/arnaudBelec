@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { hash, token, unsubscribeToken } from "./provider";
 
 export type Query = (text: string, values?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
-export type Recipient = { id: string; delivery_id: string; subscriber_id: string; delivery_key: string; email: string; unsubscribe_hash: string; post_id: string; claim_token: string; message_hash: string | null };
+export type Recipient = { id: string; delivery_id: string; subscriber_id: string; delivery_key: string; email: string; unsubscribe_hash: string; post_id: string | null; claim_token: string; message_hash: string | null };
 
 // Every public transition is atomic SQL. Payload owns schema/collections; this
 // small operational store uses only fixed, schema-qualified Arnaud tables.
@@ -36,7 +36,7 @@ export class NewsletterStore {
 
   async nextDelivery() {
     const result = await this.query(`select id,post_id from arnaud_cms.newsletter_deliveries where status='queued' order by created_at,id limit 1`);
-    return result.rows[0] as { id: string; post_id: string } | undefined;
+    return result.rows[0] as { id: string; post_id: string | null } | undefined;
   }
 
   async cancel(id: string) {

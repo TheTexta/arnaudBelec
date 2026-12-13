@@ -13,7 +13,7 @@ export async function dispatchBatch({ store, readPost, config, send = sendMessag
   const outcomes: Record<string, number> = {};
   const delivery = await store.nextDelivery();
   if (!delivery) return { processed: 0, outcomes };
-  const current = await readPost(delivery.post_id);
+  const current = delivery.post_id ? await readPost(delivery.post_id) : null;
   if (!current || current._status !== "published") {
     await store.cancel(delivery.id);
     return { processed: 0, outcomes: { withdrawn: 1 } };
@@ -25,7 +25,7 @@ export async function dispatchBatch({ store, readPost, config, send = sendMessag
     if (!recipient) break;
     // Native post and current suppression are checked for each remote send,
     // not merely at fanout time. A send already in flight cannot be recalled.
-    const post = await readPost(recipient.post_id);
+    const post = recipient.post_id ? await readPost(recipient.post_id) : null;
     if (!post || post._status !== "published" || !await store.eligible(recipient.subscriber_id)) {
       const status = recipient.message_hash ? "reconcile" : "skipped";
       await store.finish(recipient, status, "withdrawn_or_suppressed");

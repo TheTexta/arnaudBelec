@@ -41,9 +41,11 @@ import { MediaUsageField, MediaUsageCell } from '../../../components/cms/MediaUs
 import { WorkspaceHeader, WorkspaceGuidance } from '../../../components/cms/Workspace'
 import { VideoWorkflow, VideoOrderLabel } from '../../../components/cms/ProjectWorkflow'
 import { AdaptiveReviewField } from '../../../components/cms/AdaptiveReview'
+import { PostDelete } from '../../../components/cms/PostDelete'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
+  "/components/cms/PostDelete#PostDelete": PostDelete,
   "/components/cms/Workspace#WorkspaceHeader": WorkspaceHeader,
   "/components/cms/Workspace#WorkspaceGuidance": WorkspaceGuidance,
   "/components/cms/ProjectWorkflow#VideoWorkflow": VideoWorkflow,

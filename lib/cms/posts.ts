@@ -7,6 +7,7 @@ import { hasText } from "@payloadcms/richtext-lexical/shared";
 import { siteExpansionEnabled } from "./site-access";
 import { mergePagePalette, pagePaletteField, validatePagePalette } from "./page-palette";
 import { nativeTransaction, nativeEditRevision, isStatusOnlyUnpublish, isStaleNativeWrite, nextNativeRevision } from "./native-write";
+import { deletePostAccess, deletePostEndpoint, guardPostDelete } from "./post-delete";
 
 const WRITE = Symbol("native journal write");
 type Current = { edit_revision: number; first_published_at: string | null; slug: string };
@@ -90,12 +91,13 @@ const beforeChange: CollectionBeforeChangeHook = async ({ data, originalDoc, req
 
 export const Posts: CollectionConfig = {
   slug: "posts", labels: { singular: "Journal post", plural: "Journal" },
-  lockDocuments: { duration: 300 }, disableBulkEdit: true,
+  lockDocuments: { duration: 300 }, disableBulkEdit: true, disableBulkDelete: true,
+  endpoints: [{ path: "/:id/delete-post", method: "post", handler: deletePostEndpoint }],
   admin: { useAsTitle: "title", defaultColumns: ["title", "_status", "updatedAt"], preview: doc => `/cms/preview?id=${doc.id}`,
-    components: { edit: { UnpublishButton: "/components/cms/NativeUnpublish#NativeUnpublish" } } },
-  access: { create: admin, update: admin, delete: () => false, readVersions: admin, read: ({ req }) => isCmsUser(req.user) ? true : { _status: { equals: "published" } } },
+    components: { edit: { UnpublishButton: "/components/cms/NativeUnpublish#NativeUnpublish", editMenuItems: ["/components/cms/PostDelete#PostDelete"] } } },
+  access: { create: admin, update: admin, delete: deletePostAccess, readVersions: admin, read: ({ req }) => isCmsUser(req.user) ? true : { _status: { equals: "published" } } },
   versions: { drafts: { autosave: { interval: 1500 } }, maxPerDoc: 0 },
-  hooks: { beforeOperation: [beforeOperation], beforeChange: [beforeChange] },
+  hooks: { beforeOperation: [guardPostDelete, beforeOperation], beforeChange: [beforeChange] },
   fields: [
     ...(siteExpansionEnabled() ? [pagePaletteField()] : []),
     { name: "title", type: "text", required: true, maxLength: 200, defaultValue: "Untitled" },

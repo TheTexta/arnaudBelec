@@ -12,6 +12,9 @@ journal posts, with private authoring rather than source-file editing.
 - Native Payload `/cms`: Lexical writing, drafts, autosave, versions, private
   previews, explicit publication, Media, projects and Site settings. Admin-only
   shared Red Hat workspace controls retain native Payload editing/history.
+  Journal’s editor menu can permanently delete an unpublished post and its saved
+  versions after explicit confirmation; Media and newsletter receipts are retained.
+  Live posts must be unpublished separately. See [deletion and retention](docs/native-payload-journal.md#permanent-post-deletion).
   The Site settings photograph picker uses the shared uncropped contact sheet.
   The compact masthead's **Account** menu contains View site, Appearance and Sign out;
   the footer opens Dexter Young's portfolio in a separate tab.

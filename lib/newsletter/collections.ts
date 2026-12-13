@@ -29,7 +29,7 @@ export const NewsletterDeliveries: CollectionConfig = {
   ...base, slug: "newsletter-deliveries", dbName: "newsletter_deliveries",
   fields: [
     text("publicationKey", { required: true, unique: true }),
-    { name: "post", type: "relationship", relationTo: "posts", required: true, index: true },
+    { name: "post", type: "relationship", relationTo: "posts", index: true, admin: { description: "Cleared when a withdrawn post is permanently deleted. Publication key and delivery history are retained." } },
     { name: "status", type: "select", required: true, defaultValue: "queued", index: true, options: ["queued", "complete", "cancelled"], admin: { description: "Complete means processing finished, not guaranteed delivery. Inspect recipient outcomes for failures or reconciliation." } },
   ],
 };

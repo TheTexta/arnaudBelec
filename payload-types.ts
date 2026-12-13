@@ -344,7 +344,7 @@ export interface NewsletterSubscriber {
 export interface NewsletterDelivery {
   id: string;
   publicationKey: string;
-  post: string | Post;
+  post?: (string | null) | Post;
   /**
    * Complete means processing finished, not guaranteed delivery. Inspect recipient outcomes for failures or reconciliation.
    */

@@ -236,6 +236,84 @@ Supabase continues to own identity and the Arnaud UUID allowlist. The existing
 restricted PostgreSQL role, verified TLS gateway and connection budgets remain.
 No shared administrator permissions or independent Payload password login is added.
 
+## Permanent post deletion
+
+**Local source change, 2026-12-12; not deployed or production-tested.**
+
+Open a saved Journal post’s three-dot editor menu and choose **Delete post
+permanently…**. Wait for autosave first. The native Payload modal names the saved
+post and explains that all private drafts/autosaves and retained versions are
+removed with it. **Keep post**, Escape and closing the modal do not submit deletion.
+The confirmation uses Payload’s focus trap/return, a labelled dialog, explicit
+button text, and an in-dialog alert for errors. The action is unavailable while
+the document is locked, unsaved or saving. A live post must use the existing
+**Unpublish** action first; a private working draft over a live main document is
+not permission to delete that publication.
+
+Only `posts` is a post collection. Videos and Fashion projects, gallery selections,
+Media, photographs, Site settings and newsletter administration do not acquire a
+delete action. Generic single-document/bulk `DELETE` stays denied (also with forged
+Local API context); bulk deletion is explicitly disabled.
+
+`POST /api/cms/posts/:id/delete-post` uses Payload’s current Supabase authentication
+strategy and existing legacy/shadow/shared project-membership rules. It always
+requires the exact configured Origin, including bearer requests, plus
+`{ confirm: true, title, editRevision }`. Only that endpoint creates a request-local,
+unforgeable native delete capability; it calls `payload.delete` with
+`overrideAccess:false` and `overrideLock:false`. Inside Payload’s transaction the
+hook locks the same parent row as saves/publication/restores, checks the main
+document is unpublished, and compares both the current revision and latest saved
+private title. Stale confirmations fail with 409; missing/deleted posts return 404.
+No client query/context can override these checks. Native Payload owns removal of
+all versions, document relationships, editor locks and preferences, with rollback
+if a later operation fails. Responses contain no post body and are private/no-store.
+
+Deletion **never** removes Media rows or storage originals, including media used
+only by a deleted private version; other posts/projects and shared-media visibility
+are unchanged. It does not repair incoming links, erase downloaded content or
+purge backups/WAL. Existing short-lived media capabilities still expire normally.
+There is no CMS undo after deletion; recovery from an independently retained
+backup is an operator procedure, not a promised UI feature.
+
+Newsletter deliveries/recipient/provider history and stable `first:<post UUID>`
+publication keys are retained, not cascaded away. Apply the forward-only
+`20261212_120000_post_deletion_retention` migration with the existing Arnaud-only
+migration identity **after the site-expansion/newsletter schema exists and before
+releasing deletion against it**. This only removes `NOT NULL` from
+`newsletter_deliveries.post_id`, matching its existing `ON DELETE SET NULL` FK and
+the now-optional Payload relationship. It changes no grants, roles or RLS.
+Detached queued deliveries are treated as withdrawn by dispatch; sent receipts
+remain intact. No new tables, content snapshots, credentials or storage writes.
+If the migration is missing, the FK/NOT-NULL failure rolls deletion and version
+removal back; do not delete delivery history to work around it. Journal-only
+installations without newsletter tables do not need to introduce newsletter
+infrastructure solely for deletion; apply the retention migration when installing
+the full newsletter schema.
+
+Focused synthetic checks:
+
+```sh
+NODE_ENV=test npx tsx --test --test-concurrency=1 lib/cms/post-delete.test.ts components/cms/post-delete.test.tsx lib/newsletter/newsletter.test.ts
+npm run check
+```
+
+The integration fixture uses real Payload endpoints and native tables in a fresh
+memory-only PGlite database, mocks only remote identity/membership, and forbids
+storage I/O. It covers authentication/origin denial, generic/bulk bypass attempts,
+fresh saved-title/revision checks, version rollback/removal, repeat/stale-save
+requests, separate unpublication, unrelated drafts/media, detached newsletter
+history, and current shared-membership revocation. The client DOM test exercises
+the actual action with substituted native providers/primitives, not a complete
+browser a11y audit. PGlite cannot emulate Payload’s second-connection document-lock
+read; fixture locks are disabled while the endpoint still passes
+`overrideLock:false`. True PostgreSQL overlapping-writer/document-lock and full
+browser focus/desktop/mobile acceptance remain release checks. Lint/typecheck,
+93 CMS tests (one unrelated disposable-PostgreSQL check skipped), 20 focused
+deletion/newsletter checks and the offline production build passed locally. The
+build ran only after free disk exceeded the separately approved 2.1 GiB floor
+(Next reported compilation warnings). No deployment, production access,
+real-content deletion or shared dependency modification is implied.
+
 ## Private native media
 
 `@payloadcms/storage-s3@3.92.1` connects to R2 from Vercel. The Workers-only R2
