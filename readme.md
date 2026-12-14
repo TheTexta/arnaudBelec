@@ -66,6 +66,18 @@ Six real Chrome desktop/narrow playback cases and an actual-expiry seek passed;
 these are not physical mobile/Safari tests. Do not deploy main's full expansion
 against the category-only production schema plus the additive raw import journal.
 
+**Native adaptive-film pilot (local only, default off, 2026-12-12):** the owner
+selected native HLS with the original player as unsupported/error fallback.
+Server-only exact Video/Media/generation/receipt-digest configuration opts in one
+film. Every GET/HEAD playlist/init/segment/poster request checks current public
+CMS authorization and full receipt/asset byte identity. No new dependency,
+provider, schema, original transfer, production enablement or deployment occurred.
+`originals:review-adaptive` remains offline eligibility tooling;
+`originals:verify-adaptive` checks shared synthetic generator bundles through the
+real handler with mocked CMS/local files and post-withdrawal denial. See
+[`docs/adaptive-playback-pilot.md`](docs/adaptive-playback-pilot.md) for the strict
+contract, shared-encoder reuse investigation and remaining approval/security gates.
+
 ## Development
 
 **Adobe Portfolio intake preparation:** `scripts/portfolio/prepare.mjs` builds a
@@ -330,6 +342,15 @@ Post publication performs no storage copy/download: published native references
 authorize short-lived file redirects. The native upload hook verifies actual
 bytes/format/size and records SHA-256. Originals are immutable; replacement means
 a new Media item. The photograph upload provider remains unchanged.
+
+**Media usage diagnostics (local source, 2026-12-12):** the Media editor's **Used
+in** section and on-demand library column show current published access, saved
+drafts, retained inactive selections and history across Journal, projects and
+Site settings. Checks require the existing Arnaud administrator; incomplete
+coverage is explicit and never a deletion assessment. No schema, publication
+permission or restore/autosave behavior changes. See
+[`docs/media-usage.md`](docs/media-usage.md); run `npm run test:media-usage`
+and `npm run test:cms` for the installed Payload hidden-index and version queries.
 
 See [`docs/native-payload-journal.md`](docs/native-payload-journal.md) for the full
 architecture, private media behavior, exact reset/retirement commands, cutover

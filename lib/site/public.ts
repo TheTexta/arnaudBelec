@@ -6,6 +6,7 @@ import { defaultSiteSettings, type ProjectKind, type PublicMedia, type PublicPro
 import { HOME_SECTIONS, defaultHomepage, homePalette } from "./homepage";
 import { pagePalette } from "./page-palette";
 import { effectiveVideoSource, youtubeVideoId } from "../media/youtube";
+import { adaptiveConfig, adaptiveMasterUrl } from "../media/adaptive-config";
 
 type Raw = Record<string, unknown>;
 const text = (value: unknown) => typeof value === "string" ? value : "";
@@ -37,10 +38,13 @@ function publicBody(value: unknown): PublicProject["body"] {
 export function toPublicProject(value: unknown, kind: ProjectKind): PublicProject {
   const raw = object(value);
   const source = effectiveVideoSource(raw.videoSource, Boolean(raw.film));
+  const film = kind !== "video" || source === "upload" ? toPublicMedia(raw.film) : null;
+  const adaptive = kind === "video" && raw._status === "published" && source === "upload" && film?.mimeType === "video/mp4" ? adaptiveConfig() : null;
   return {
     id: text(raw.id), kind, title: text(raw.title), slug: text(raw.slug), excerpt: text(raw.excerpt),
     body: publicBody(raw.body),
-    cover: toPublicMedia(raw.cover), film: kind !== "video" || source === "upload" ? toPublicMedia(raw.film) : null,
+    cover: toPublicMedia(raw.cover), film,
+    ...(adaptive && raw.id === adaptive.videoId && film?.id === adaptive.mediaId ? { adaptivePlayback: adaptiveMasterUrl(adaptive) } : {}),
     videoSource: kind === "video" ? source : "none", youtubeId: kind === "video" && source === "youtube" ? youtubeVideoId(raw.youtubeUrl) : null,
     palette: kind === "fashion" ? pagePalette(raw.palette) : null,
     gallery: mediaList(raw.gallery), turntableFrames: mediaList(raw.turntableFrames),
@@ -51,7 +55,7 @@ export function toPublicProject(value: unknown, kind: ProjectKind): PublicProjec
 export async function getPublicProjects(kind: ProjectKind, selectedVideoIds: string[] = []): Promise<PublicProject[]> {
   if (!siteExpansionEnabled()) return [];
   const cms = await getCms();
-  const select = { title: true, slug: true, excerpt: true, cover: true, year: true, firstPublishedAt: true, ...(kind === "video" ? { film: true as const, videoSource: true as const, youtubeUrl: true as const } : {}) } as const;
+  const select = { _status: true, title: true, slug: true, excerpt: true, cover: true, year: true, firstPublishedAt: true, ...(kind === "video" ? { film: true as const, videoSource: true as const, youtubeUrl: true as const } : {}) } as const;
   const result = await cms.find({
     collection: projectCollections[kind] as CollectionSlug, draft: false, overrideAccess: false, user: null,
     where: { _status: { equals: "published" } }, sort: "-firstPublishedAt,-id", limit: 100, depth: 1,

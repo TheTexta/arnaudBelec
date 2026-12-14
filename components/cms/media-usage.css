@@ -1,0 +1,20 @@
+.cms-media-usage-field { margin-block: 24px; max-width: 72ch; }
+.cms-media-usage-field h3 { margin-block: 0 12px; }
+.cms-media-usage, .cms-media-usage__summary { display: grid; gap: 12px; min-width: 0; }
+.cms-media-usage :is(p, ul) { margin-block: 0; }
+.cms-media-usage__list { display: grid; gap: 16px; padding-inline-start: 20px; }
+.cms-media-usage :is(a, p, li, time) { overflow-wrap: anywhere; }
+.cms-media-usage a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.cms-media-usage a:hover { text-decoration-thickness: 2px; }
+.cms-media-usage time { font-size: 18px; }
+.cms-media-usage button, .cms-media-usage-cell summary {
+  min-height: 44px; padding: 8px 12px; color: inherit; font: inherit;
+  background: var(--theme-bg); border: 1px solid var(--theme-elevation-500);
+  cursor: pointer; white-space: normal;
+}
+.cms-media-usage button { justify-self: start; border-radius: 0; }
+.cms-media-usage button:hover:not(:disabled), .cms-media-usage-cell summary:hover { background: var(--theme-elevation-100); }
+.cms-media-usage button:disabled { opacity: .6; cursor: wait; }
+.cms-media-usage-cell { min-width: min(20rem, 75vw); max-width: 60ch; white-space: normal; }
+.cms-media-usage-cell[open] > .cms-media-usage { margin-block-start: 12px; }
+.cms-media-usage :focus-visible, .cms-media-usage-cell summary:focus-visible { outline: 2px solid var(--theme-text); outline-offset: 3px; }

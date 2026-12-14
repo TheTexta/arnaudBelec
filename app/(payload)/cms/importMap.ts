@@ -37,9 +37,12 @@ import { ProjectPreview as ProjectPreview_88956df27fe529ad82e08e252e582d2d } fro
 import { VideoPagePreview as VideoPagePreview_657a5a5da78dee21238e0ead23065457 } from '../../../components/cms/VideoPagePreview'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
+import { MediaUsageField, MediaUsageCell } from '../../../components/cms/MediaUsage'
 
 /** @type import('payload').ImportMap */
 export const importMap = {
+  "/components/cms/MediaUsage#MediaUsageField": MediaUsageField,
+  "/components/cms/MediaUsage#MediaUsageCell": MediaUsageCell,
   "/components/cms/PaletteColourField#PaletteColourField": PaletteColourField_770df68910fda99f0e15775ab6218cb0,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell": RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
   "@payloadcms/richtext-lexical/rsc#RscEntryLexicalField": RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e,

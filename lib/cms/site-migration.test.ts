@@ -178,6 +178,13 @@ test("site migration preserves populated native content, restricted roles and re
       post = await off.update({ collection: "posts", id: post.id, draft: true, autosave: true, user, overrideAccess: false, data: { excerpt: "Saved with an existing admin lock", editRevision: post.editRevision } });
       assert.equal((await off.findByID({ collection: "posts", id: post.id, draft: true, overrideAccess: false })).title, "Preserved native post");
       assert.deepEqual((await off.find({ collection: "media", depth: 0, overrideAccess: false })).docs.map(item => item.id), [media.id]);
+      const { getMediaUsage } = await import("./media-usage");
+      const live = await getMediaUsage(await createLocalReq({ user }, off), media.id);
+      assert.equal(live.visibility, "public");
+      assert.equal(live.coverage.filter(item => item.state === "disabled").length, 6);
+      const draft = await getMediaUsage(await createLocalReq({ user }, off), privateMedia.id);
+      assert.equal(draft.visibility, "private");
+      assert.ok(draft.usage.some(item => item.source === "posts" && item.state === "latest-draft"));
       assert.equal((await off.find({ collection: "cms-users", user, overrideAccess: false })).docs[0].id, mapped.id);
       assert.ok((await off.findVersions({ collection: "posts", user, overrideAccess: false })).totalDocs >= 4);
     });
@@ -302,6 +309,12 @@ test("site migration preserves populated native content, restricted roles and re
       assert.equal(privateSettings._status, "draft");
       assert.equal((await on.findGlobal({ slug: settingsSlug, overrideAccess: false }) as Document).intro, "Published settings");
       assert.deepEqual(new Set((await on.find({ collection: "media", overrideAccess: false, depth: 0 })).docs.map(item => item.id)), new Set([media.id, audio.id]));
+      const { getMediaUsage } = await import("./media-usage");
+      const audioUsage = await getMediaUsage(await createLocalReq({ user }, on), audio.id);
+      assert.equal(audioUsage.visibility, "public");
+      assert.ok(audioUsage.usage.some(item => item.source === "site-settings" && item.state === "history"));
+      const shared = await getMediaUsage(await createLocalReq({ user }, on), media.id);
+      assert.deepEqual(shared.usage.filter(item => item.state === "published").map(item => item.source), ["posts", "videos", "fashion-projects"]);
       await on.updateGlobal({ slug: settingsSlug, user, overrideAccess: false, unpublishAllLocales: true, data: { _status: "draft" } as never });
       for (const [collection, id] of [[videos, video.id], [fashion, project.id]] as const) await on.update({ collection, id, user, overrideAccess: false, unpublishAllLocales: true, data: { _status: "draft" } as never });
       assert.deepEqual((await on.find({ collection: "media", overrideAccess: false, depth: 0 })).docs.map(item => item.id), [media.id], "Unpublishing new resources must retain the existing published journal's shared Media");
@@ -311,12 +324,22 @@ test("site migration preserves populated native content, restricted roles and re
     await t.test("page palette, active primary source and landing settings retain native publication and version boundaries", async () => {
       const palette = { mode: "custom" as const, background: "#102030", colourA: "#abcdef", colourB: "#123456", accent: "#fedcba" };
       const options = { user, overrideAccess: false, depth: 0 };
-      const film = await on.db.create({ collection: "media", data: { filename: "retained-film.mp4", mimeType: "video/mp4", verified: true, sha256: "d".repeat(64), uploadIdentity: "journal-native/retained-film.mp4" } });
+      const film = await on.db.create({ collection: "media", data: { filename: "retained-film.mp4", mimeType: "video/mp4", verified: true, sha256: "d".repeat(64), filesize: 7_834_547_136, uploadIdentity: "journal-native/retained-film.mp4" } });
       let video = await on.create({ collection: "videos", ...options, data: { title: "Legacy film", slug: "legacy-film", film: film.id, editRevision: 0, _status: "published" } });
+      const { getMediaUsage } = await import("./media-usage");
+      const { readCurrentAdaptiveSource } = await import("../media/adaptive-server");
+      const pilot = { videoId: video.id, mediaId: film.id, generation: "52345678-1234-4234-8234-123456789abc", receiptSha256: "e".repeat(64) };
+      const filmUsage = async () => getMediaUsage(await createLocalReq({ user }, on), film.id);
       assert.equal(video.videoSource, null, "No schema default may deactivate a legacy uploaded film");
       assert.ok((await on.find({ collection: "media", overrideAccess: false })).docs.some(item => item.id === film.id));
       const filmVersion = (await on.findVersions({ collection: "videos", ...options, sort: "-createdAt" })).docs[0];
       video = await on.update({ collection: "videos", id: video.id, ...options, draft: true, data: { videoSource: "youtube", youtubeUrl: "invalid", editRevision: video.editRevision } });
+      assert.deepEqual(await readCurrentAdaptiveSource(on, pilot), { sha256: "d".repeat(64), bytes: 7_834_547_136 }, "A draft source switch must not revoke the published film");
+      const live = await filmUsage();
+      assert.deepEqual(live.coverage.filter(check => check.state !== "complete"), []);
+      assert.equal(live.visibility, "public");
+      assert.ok(live.usage.some(use => use.state === "published" && !use.retainedOnly));
+      assert.ok(live.usage.some(use => use.state === "latest-draft" && use.retainedOnly));
       await assert.rejects(on.update({ collection: "videos", id: video.id, ...options, data: { _status: "published", editRevision: video.editRevision } }), ValidationError);
       video = await on.update({ collection: "videos", id: video.id, ...options, data: { _status: "published", youtubeUrl: "https://youtu.be/dQw4w9WgXcQ", editRevision: video.editRevision } });
       assert.equal(video.youtubeUrl, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
@@ -325,6 +348,12 @@ test("site migration preserves populated native content, restricted roles and re
       const restoredVideo = await restoreVersionOperation({ collection: on.collections.videos, id: filmVersion.id, draft: true, overrideAccess: false, req: await createLocalReq({ user }, on) });
       assert.equal(restoredVideo._status, "draft");
       assert.equal((await on.findByID({ collection: "videos", id: video.id, overrideAccess: false })).videoSource, "youtube");
+      assert.equal(await readCurrentAdaptiveSource(on, pilot), null, "A private restore cannot authorize derivatives");
+      const inactive = await filmUsage();
+      assert.equal(inactive.visibility, "private");
+      assert.ok(inactive.usage.some(use => use.state === "published" && use.retainedOnly));
+      assert.ok(inactive.usage.some(use => use.state === "latest-draft" && !use.retainedOnly));
+      assert.ok(inactive.usage.some(use => use.state === "history" && use.href.endsWith(`/versions/${filmVersion.id}`)));
       const privateVideo = await on.create({ collection: "videos", ...options, draft: true, data: { title: "Incomplete source", videoSource: "upload" } });
       await assert.rejects(on.update({ collection: "videos", id: privateVideo.id, ...options, data: { _status: "published", editRevision: privateVideo.editRevision } }), ValidationError);
       for (const collection of ["posts", "fashion-projects"] as const) {

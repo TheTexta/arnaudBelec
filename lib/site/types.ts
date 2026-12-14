@@ -25,6 +25,7 @@ export type PublicProject = {
   body: Post["body"];
   cover: PublicMedia | null;
   film: PublicMedia | null;
+  adaptivePlayback?: string;
   videoSource: VideoSource;
   youtubeId: string | null;
   palette: PagePalette | null;
