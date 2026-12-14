@@ -38,8 +38,9 @@ const readPublicProjects = cache(async (kind: ProjectKind, selectedVideoIdsKey: 
   const selected = new Set(kind === "video" ? selectedVideoIds.slice(0, 101) : []);
   const summaries = documents.filter((doc, index) => index < 100 || selected.has(text(doc.id))).map(doc => ({
     id: doc.id, _status: doc._status, title: doc.title, slug: doc.slug, excerpt: doc.excerpt,
-    cover: doc.cover, year: doc.year, firstPublishedAt: doc.firstPublishedAt,
-    ...(kind === "video" ? { film: doc.film, videoSource: doc.videoSource, youtubeUrl: doc.youtubeUrl } : {}),
+    cover: doc.cover, year: doc.year, firstPublishedAt: doc.firstPublishedAt, credits: doc.credits, gallery: doc.gallery,
+    ...(kind === "video" ? { film: doc.film, videoSource: doc.videoSource, youtubeUrl: doc.youtubeUrl }
+      : { film: doc.film, palette: doc.palette, turntableFrames: doc.turntableFrames }),
   }));
   return (await hydrateDocuments(summaries, "live")).map(doc => toPublicProject(doc, kind));
 });

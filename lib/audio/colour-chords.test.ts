@@ -3,7 +3,10 @@ import test from "node:test";
 import { canPlayChord, CHORD_PEAK, CHORD_SECONDS, chordNotes, COLOUR_CHORDS, MAX_CHORD_VOICES, midiFrequency, safeVolume } from "./colour-chords";
 
 test("seven curated bounded chords have finite musical frequencies", () => {
-  assert.equal(COLOUR_CHORDS.length, 7);
+  assert.deepEqual(COLOUR_CHORDS, [
+    [48, 55, 59, 64], [50, 57, 60, 65], [52, 59, 62, 67],
+    [53, 57, 60, 64], [50, 55, 59, 65], [48, 52, 57, 67], [47, 53, 57, 62],
+  ]);
   for (let index = 0; index < 7; index++) {
     const notes = chordNotes(index);
     assert.equal(notes.length, MAX_CHORD_VOICES);

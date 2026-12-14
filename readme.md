@@ -5,10 +5,11 @@ journal posts, with private authoring rather than source-file editing.
 
 ## Implemented functionality
 
-- A fluid homepage at `/`; photography at `/photos` and `/photos/<filename>`;
-  Journal at `/blog`; separate Video and Fashion indexes and detail pages.
-- Photography palettes of 1–7 extracted colours, draggable animated gradients,
-  colour-similarity browsing and curated colour/monochrome groups.
+- A photographic gallery at `/`; the Index links to `/photos`, `/video`,
+  `/fashion`, `/blog` and `/contact`. Existing filename and slug routes remain
+  independently addressable. `#contact` opens Contact on the public site.
+- Photography palettes of 1–7 extracted colours, colour-similarity browsing
+  and separately curated colour/monochrome groups.
 - [Custom CMS](docs/custom-cms.md) at `/cms` (`/admin` redirects here):
   the shared Dexter workspace, standalone Lexical writing, private drafts,
   autosave, version history, previews, explicit publication, Media, photographs,
@@ -19,6 +20,49 @@ journal posts, with private authoring rather than source-file editing.
   private restore and the Site settings pickers.
 - Uploaded films or YouTube players, page palettes, opt-in music/colour chords,
   an image-sequence garment viewer and independently gated newsletter support.
+
+## Reviewing and editing the portfolio
+
+`/` opens Light Leaks; `/?variant=A` opens Gradients. Click, tap, or press
+Escape to skip the opening. **V** compares treatments, **R** replays, **I**
+opens Index. Drag, scroll horizontally (including Shift + wheel), or use
+left/right arrows to browse. Choose a colour to
+follow a related print, Backspace to retrace, **B** to change edits where
+available, the title (**F**) to enlarge and the count for All frames.
+Sound starts off. The waveform plays or pauses the published ambient track
+in one press. Index has the independent colour-chord switch and volume slider.
+The circular cursor samples colours over the print. Touch uses direct gestures.
+The opening slides the print and light panes vertically or horizontally.
+The active print resizes into its side window as the next print grows.
+Switching edits sends a feathered circle from the corner control across
+the gallery, ending on a photograph from the other curated group.
+Index follows the active print’s left edge and expands for its links when
+the frame is narrow. Incoming letters push the previous colour cue out.
+Motion handles the Index icon, light preview crossfades, selections and
+captions; React view transitions connect routes in supporting browsers.
+Water moves the print by less than half a CSS pixel. Its bordering seams
+stay fixed, with stronger bends farther out. Reduced motion skips these effects.
+The active ID, edit, variant and short trail live in the current page session;
+return links can also specify `photo=<published ID>&mode=all|colour|monochrome`.
+
+In Studio, Site settings → Homepage gallery → Featured photograph takes precedence over a
+photograph selected for the homepage Photography slot, then the first Colour
+work, then the first published work. Colour and Monochrome use their own
+ordered IDs. Overlaps and unassigned photos remain available in All frames.
+Repeated titles group archive rows. Site settings → Index previews supplies
+optional section images. Contact uses the bundled porch portrait and configured
+address and links; a deliberately empty address suppresses the email actions.
+
+Site settings → Films programme controls the featured video and screening
+order. The public programme offers archive stills from the
+selected project's image gallery. Watch gates the embedded player. Uploads
+and YouTube share transport controls, including keyboard seeking (left/right
+by five seconds), sound and fullscreen where supported. Server-rendered
+uploads retain native controls until hydration. Fashion
+uses each collection's cover, media, credits and optional turntable frames.
+Journal uses published rich content for covers and artwork, with dates grouped
+in UTC. Private previews use authenticated media URLs. Newsletter eligibility
+and delivery remain governed by the existing server settings and queue.
 
 ## Requirements and local development
 
@@ -58,9 +102,11 @@ databases with production credentials. Never expose privileged keys as `NEXT_PUB
   [workspace contract](docs/custom-cms.md).
 - Photography supports Supabase/R2 originals. CMS media remains private
   in R2 and is served through access-checked, short-lived redirects.
-- Three.js draws background effects beneath sharp HTML photographs, with CSS
-  fallback and reduced-motion handling. [P22 Cezanne Pro](app/fonts/README.md)
-  supplies the shared, owner-approved typeface.
+- `lib/gallery/` and `components/site/gallery/` share frame geometry across
+  the opening, print, light and pointer interaction. Canvas uses WebGL2 water
+  with a software path and an HTML print fallback. Reduced motion bypasses
+  the opening and moving effects. Public fonts and licenses are in
+  `public/portfolio/fonts/`. See [current design precedence](DESIGN.md).
 
 ## Checks and documentation
 
@@ -90,7 +136,8 @@ are not routine validation commands.
 - [Previous workspace rollout](docs/cms-workspace.md) ·
   [App-owned existing-source reader bridge](docs/arnaud-publication-bridge.md).
   Authenticated adaptive review is metadata-only; no master read or processing.
-- [Homepage editing](docs/homepage.md) · [Page palettes and Video](docs/page-customization.md)
+- [Legacy homepage settings](docs/homepage.md) · [Page palettes and Video](docs/page-customization.md)
+  (earlier public layouts superseded by the portfolio above)
 - [Expansion, newsletter and release gates](docs/site-expansion.md) · [Large originals](docs/large-original-operator.md)
 - [Content intake](docs/adobe-portfolio-intake.md) · [Project origins](docs/project-origins.md)
 

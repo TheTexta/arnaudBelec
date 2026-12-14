@@ -8,13 +8,14 @@ import { chordNotes, COLOUR_CHORDS } from "../audio/colour-chords";
 import type { PublicPhotograph } from "../supabase-public";
 
 // Node's ESM/CJS interop for next/image differs from Next's bundler. Only mock
-// image/link markup here; the real palette, Motion, CSS fallback and orb code run.
+// link markup here; the archive and full print must survive without JavaScript.
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === "next/image" || specifier === "next/link") return {
       url: `data:text/javascript,${encodeURIComponent("export default function NextMarkup(props) { return props.children ?? null; }")}`,
       shortCircuit: true,
     };
+    if (specifier === "next/navigation") return { url: "data:text/javascript,export const useRouter=()=>({})", shortCircuit: true };
     return nextResolve(specifier, context);
   },
 });
@@ -30,7 +31,7 @@ test("one-colour gradient/orb sizing remains finite in CSS and WebGL", () => {
   assert.equal(gradientDiameterVw(1, 7), 125);
 });
 
-test("archive and detail render only genuine swatches, including zero, one, two and seven colours", () => {
+test("archive and detail keep the print accessible with zero, one, two and seven colours", () => {
   for (const count of [0, 1, 2, 7]) {
     const photograph: PublicPhotograph = {
       id: "photo", src: "/test-image.jpg", filename: "photo.jpg", width: 100, height: 80,
@@ -39,7 +40,9 @@ test("archive and detail render only genuine swatches, including zero, one, two 
     };
     for (const element of [createElement(PhotoPage, { photographs: [photograph] }), createElement(PhotoDetail, { photograph, photographs: [photograph] })]) {
       const html = renderToStaticMarkup(element);
-      assert.equal((html.match(/data-colour-orb=/g) ?? []).length, count);
+      assert.match(html, /alt="photo.jpg"/);
+      assert.match(html, /src="\/test-image.jpg"/);
+      assert.doesNotMatch(html, /data-colour-orb=/);
       assert.ok(!html.includes("NaN"));
     }
     assert.deepEqual(Array.from({ length: count }, (_, index) => chordNotes(index)), COLOUR_CHORDS.slice(0, count));

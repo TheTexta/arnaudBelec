@@ -3,8 +3,9 @@
 /* eslint-disable @next/next/no-img-element -- Private, access-checked CMS media and published contact sheets. */
 import { useEffect, useId, useState, type ReactNode } from "react";
 import type { Doc, Kind } from "@/lib/cms/model";
-import { Action, Field, ImageGallery, Notice, galleryItem } from "@/lib/shared-cms/react";
+import { Action, Checkbox, Field, ImageGallery, Notice, Select, galleryItem } from "@/lib/shared-cms/react";
 import { DEFAULT_HOME_PALETTE, HOME_SECTIONS, validHexColour } from "@/lib/site/homepage";
+import { imageURL } from "@/lib/gallery/model";
 import RichEditor from "./RichEditor";
 import MediaLibrary from "./MediaLibrary";
 import { cmsRequest } from "./request";
@@ -36,9 +37,9 @@ function Colour({ label, value, fallback = "#000000", onChange, disabled }: { la
 function Palette({ value, onChange, disabled }: { value: unknown; onChange: Change; disabled: boolean }) {
   const palette = object(value);
   return <Section title="Page palette" hint="Inherit the section palette or choose custom colours. Publish separately to change the live page.">
-    <Field label="Palette"><select value={text(palette.mode) || "inherit"} disabled={disabled} onChange={event => onChange({ ...palette, mode: event.target.value })}>
+    <Field label="Palette">{binding => <Select {...binding} value={text(palette.mode) || "inherit"} disabled={disabled} onChange={event => onChange({ ...palette, mode: event.target.value })}>
       <option value="inherit">Section palette</option><option value="custom">Custom palette</option>
-    </select></Field>
+    </Select>}</Field>
     {palette.mode === "custom" ? <div className="cms-studio-fields">{[["background", "Background"], ["colourA", "Atmosphere colour A"], ["colourB", "Atmosphere colour B"], ["accent", "Accent"]].map(([key, label]) =>
       <Colour key={key} label={label} value={palette[key]} onChange={next => onChange({ ...palette, [key]: next })} disabled={disabled} />)}</div> : null}
   </Section>;
@@ -92,41 +93,60 @@ function MediaField({ label, value, kind, multiple = false, onChange, disabled, 
 
 type Photograph = { id: string; title: string; url: string };
 
-function PhotographChoices({ onSelect, disabled }: { onSelect: (id: string) => void; disabled: boolean }) {
-  const [photos, setPhotos] = useState<Photograph[] | null>(null);
+function usePublishedPhotographs(hasSelections: boolean) {
+  const [photos, setPhotos] = useState<Map<string, Photograph> | null>(null);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [attempt, setAttempt] = useState(0);
+  const [attempt, setAttempt] = useState(hasSelections ? 1 : 0);
   useEffect(() => {
+    if (!attempt) return;
     const controller = new AbortController();
     void cmsRequest("/api/cms/photographs", { signal: controller.signal }).then(data => {
-      if (!controller.signal.aborted) { setPhotos(data.docs as Photograph[]); setError(""); }
+      if (!controller.signal.aborted) setPhotos(new Map((data.docs as Photograph[]).map(photo => [photo.id, photo])));
     }).catch(reason => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Photographs could not be loaded."); });
     return () => controller.abort();
   }, [attempt]);
-  if (error) return <><Notice error>{error}</Notice><Action onClick={() => { setError(""); setAttempt(value => value + 1); }}>Retry photographs</Action></>;
+  return { photos, error, load: () => setAttempt(value => value || 1), retry: () => { setError(""); setAttempt(value => value + 1); } };
+}
+
+type Catalogue = ReturnType<typeof usePublishedPhotographs>;
+
+function PhotographChoices({ catalogue, onSelect, disabled }: { catalogue: Catalogue; onSelect: (id: string) => void; disabled: boolean }) {
+  const { photos, error, retry } = catalogue;
+  const [search, setSearch] = useState("");
+  if (error) return <><Notice error>{error}</Notice><Action onClick={retry}>Retry photographs</Action></>;
   if (!photos) return <Notice>Loading published photographs…</Notice>;
-  const matches = photos.filter(photo => `${photo.title} ${photo.id}`.toLowerCase().includes(search.toLowerCase()));
+  const matches = [...photos.values()].filter(photo => `${photo.title} ${photo.id}`.toLowerCase().includes(search.toLowerCase()));
   return <div className="cms-studio-photo-choices"><Field label="Find a photograph"><input type="search" value={search} onChange={event => setSearch(event.target.value)} /></Field>
     {!matches.length ? <p>No matching published photographs.</p> : <ImageGallery label="Published photographs">{matches.map(photo => <div key={photo.id} {...galleryItem()}>
       <button className="cms-thumbnail" type="button" disabled={disabled} aria-label={`Choose ${photo.title || "photograph"}`} onClick={() => onSelect(photo.id)}>
-        <img src={photo.url} alt={photo.title} loading="lazy" />
+        <img src={imageURL({ src: photo.url }, 384)} alt={photo.title} loading="lazy" />
       </button><span className="cms-gallery-caption">{photo.title || photo.id}</span>
     </div>)}</ImageGallery>}
   </div>;
 }
 
-function PhotographField({ label, value, onChange, disabled, multiple = false }: { label: string; value: unknown; onChange: Change; disabled: boolean; multiple?: boolean }) {
+function PhotographField({ catalogue, label, value, onChange, disabled, multiple = false }: { catalogue: Catalogue; label: string; value: unknown; onChange: Change; disabled: boolean; multiple?: boolean }) {
   const [open, setOpen] = useState(false);
   const selected = multiple ? rows(value).map(row => text(row.photographId)) : text(value) ? [text(value)] : [];
   const apply = (values: string[]) => onChange(multiple ? values.map(photographId => ({ photographId })) : values[0] || null);
+  const list = <ol className="cms-studio-selections">{selected.map((id, index) => {
+      const photo = catalogue.photos?.get(id);
+      return <li key={`${id}-${index}`}>
+        {photo ? <div className="cms-studio-thumb"><img src={imageURL({ src: photo.url }, 384)} alt="" loading="lazy" /></div> : null}
+        <span title={id}>{multiple ? `${index + 1}. ` : ""}{photo?.title || id}</span>
+        {multiple ? <OrderActions label={`${label} ${index + 1}`} index={index} length={selected.length} disabled={disabled}
+          onMove={offset => apply(move(selected, index, offset))} onRemove={() => apply(selected.filter((_, row) => row !== index))} />
+          : <Action disabled={disabled} onClick={() => apply([])}>Clear photograph</Action>}
+      </li>;
+    })}</ol>;
   return <fieldset className="cms-studio-picker"><legend>{label}</legend>
-    {selected.length ? <ol className="cms-studio-selections">{selected.map((id, index) => <li key={`${id}-${index}`}><span>Photograph {multiple ? index + 1 : ""} <span className="cms-note">{id}</span></span>
-      {multiple ? <OrderActions label={`${label} ${index + 1}`} index={index} length={selected.length} disabled={disabled}
-        onMove={offset => apply(move(selected, index, offset))} onRemove={() => apply(selected.filter((_, row) => row !== index))} />
-        : <Action disabled={disabled} onClick={() => apply([])}>Clear photograph</Action>}</li>)}</ol> : <p className="cms-note">None selected.</p>}
-    {!disabled ? <details open={open} onToggle={event => setOpen(event.currentTarget.open)}><summary>{multiple ? "Add a photograph" : "Choose a photograph"}</summary>
-      {open ? <PhotographChoices disabled={disabled} onSelect={id => { apply(multiple ? [...new Set([...selected, id])] : [id]); setOpen(false); }} /> : null}
+    {!selected.length ? <p className="cms-note">None selected.</p> : multiple ?
+      <details><summary>{disabled ? "View" : "Arrange"} {label.toLowerCase()} ({selected.length})</summary>{list}</details> : list}
+    {!disabled ? <details open={open} onToggle={event => {
+      setOpen(event.currentTarget.open);
+      if (event.currentTarget.open) catalogue.load();
+    }}><summary>{multiple ? "Add a photograph" : "Choose a photograph"}</summary>
+      {open ? <PhotographChoices catalogue={catalogue} disabled={disabled} onSelect={id => { apply(multiple ? [...new Set([...selected, id])] : [id]); setOpen(false); }} /> : null}
     </details> : null}
   </fieldset>;
 }
@@ -143,9 +163,9 @@ function VideoChoices({ onSelect, disabled }: { onSelect: (id: string) => void; 
     return () => controller.abort();
   }, [attempt]);
   return error ? <><Notice error>{error}</Notice><Action onClick={() => { setError(""); setAttempt(value => value + 1); }}>Retry videos</Action></>
-    : !videos ? <Notice>Loading published videos…</Notice> : <Field label="Published video"><select disabled={disabled} value="" onChange={event => { if (event.target.value) onSelect(event.target.value); }}>
+    : !videos ? <Notice>Loading published videos…</Notice> : <Field label="Published video" hint={!videos.length ? "Publish a video first." : undefined}>{binding => <Select {...binding} disabled={disabled} value="" onChange={event => { if (event.target.value) onSelect(event.target.value); }}>
       <option value="">Choose a video</option>{videos.map(video => <option key={text(video.id)} value={text(video.id)}>{text(video.title) || "Untitled"}</option>)}
-    </select>{!videos.length ? <small className="cms-note">Publish a video first.</small> : null}</Field>;
+    </Select>}</Field>;
 }
 
 function VideoField({ label, value, onChange, disabled, multiple = false }: { label: string; value: unknown; onChange: Change; disabled: boolean; multiple?: boolean }) {
@@ -165,36 +185,42 @@ function VideoField({ label, value, onChange, disabled, multiple = false }: { la
 }
 
 function SiteSettingsFields({ doc, onChange, disabled }: { doc: Doc; onChange: (next: Doc) => void; disabled: boolean }) {
+  const newsletterNote = useId();
   const home = object(doc.homepage), palette = object(home.palette), videoPage = object(doc.videoPage);
   const set = (key: string, value: unknown) => onChange({ ...doc, [key]: value });
   const homeSet = (key: string, value: unknown) => set("homepage", { ...home, [key]: value });
   const videoSet = (key: string, value: unknown) => set("videoPage", { ...videoPage, [key]: value });
   const links = rows(doc.socialLinks);
+  const catalogue = usePublishedPhotographs(Boolean(doc.featuredPhotoId || rows(doc.colourPhotoIds).length ||
+    rows(doc.monochromePhotoIds).length || HOME_SECTIONS.some(({ key }) => object(home[key]).source === "photograph")));
   return <>
-    <Section title="Homepage" hint="Section covers and fluid colours stay private until you publish Site settings.">
-      <div className="cms-studio-fields">{Object.entries(DEFAULT_HOME_PALETTE).map(([key, fallback]) =>
-        <Colour key={key} label={key === "fluidA" ? "Fluid colour A" : key === "fluidB" ? "Fluid colour B" : "Background / filler"}
-          value={palette[key]} fallback={fallback} disabled={disabled} onChange={next => homeSet("palette", { ...DEFAULT_HOME_PALETTE, ...palette, [key]: next })} />)}</div>
+    <Section title="Homepage gallery" hint="The featured photograph opens the gallery. Publish Site settings to make your choices visible.">
+      <PhotographField catalogue={catalogue} label="Featured photograph" value={doc.featuredPhotoId} disabled={disabled} onChange={next => set("featuredPhotoId", next)} />
+      <p className="cms-note">Arrange each collection in viewing order. Photographs in both lists or neither appear only in All frames.</p>
+      <PhotographField catalogue={catalogue} label="Colour photographs" value={doc.colourPhotoIds} multiple disabled={disabled} onChange={next => set("colourPhotoIds", next)} />
+      <PhotographField catalogue={catalogue} label="Monochrome photographs" value={doc.monochromePhotoIds} multiple disabled={disabled} onChange={next => set("monochromePhotoIds", next)} />
+    </Section>
+    <Section title="Index previews" hint="Choose optional images for the Index. A published photograph selected for Photography also opens the gallery when no featured photograph is set.">
       {HOME_SECTIONS.map(({ key, label }) => {
         const choice = object(home[key]);
         return <fieldset className="cms-studio-group" key={key}><legend>{label}</legend>
-          <Field label={`${label} image source`}><select disabled={disabled} value={text(choice.source) || "none"} onChange={event => homeSet(key, { ...choice, source: event.target.value })}>
+          <Field label={`${label} image source`}>{binding => <Select {...binding} disabled={disabled} value={text(choice.source) || "none"} onChange={event => homeSet(key, { ...choice, source: event.target.value })}>
             <option value="none">Text link only</option><option value="photograph">Published photograph</option><option value="media">Media library</option>
-          </select></Field>
-          {choice.source === "photograph" ? <PhotographField label={`${label} photograph`} value={choice.photographId} disabled={disabled} onChange={next => homeSet(key, { ...choice, photographId: next })} />
+          </Select>}</Field>
+          {choice.source === "photograph" ? <PhotographField catalogue={catalogue} label={`${label} photograph`} value={choice.photographId} disabled={disabled} onChange={next => homeSet(key, { ...choice, photographId: next })} />
             : choice.source === "media" ? <MediaField label={`${label} section image`} kind="image" value={choice.image} disabled={disabled} onChange={next => homeSet(key, { ...choice, image: next })} /> : null}
         </fieldset>;
       })}
     </Section>
-    <Section title="Video page" hint="Featured video appears first, once. Omitted videos remain published and follow the manual order.">
+    <Section title="Films programme" hint="The featured video appears first, followed by the videos in your chosen order, then any other published videos.">
       <Text label="Video page heading" value={videoPage.heading} disabled={disabled} limit={200} onChange={next => videoSet("heading", next)} />
       <Text label="Video page introduction" value={videoPage.intro} disabled={disabled} multiline limit={5000} onChange={next => videoSet("intro", next)} />
       <VideoField label="Featured video" value={videoPage.featuredVideo} disabled={disabled} onChange={next => videoSet("featuredVideo", next)} />
       <VideoField label="Video display order" value={videoPage.orderedVideos} multiple disabled={disabled} onChange={next => videoSet("orderedVideos", next)} />
     </Section>
     <Section title="About and contact">
-      <Text label="Introduction" value={doc.intro} disabled={disabled} multiline limit={5000} onChange={next => set("intro", next)} />
-      <Text label="Contact email" value={doc.contactEmail} type="email" disabled={disabled} limit={320} hint="Email address only, without mailto:." onChange={next => set("contactEmail", next)} />
+      <Text label="Introduction" value={doc.intro} disabled={disabled} multiline limit={5000} hint="Shown when the homepage has no photographs." onChange={next => set("intro", next)} />
+      <Text label="Contact email" value={doc.contactEmail} type="email" disabled={disabled} limit={320} hint="Enter the address without mailto: or leave it blank to hide the email link." onChange={next => set("contactEmail", next)} />
       <fieldset className="cms-studio-group"><legend>Social links</legend>{links.map((link, index) => <div className="cms-studio-array-row" key={text(link.id) || index}>
         <Text label={`Link ${index + 1} label`} value={link.label} disabled={disabled} limit={100} onChange={next => set("socialLinks", links.map((row, i) => i === index ? { ...row, label: next } : row))} />
         <Text label={`Link ${index + 1} URL`} value={link.url} disabled={disabled} limit={2048} hint="Use https:// or mailto:." onChange={next => set("socialLinks", links.map((row, i) => i === index ? { ...row, url: next } : row))} />
@@ -202,16 +228,20 @@ function SiteSettingsFields({ doc, onChange, disabled }: { doc: Doc; onChange: (
           onMove={offset => set("socialLinks", move(links, index, offset))} onRemove={() => set("socialLinks", links.filter((_, i) => i !== index))} />
       </div>)}<Action disabled={disabled || links.length >= 50} onClick={() => set("socialLinks", [...links, { label: "", url: "" }])}>Add social link</Action></fieldset>
     </Section>
-    <Section title="Photographs">
-      <PhotographField label="Featured photograph" value={doc.featuredPhotoId} disabled={disabled} onChange={next => set("featuredPhotoId", next)} />
-      <PhotographField label="Colour photographs" value={doc.colourPhotoIds} multiple disabled={disabled} onChange={next => set("colourPhotoIds", next)} />
-      <PhotographField label="Monochrome photographs" value={doc.monochromePhotoIds} multiple disabled={disabled} onChange={next => set("monochromePhotoIds", next)} />
-    </Section>
     <Section title="Sound and newsletter">
       <MediaField label="Ambient audio" kind="audio" value={doc.ambientAudio} disabled={disabled} onChange={next => set("ambientAudio", next)} />
-      <Field label="Newsletter"><span className="cms-studio-check"><input type="checkbox" disabled={disabled} checked={doc.newsletterEnabled === true} onChange={event => set("newsletterEnabled", event.target.checked)} /> Enable the newsletter on the site</span></Field>
-      <p className="cms-note">This setting does not enable sending or bypass the newsletter’s separate release gates.</p>
+      <fieldset className="cms-studio-newsletter"><legend>Newsletter</legend>
+        <Checkbox label="Enable the newsletter on the site" aria-describedby={newsletterNote} disabled={disabled} checked={doc.newsletterEnabled === true} onChange={event => set("newsletterEnabled", event.target.checked)} />
+      </fieldset>
+      <p className="cms-note" id={newsletterNote}>This setting does not enable sending or bypass the newsletter’s separate release gates.</p>
     </Section>
+    <details>
+      <summary>Previous homepage colours</summary>
+      <p className="cms-note">These saved colours do not affect the photographic gallery.</p>
+      <div className="cms-studio-fields">{Object.entries(DEFAULT_HOME_PALETTE).map(([key, fallback]) =>
+        <Colour key={key} label={key === "fluidA" ? "Fluid colour A" : key === "fluidB" ? "Fluid colour B" : "Background / filler"}
+          value={palette[key]} fallback={fallback} disabled={disabled} onChange={next => homeSet("palette", { ...DEFAULT_HOME_PALETTE, ...palette, [key]: next })} />)}</div>
+    </details>
   </>;
 }
 
@@ -232,9 +262,9 @@ export function DocumentFields({ kind, doc, onChange, disabled, expansion, recor
         <MediaField label="Project cover" value={doc.cover} kind="image" disabled={disabled} onChange={next => set("cover", next)} hint="Keep the list cover separate from the project gallery. Add alt text in Media." /></> : null}
     </Section>
     {kind === "videos" ? <Section title="Primary video">
-      <Field label="Video source"><select value={text(doc.videoSource)} disabled={disabled} onChange={event => set("videoSource", event.target.value || null)}>
+      <Field label="Video source">{binding => <Select {...binding} value={text(doc.videoSource)} disabled={disabled} onChange={event => set("videoSource", event.target.value || null)}>
         <option value="">Automatic (uploaded film if selected)</option><option value="upload">Uploaded film</option><option value="youtube">YouTube</option><option value="none">None</option>
-      </select></Field>
+      </Select>}</Field>
       <p className="cms-note">Switching sources keeps the original selection.</p>
       {source === "youtube" ? <Text label="YouTube URL or video ID" value={doc.youtubeUrl} disabled={disabled} limit={2048} onChange={next => set("youtubeUrl", next)} />
         : source === "upload" || !doc.videoSource ? <MediaField label="Primary film" kind="video" value={doc.film} disabled={disabled} onChange={next => set("film", next)} />

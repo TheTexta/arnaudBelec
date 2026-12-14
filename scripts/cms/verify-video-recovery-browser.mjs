@@ -49,12 +49,19 @@ async function scenario(name, run) {
   } finally { await page.close(); }
 }
 try {
-  await scenario("native controls without autoplay or signed URL props", async page => {
+  await scenario("hydrated transport controls playback, keyboard seeking and mute without autoplay", async page => {
     const video = page.locator("video");
     assert.equal(await video.getAttribute("preload"), "metadata");
-    assert.equal(await video.getAttribute("controls"), "");
+    assert.equal(await video.getAttribute("controls"), null);
     assert.equal(await video.getAttribute("playsinline"), "");
     assert.equal(await video.getAttribute("autoplay"), null);
+    await page.getByRole("button", { name: /^Play video:/ }).click();
+    await page.getByRole("slider", { name: /^Seek:/ }).press("ArrowRight");
+    assert.equal(await video.evaluate(v => v.currentTime), 5);
+    await page.getByRole("button", { name: /^Mute video:/ }).click();
+    assert.equal(await video.evaluate(v => v.muted), true);
+    await page.getByRole("button", { name: /^Pause video:/ }).click();
+    assert.equal(await video.evaluate(v => v.paused), true);
   });
   await scenario("paused position survives one fresh canonical-source renewal", async page => {
     await page.evaluate(() => { window.emit("timeupdate", { time: 51 }); window.emit("pause"); window.emit("error", { error: { code: 2 }, time: 0 }); });

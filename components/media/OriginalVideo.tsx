@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { NativeTransport } from "./Transport";
 import { canAutomaticallyRenew, renewedVideoSource, restoredVideoPosition } from "@/lib/media/video-recovery";
 import { isNativeAdaptiveUrl } from "@/lib/media/adaptive-url";
 
@@ -8,6 +9,12 @@ type Props = { src: string; label: string; poster?: string; adaptiveSrc?: string
 
 function VideoSession({ src, label, poster, adaptiveSrc }: Props) {
   const video = useRef<HTMLVideoElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const [element, setElement] = useState<HTMLVideoElement | null>(null);
+  const attach = useCallback((node: HTMLVideoElement | null) => {
+    video.current = node;
+    setElement(node);
+  }, []);
   const recovery = useRef({ position: 0, wantsToPlay: false, automaticUsed: false, loading: false, ignoreLoadPause: false, attempt: 0, generation: 0, expectedSource: src });
   const adaptive = useRef(false);
   const nativeAttempted = useRef(false);
@@ -88,8 +95,8 @@ function VideoSession({ src, label, poster, adaptiveSrc }: Props) {
     }
   }
 
-  return <div>
-    <video ref={video} src={src} poster={poster} controls playsInline preload="metadata" aria-label={label}
+  return <div className="film-player" ref={frame}>
+    <video ref={attach} src={src} poster={poster} controls={!element} playsInline preload="metadata" aria-label={label}
       onTimeUpdate={rememberPosition} onSeeking={rememberPosition}
       onPlay={() => { recovery.current.ignoreLoadPause = false; recovery.current.wantsToPlay = true; }}
       onPause={() => {
@@ -99,8 +106,22 @@ function VideoSession({ src, label, poster, adaptiveSrc }: Props) {
       onLoadedMetadata={loadedMetadata} onError={() => renew(true)}>
       <a href={src}>Open the original video</a>
     </video>
-    {originalFallback && !failed ? <p role="status">Adaptive playback was unavailable. Using the original video.</p> : null}
-    {failed ? <div role="status">
+    {element && !failed ? <NativeTransport video={element} label={label} frame={frame}
+      sound={() => {
+        const media = video.current;
+        if (!media) return;
+        media.muted = !media.muted && media.volume > 0;
+        if (!media.volume) media.volume = 1;
+      }}
+      setVolume={(value) => {
+        const media = video.current;
+        if (!media) return;
+        media.muted = value === 0;
+        media.volume = value;
+      }}
+      seek={(time) => { if (video.current) video.current.currentTime = time; }} /> : null}
+    {originalFallback && !failed ? <p className="film-status" role="status">Adaptive playback was unavailable. Using the original video.</p> : null}
+    {failed ? <div className="film-status" role="status">
       <p>Video unavailable. Check your connection or sign in again, then retry.</p>
       <button type="button" className="blog-button" style={{ minHeight: 44 }} onClick={() => renew(false)}>Retry video</button>
       {" "}<a href={src}>Open the original video</a>

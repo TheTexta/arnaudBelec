@@ -3,6 +3,8 @@ import { cmsEnabled } from "../cms/session";
 import type { RichTextBody } from "../site/content-types";
 import { hydrateDocuments, object, publicBody, sortPublished, text, validSlug, type ContentScope } from "../site/content";
 import { pagePalette, type PagePalette } from "../site/page-palette";
+import type { PublicMedia } from "../site/types";
+import { coverProjection, journalCover } from "./presentation";
 
 export type PublishedPost = {
   id: string;
@@ -19,6 +21,7 @@ export type PublishedPost = {
   _status?: "draft" | "published" | null;
 };
 export type PostSummary = Pick<PublishedPost, "id" | "title" | "slug" | "excerpt" | "firstPublishedAt" | "updatedAt">;
+export type JournalSummary = PostSummary & { cover: PublicMedia | null };
 
 function summary(value: unknown): PostSummary {
   const raw = object(value);
@@ -46,6 +49,26 @@ export const publishedPosts = cache(async (page: number): Promise<{ posts: PostS
   const currentPage = Number.isFinite(page) ? Math.max(1, Math.min(10_000, Math.trunc(page))) : 1;
   const start = (currentPage - 1) * 20;
   return { posts: posts.slice(start, start + 20).map(summary), more: posts.length > start + 20 };
+});
+
+/** Separate projection preserves the established lightweight summary reader. */
+export const publishedJournalPosts = cache(async (page: number): Promise<{ posts: JournalSummary[]; more: boolean }> => {
+  if (!cmsEnabled()) return { posts: [], more: false };
+  const { readDocuments } = await import("../cms/store");
+  const posts = sortPublished(await readDocuments("posts", "live"));
+  const currentPage = Number.isFinite(page) ? Math.max(1, Math.min(10_000, Math.trunc(page))) : 1;
+  const start = (currentPage - 1) * 20;
+  const selected = posts.slice(start, start + 20);
+  const covers = await hydrateDocuments(selected.map(post => ({ id: post.id, body: coverProjection(post.body) })), "live");
+  return { posts: selected.map((post, index) => ({ ...summary(post), cover: journalCover(publicBody(covers[index]?.body)) })), more: posts.length > start + 20 };
+});
+
+export const nextPublishedPost = cache(async (id: string): Promise<PostSummary | null> => {
+  if (!cmsEnabled()) return null;
+  const { readDocuments } = await import("../cms/store");
+  const posts = sortPublished(await readDocuments("posts", "live"));
+  const index = posts.findIndex(post => post.id === id);
+  return index >= 0 && index + 1 < posts.length ? summary(posts[index + 1]) : null;
 });
 
 export const publishedPost = cache(async (slug: string): Promise<PublishedPost | null> => {

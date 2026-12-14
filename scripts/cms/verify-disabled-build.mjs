@@ -38,6 +38,13 @@ const ready = new Promise((resolve, reject) => {
 const checks = [];
 try {
   await ready;
+  const contact = await fetch(`http://127.0.0.1:${port}/contact`);
+  assert.equal(contact.status, 200);
+  const page = await contact.text();
+  assert.match(page, /contact-flowers\.jpg/);
+  assert.match(page, /mailto:arnaudnaudbel@protonmail\.com/);
+  assert.doesNotMatch(page, /Subscribe to/);
+  checks.push({ path: "/contact", status: contact.status });
   for (const path of ["/api/cms/documents/posts", "/api/cms/documents/site-settings", "/api/cms/media", "/api/cms/media/file/example.jpg", "/api/cms/photographs"]) {
     for (const method of ["GET", "POST"]) {
       const response = await fetch(`http://127.0.0.1:${port}${path}`, { method, signal: AbortSignal.timeout(15000), redirect: "manual" });

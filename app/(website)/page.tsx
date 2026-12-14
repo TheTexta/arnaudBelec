@@ -12,7 +12,19 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-export default async function Page() {
-  const [photographs, settings] = await Promise.all([loadPublicPhotographs(), getPublicSiteSettings()]);
-  return <PublicSiteFrame><HomeEntrance photographs={photographs} settings={settings} /></PublicSiteFrame>;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [photographs, settings, query] = await Promise.all([
+    loadPublicPhotographs(),
+    getPublicSiteSettings(),
+    searchParams,
+  ]);
+  return (
+    <PublicSiteFrame photographs={photographs}>
+      <HomeEntrance photographs={photographs} settings={settings} query={query} />
+    </PublicSiteFrame>
+  );
 }

@@ -166,7 +166,7 @@ test("project lists retain the 100-item feed and explicitly curated older live v
   assert.equal(projects.length, 101);
   assert.equal(projects[0].id, "video-104");
   assert.equal(projects.at(-1)?.id, "video-000");
-  assert.ok(projects.every(project => !project.gallery.length && !project.body.root.children.length));
+  assert.ok(projects.every(project => project.gallery[0]?.url === "/api/cms/media/file/synthetic%20original.jpg" && !project.body.root.children.length));
   assert.ok(projects.every(project => project.cover?.url === "/api/cms/media/file/synthetic%20original.jpg"));
   assert.doesNotMatch(JSON.stringify(projects), new RegExp(secret));
   fixture.expansion = false;

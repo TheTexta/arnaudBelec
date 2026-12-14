@@ -12,7 +12,7 @@
   align-items: end;
   gap: 1rem;
 }
-.cms-media-library__filters > label:first-child { flex: 1 1 16rem; display: grid; gap: .5rem; }
+.cms-media-library__filters > .cms-field:first-child { flex: 1 1 16rem; }
 .cms-media-library__files { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--cms-rule); }
 .cms-media-library__files li { border-bottom: 1px solid var(--cms-rule); }
 .cms-media-library__file {

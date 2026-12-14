@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { loadPublicPhotographs } from "@/lib/supabase-public";
 import PhotoDetail from "@/app/photos/[filename]/photo-detail";
 import { PublicSiteFrame } from "@/components/site/PublicSiteFrame";
+import { getPublicSiteSettings } from "@/lib/site/public";
 
 type PhotoPageProps = {
   params: Promise<{ filename: string }>;
@@ -34,21 +35,32 @@ export async function generateMetadata({ params }: PhotoPageProps): Promise<Meta
       title: `${title} — Arnaud Belec`,
       description,
       type: "article",
-      images: [{
-        url: photograph.src,
-        width: photograph.width,
-        height: photograph.height,
-        alt: description,
-      }],
+      images: [
+        {
+          url: photograph.src,
+          width: photograph.width,
+          height: photograph.height,
+          alt: description,
+        },
+      ],
     },
   };
 }
 
 export default async function PhotoPage({ params }: PhotoPageProps) {
   const filename = decodedFilename((await params).filename);
-  const photographs = await loadPublicPhotographs();
+  const [photographs, settings] = await Promise.all([loadPublicPhotographs(), getPublicSiteSettings()]);
   const photograph = photographs.find((item) => item.filename === filename);
   if (!photograph) notFound();
 
-  return <PublicSiteFrame><PhotoDetail key={photograph.id} photograph={photograph} photographs={photographs} /></PublicSiteFrame>;
+  return (
+    <PublicSiteFrame photographs={photographs}>
+      <PhotoDetail
+        key={photograph.id}
+        photograph={photograph}
+        photographs={photographs}
+        photoGroups={{ colourPhotoIds: settings.colourPhotoIds, monochromePhotoIds: settings.monochromePhotoIds }}
+      />
+    </PublicSiteFrame>
+  );
 }

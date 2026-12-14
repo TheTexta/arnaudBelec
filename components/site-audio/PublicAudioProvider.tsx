@@ -6,7 +6,7 @@ import { canPlayChord, COLOUR_CHORD_EVENT, safeVolume } from "@/lib/audio/colour
 import { ColourInstrument } from "@/lib/audio/instrument";
 import { hasActiveExternalMedia, subscribeExternalMedia } from "@/lib/audio/external-media";
 
-type Status = "off" | "loading" | "playing" | "paused" | "ended" | "error";
+type Status = "off" | "loading" | "playing" | "paused" | "ended" | "error" | "blocked";
 type AudioControls = {
   available: boolean; status: Status; message: string; muted: boolean;
   volume: number; colourSound: boolean;
@@ -127,7 +127,7 @@ export function PublicAudioProvider({ track, children }: { track: PublicMedia | 
     const audio = player.current;
     if (!audio || !available) return;
     if (!audio.paused || status === "loading") { playRequest.current++; audio.pause(); setStatus("paused"); return; }
-    if (hasOtherMedia()) { setMessage("Pause the other audio or video before playing music."); return; }
+    if (hasOtherMedia()) { setStatus("blocked"); setMessage("Pause the other audio or video before playing music."); return; }
     setMessage("");
     setStatus("loading");
     const request = ++playRequest.current;

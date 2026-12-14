@@ -10,6 +10,7 @@ import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { chromium } from "playwright";
 import { offlineEnvironment } from "../validation/run.mjs";
 import { initializeFixture } from "./fixture-database";
+import { verifyLoginControls, verifyMediaControls, verifyPhotographQueueControls, verifyReviewControls, verifySettingsControls } from "./verify-controls";
 
 async function listen(server: Server) {
   server.listen(0, "127.0.0.1");
@@ -71,14 +72,13 @@ try {
   assert.equal((await request.get(api)).status(), 401);
   assert.equal((await request.get("/api/cms/cms-users/init")).status(), 404);
   await page.goto("/cms");
-  await page.getByLabel("Email", { exact: true }).fill(user.email);
-  await page.getByLabel("Password", { exact: true }).fill("fixture");
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await verifyLoginControls(page, user.email);
   await page.waitForURL(origin + "/cms");
   const cookies = await context.cookies();
   assert.ok(cookies.some(cookie => cookie.name === "__Host-arnaud-cms-access" && cookie.httpOnly && cookie.secure));
   assert.equal((await request.post("/api/cms/cms-users/refresh-token", { headers: { Origin: origin } })).status(), 200);
   assert.equal((await request.post(api, { headers: { Origin: "https://other.invalid" }, data: {} })).status(), 403);
+  await verifyPhotographQueueControls(page);
   await page.goto("/cms/globals/site-settings");
   await page.getByRole("textbox", { name: "Introduction", exact: true }).waitFor();
   assert.equal((await pg.query("select id from arnaud_cms.site_settings")).rows.length, 0);
@@ -96,6 +96,7 @@ try {
   const mediaId = "62345678-1234-4234-8234-123456789abc";
   await pg.query(`insert into arnaud_cms.media (id, filename, verified, alt, sha256, mime_type, filesize, prefix, _objectkey, upload_identity)
     values ($1::uuid, 'fixture.jpg', true, 'Demo photo', $2, 'image/jpeg', 128, 'journal-native', $1::text, $1::text)`, [mediaId, "a".repeat(64)]);
+  await verifyMediaControls(page, mediaId);
   await page.goto("/cms/collections/media");
   await page.getByRole("button", { name: /Inspect file/ }).click();
   await page.getByRole("button", { name: "Check visibility and usage" }).click();
@@ -116,12 +117,13 @@ try {
   assert.match(await writing.innerText(), /Writing in the custom CMS/);
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
   await click("Publish…");
-  await click("Publish now");
+  await verifyReviewControls(page);
   await page.getByText("Published. The saved version is now public.").waitFor();
   await click("Unpublish…");
   await click("Unpublish");
   await page.getByText("Unpublished. New public access is denied.").waitFor();
   await click("Delete post permanently…");
+  assert.equal(await page.getByRole("button", { name: "Cancel", exact: true }).evaluate(node => document.activeElement === node), true);
   const confirm = page.getByRole("dialog").getByRole("textbox");
   await confirm.fill("Wrong title");
   assert.equal(await page.getByRole("button", { name: "Permanently delete post", exact: true }).isEnabled(), false);
@@ -182,6 +184,10 @@ try {
       await page.goto(path);
       await page.locator("main").first().waitFor();
       if (path.endsWith("create")) await page.locator('[contenteditable="true"]').first().waitFor();
+      if (path.endsWith("site-settings")) {
+        await page.getByRole("textbox", { name: "Introduction", exact: true }).waitFor();
+        await verifySettingsControls(page);
+      }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} overflows at ${width}`);
     }
   }

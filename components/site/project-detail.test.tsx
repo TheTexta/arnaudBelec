@@ -73,10 +73,10 @@ test("Video preserves native playback and its introduction after the film", () =
   assert.ok(!html.includes("site-project-detail--fashion"));
 });
 
-test("YouTube initializes by default on both film routes without inactive native films", () => {
+test("both film routes defer YouTube until Watch and omit inactive native films", () => {
   const video: PublicProject = { ...project, kind: "video", videoSource: "youtube", youtubeId: "abcdefghijk", film: null };
   for (const html of [renderToStaticMarkup(<ProjectDetail project={video} />), renderToStaticMarkup(<ProjectIndex kind="video" projects={[video]} />)]) {
-    assert.match(html, /Loading YouTube player/);
+    assert.match(html, /aria-label="Watch Synthetic fashion study"/);
     assert.match(html, /Watch on YouTube/);
     assert.doesNotMatch(html, /<iframe|<script|ytimg|<video/);
     assert.doesNotMatch(html, /Play video|Close player/);

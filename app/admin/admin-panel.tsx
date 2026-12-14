@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useAdminNavigationWarning, useSiteAdmin } from "./admin-access";
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { createPhotographUploadController, type PhotographUpload, type UploadProgress } from "@/lib/admin/photograph-upload";
 import { MIME_BY_EXTENSION, photographUploadBrowser } from "@/lib/admin/photograph-upload-browser";
 
@@ -19,6 +19,9 @@ export default function AdminPanel() {
   const [uploadBusy, setUploadBusy] = useState(false);
   const [entries, setEntries] = useState<UploadEntry[]>([]);
   const previewsRef = useRef<string[]>([]);
+  const addPhotos = useRef<HTMLInputElement>(null);
+  const removeButtons = useRef(new Map<string, HTMLButtonElement>());
+  const removalFocus = useRef<{ from: HTMLButtonElement; targets: HTMLButtonElement[] } | null>(null);
   const updateUpload = useCallback((id: string, changes: UploadProgress) => {
     setEntries(current => current.map(entry => entry.id === id ? { ...entry, ...changes } : entry));
   }, []);
@@ -41,6 +44,14 @@ export default function AdminPanel() {
     previewsRef.current.forEach((url) => URL.revokeObjectURL(url));
   }, []);
   useEffect(() => () => uploads.cancel(), [uploads]);
+  useLayoutEffect(() => {
+    const handoff = removalFocus.current;
+    removalFocus.current = null;
+    if (!handoff || handoff.from.isConnected) return;
+    if (document.activeElement !== document.body && document.activeElement !== handoff.from) return;
+    const target = handoff.targets.find(button => button.isConnected && !button.disabled) ?? addPhotos.current;
+    target?.focus();
+  }, [entries]);
 
   const updateEntry = (id: string, changes: Partial<UploadEntry>) => {
     setEntries((current) => current.map((entry) => entry.id === id ? { ...entry, ...changes } : entry));
@@ -80,6 +91,15 @@ export default function AdminPanel() {
   }
 
   function removeEntry(entry: UploadEntry) {
+    const button = removeButtons.current.get(entry.id);
+    if (button && document.activeElement === button) {
+      const removedIndex = entries.findIndex(item => item.id === entry.id);
+      const targets = entries.map((item, index) => ({ button: removeButtons.current.get(item.id), index, distance: Math.abs(index - removedIndex) }))
+        .filter(item => item.button && item.button !== button)
+        .sort((a, b) => a.distance - b.distance || b.index - a.index)
+        .map(item => item.button!);
+      removalFocus.current = { from: button, targets };
+    }
     URL.revokeObjectURL(entry.previewUrl);
     previewsRef.current = previewsRef.current.filter((url) => url !== entry.previewUrl);
     setEntries((current) => current.filter((item) => item.id !== entry.id));
@@ -110,7 +130,7 @@ export default function AdminPanel() {
               </div>
               <label className="blog-button cursor-pointer focus-within:outline-2 focus-within:outline-offset-2">
                 Add photos
-                <input className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={uploadBusy} onChange={addFiles} />
+                <input ref={addPhotos} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={uploadBusy} onChange={addFiles} />
               </label>
             </div>
 
@@ -126,7 +146,7 @@ export default function AdminPanel() {
                             <h3 className="break-all font-semibold">{entry.file.name}</h3>
                             <p className="mt-1 blog-muted">{(entry.file.size / 1024 / 1024).toFixed(1)} MiB</p>
                           </div>
-                          {!uploadBusy && entry.status !== "published" && <button type="button" onClick={() => removeEntry(entry)} className="text-sm underline underline-offset-4">Remove</button>}
+                          {!uploadBusy && entry.status !== "published" && <button ref={button => { if (button) removeButtons.current.set(entry.id, button); else removeButtons.current.delete(entry.id); }} type="button" onClick={() => removeEntry(entry)} className="text-sm underline underline-offset-4">Remove</button>}
                         </div>
                         <div className="mt-5 grid gap-4 sm:grid-cols-2">
                           <label className="blog-field">Title <span className="blog-muted">optional</span>

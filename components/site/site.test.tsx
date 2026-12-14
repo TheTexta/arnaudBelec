@@ -15,7 +15,7 @@ function photo(id: string): PublicPhotograph {
 
 test("empty entrance provides all real routes without inventing a featured image", () => {
   const html = renderToStaticMarkup(<HomeEntrance photographs={[]} settings={defaultSiteSettings} />);
-  for (const route of ["/photos", "/blog", "/video", "/fashion"]) assert.ok(html.includes(`href="${route}"`));
+  for (const route of ["/photos", "/blog", "/video", "/fashion", "/contact"]) assert.ok(html.includes(`href="${route}"`));
   assert.ok(!html.includes("<img"));
   assert.ok(!html.includes("test-image"));
 });

@@ -2,9 +2,10 @@ import Link from "next/link";
 
 export const siteLinks = [
   { href: "/photos", label: "Photography" },
-  { href: "/blog", label: "Journal" },
-  { href: "/video", label: "Video" },
+  { href: "/video", label: "Films" },
   { href: "/fashion", label: "Fashion" },
+  { href: "/blog", label: "Journal" },
+  { href: "/contact", label: "Contact" },
 ] as const;
 
 export function SiteNavigation({ pathname, className = "" }: { pathname?: string; className?: string }) {

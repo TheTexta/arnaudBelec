@@ -1,0 +1,205 @@
+import assert from "node:assert/strict";
+import type { Page } from "playwright";
+
+/** Real browser integration checks; caller owns isolated Auth/DB and server. */
+export async function verifyLoginControls(page: Page, email: string) {
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("fixture");
+  const button = page.getByRole("button", { name: "Sign in", exact: true });
+  const idle = await button.boundingBox();
+  const appearance = await button.evaluate(node => {
+    const css = getComputedStyle(node);
+    return { font: css.font, transform: css.textTransform };
+  });
+  assert.equal(appearance.transform, "none", "Login keeps its own sentence-case appearance");
+  let count = 0;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const path = "**/api/cms/cms-users/login";
+  await page.route(path, async route => { count++; await gate; await route.continue(); });
+  try {
+    await page.locator(".cms-session form").evaluate(form => {
+      (form as HTMLFormElement).requestSubmit(); (form as HTMLFormElement).requestSubmit();
+    });
+    const pending = page.getByRole("button", { name: "Signing in…", exact: true });
+    await pending.waitFor();
+    assert.equal(await pending.getAttribute("aria-busy"), "true");
+    const busy = await pending.boundingBox();
+    assert.ok(idle && busy);
+    for (const key of ["x", "y", "width", "height"] as const) assert.ok(Math.abs(idle[key] - busy[key]) <= 1, `Login ${key} shifted`);
+    assert.equal(await pending.locator('.cms-action-label[aria-hidden="true"]').evaluate(node => getComputedStyle(node).visibility), "hidden");
+    release();
+    await page.waitForURL(url => url.pathname === "/cms");
+    assert.equal(count, 1, "Same-turn login submits must not duplicate auth");
+  } finally { release(); await page.unroute(path); }
+}
+
+export async function verifyMediaControls(page: Page, id: string) {
+  await page.goto("/cms/collections/media");
+  const search = page.getByRole("searchbox", { name: "Find a file", exact: true });
+  await search.waitFor();
+  const searchId = await search.getAttribute("id");
+  assert.ok(searchId);
+  await page.locator(`label[for="${searchId}"]`).click();
+  assert.equal(await search.evaluate(node => document.activeElement === node), true);
+  assert.equal(await search.getAttribute("maxlength"), "200");
+  assert.ok(await search.evaluate(node => node.getBoundingClientRect().height >= 44));
+  const filter = page.getByRole("combobox", { name: "File type", exact: true });
+  assert.equal(await filter.locator("..").getAttribute("class"), "cms-select");
+  assert.equal(await filter.locator("..").locator("svg").count(), 1);
+  await page.getByRole("button", { name: /Inspect file/ }).first().click();
+  const caption = page.getByRole("textbox", { name: "Caption", exact: true });
+  await caption.fill("Synthetic guarded caption");
+  const button = page.getByRole("button", { name: "Save description and caption", exact: true });
+  const idle = await button.boundingBox();
+  let count = 0, reject = false;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const path = `**/api/cms/media/${id}`;
+  const payloads: unknown[] = [];
+  await page.route(path, async route => {
+    if (route.request().method() !== "PATCH") return route.continue();
+    count++; payloads.push(route.request().postDataJSON());
+    await gate;
+    if (reject) return route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ error: "Synthetic metadata rejection" }) });
+    return route.continue();
+  });
+  try {
+    await page.locator(".cms-media-library__descriptions").evaluate(form => {
+      (form as HTMLFormElement).requestSubmit(); (form as HTMLFormElement).requestSubmit();
+    });
+    const pending = page.getByRole("button", { name: "Saving…", exact: true });
+    await pending.waitFor();
+    assert.equal(await pending.getAttribute("aria-busy"), "true");
+    assert.equal(await pending.isDisabled(), true);
+    const busy = await pending.boundingBox();
+    assert.ok(idle && busy);
+    for (const key of ["x", "y", "width", "height"] as const) assert.ok(Math.abs(idle[key] - busy[key]) <= 1, `Metadata ${key} shifted`);
+    release(); await page.getByText("Description and caption saved.", { exact: true }).waitFor();
+    assert.equal(count, 1);
+    assert.deepEqual(Object.keys(payloads[0] as object).sort(), ["alt", "caption", "updatedAt"]);
+    reject = true;
+    await caption.fill("Synthetic retained rejected caption");
+    await page.getByRole("button", { name: "Save description and caption", exact: true }).click();
+    await page.getByText("Synthetic metadata rejection", { exact: true }).waitFor();
+    assert.equal(await caption.inputValue(), "Synthetic retained rejected caption");
+    assert.equal(count, 2, "A definite rejection can be retried deliberately");
+    await caption.fill("Synthetic guarded caption");
+    assert.equal(await button.isDisabled(), true, "Restoring the saved caption leaves a clean form before navigation");
+    assert.equal(count, 2, "Restoring local state must not issue another write");
+  } finally { release(); await page.unroute(path); }
+}
+
+export async function verifySettingsControls(page: Page) {
+  for (const section of ["Photography", "Journal", "Video", "Fashion"]) {
+    const select = page.getByRole("combobox", { name: `${section} image source`, exact: true });
+    const id = await select.getAttribute("id");
+    assert.ok(id);
+    await page.locator(`label[for="${id}"]`).click();
+    assert.equal(await select.evaluate(node => document.activeElement === node), true);
+    assert.equal(await select.locator("..").locator("svg").count(), 1);
+    assert.equal(await select.inputValue(), "none");
+  }
+  const newsletter = page.getByRole("checkbox", { name: "Enable the newsletter on the site", exact: true });
+  assert.equal(await newsletter.isChecked(), false);
+  const description = await newsletter.getAttribute("aria-describedby");
+  assert.ok(description);
+  assert.match(await page.locator(`[id="${description}"]`).innerText(), /does not enable sending/);
+}
+
+export async function verifyReviewControls(page: Page) {
+  const confirm = page.getByRole("dialog").getByRole("button", { name: "Publish now", exact: true });
+  const idle = await confirm.boundingBox();
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const path = "**/api/cms/documents/posts";
+  let count = 0;
+  await page.route(path, async route => {
+    if (route.request().method() !== "POST" || route.request().postDataJSON().action !== "publish") return route.continue();
+    count++; await gate; return route.continue();
+  });
+  try {
+    await confirm.click();
+    const pending = page.getByRole("button", { name: "Working…", exact: true });
+    await pending.waitFor();
+    assert.equal(await pending.getAttribute("aria-busy"), "true");
+    assert.equal(await pending.isDisabled(), true);
+    assert.equal(await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).isDisabled(), true);
+    const busy = await pending.boundingBox();
+    assert.ok(idle && busy);
+    for (const key of ["x", "y", "width", "height"] as const) assert.ok(Math.abs(idle[key] - busy[key]) <= 1, `Review ${key} shifted`);
+    await page.keyboard.press("Escape");
+    assert.equal(await page.getByRole("dialog").count(), 1, "Busy review cannot cancel an in-flight command");
+    release();
+    await page.getByText("Published. The saved version is now public.", { exact: true }).waitFor();
+    assert.equal(count, 1);
+  } finally { release(); await page.unroute(path); }
+}
+
+export async function verifyPhotographQueueControls(page: Page) {
+  const viewport = page.viewportSize();
+  const { default: sharp } = await import("sharp");
+  const buffer = await sharp({ create: { width: 12, height: 9, channels: 3, background: "#999999" } }).png().toBuffer();
+  let fileChoosers = 0, requests = 0, removing = false;
+  const chooser = () => { fileChoosers++; };
+  const request = (value: import("playwright").Request) => { if (removing && ["fetch", "xhr"].includes(value.resourceType())) requests++; };
+  page.on("filechooser", chooser); page.on("request", request);
+  try {
+    for (const width of [320, 1440]) {
+      await page.setViewportSize({ width, height: 820 });
+      await page.goto("/cms/photographs");
+      const picker = page.getByLabel("Add photos", { exact: true });
+      await picker.waitFor();
+      await page.evaluate(`(() => {
+        window.__queueRevocations = [];
+        URL.revokeObjectURL = new Proxy(URL.revokeObjectURL, {
+          apply(fn, self, args) { window.__queueRevocations.push(args[0]); return Reflect.apply(fn, self, args); }
+        });
+      })()`);
+      const files = ["first.png", "middle.png", "last.png"].map(name => ({ name, mimeType: "image/png", buffer }));
+      const rows = page.locator(".photo-upload-entry");
+      const focusIs = (locator: import("playwright").Locator) => locator.evaluate(node => document.activeElement === node);
+      const settle = () => page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      const revoked = () => page.evaluate(() => (window as unknown as { __queueRevocations: string[] }).__queueRevocations);
+      await picker.setInputFiles(files[0]);
+      await rows.first().waitFor();
+      const last = rows.first().getByRole("button", { name: "Remove", exact: true });
+      await last.focus(); removing = true; await page.keyboard.press("Enter");
+      await page.waitForFunction(() => document.querySelectorAll(".photo-upload-entry").length === 0);
+      await settle(); removing = false;
+      assert.equal(await focusIs(picker), true, "Last keyboard removal must focus surviving Add photos");
+      assert.equal((await revoked()).length, 1);
+      await picker.setInputFiles(files);
+      await page.waitForFunction(() => document.querySelectorAll(".photo-upload-entry").length === 3);
+      const title = rows.first().getByLabel("Title optional", { exact: true });
+      assert.equal(await title.getAttribute("maxlength"), "200");
+      assert.equal(await rows.first().getByLabel("Capture date optional", { exact: true }).getAttribute("type"), "date");
+      assert.equal(await rows.first().getByLabel("Alt text optional", { exact: true }).getAttribute("maxlength"), "500");
+      assert.equal(await rows.first().getByLabel("Sort order optional", { exact: true }).getAttribute("step"), "1");
+      await title.fill("Synthetic retained queue title");
+      await rows.nth(1).getByRole("button", { name: "Remove", exact: true }).focus();
+      removing = true; await page.keyboard.press("Space");
+      await page.waitForFunction(() => document.querySelectorAll(".photo-upload-entry").length === 2);
+      await settle(); removing = false;
+      const next = rows.nth(1).getByRole("button", { name: "Remove", exact: true });
+      assert.equal(await focusIs(next), true, "Middle keyboard removal must focus nearest following Remove");
+      assert.equal(await rows.nth(1).getByRole("heading", { level: 3 }).innerText(), "last.png");
+      assert.equal(await title.inputValue(), "Synthetic retained queue title");
+      await title.focus(); removing = true; await next.evaluate(button => (button as HTMLButtonElement).click());
+      await page.waitForFunction(() => document.querySelectorAll(".photo-upload-entry").length === 1);
+      await settle(); removing = false;
+      assert.equal(await focusIs(title), true, "Programmatic removal elsewhere must not steal focus");
+      await rows.first().getByRole("button", { name: "Remove", exact: true }).focus();
+      removing = true; await page.keyboard.press("Enter");
+      await page.waitForFunction(() => document.querySelectorAll(".photo-upload-entry").length === 0);
+      await settle(); removing = false;
+      assert.equal(await focusIs(picker), true);
+      const urls = await revoked();
+      assert.equal(urls.length, 4); assert.equal(new Set(urls).size, 4, "Each removed preview is revoked once");
+      assert.equal(requests, 0); assert.equal(fileChoosers, 0);
+    }
+  } finally {
+    removing = false; page.off("filechooser", chooser); page.off("request", request);
+    if (viewport) await page.setViewportSize(viewport);
+  }
+}

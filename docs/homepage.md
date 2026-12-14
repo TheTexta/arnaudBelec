@@ -1,5 +1,9 @@
 # Homepage: fluid scene and Payload settings
 
+> Historical. The December 2026 photographic gallery supersedes this public
+> layout. For current custom Studio fields, gallery selection and Index preview
+> behaviour, see the [portfolio guide](../readme.md#reviewing-and-editing-the-portfolio).
+
 **Full-rollout follow-up:** the owner has now explicitly approved the complete
 checkout deployment and both additive migrations after backup/rehearsal. They are
 now applied and the full site is deployed as `dpl_56SgFgNQeU6qGcru4J9N37QjEVFv`.

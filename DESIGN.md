@@ -204,6 +204,44 @@ components:
 
 ## Overview
 
+### Public portfolio precedence — 2026-12-14
+
+The December black-opening handoff supersedes the earlier homepage, P22,
+public extension and Journal layout rules below, including their public
+tokens. Keep the workspace and editor rules separate. The current public
+styles live in `components/site/{portfolio,projects}.css` and
+`app/blog/journal.css`, including corresponding preview content.
+
+Use Hanken Grotesk for controls and the unnumbered five-link Index,
+Instrument Serif italic for artwork titles and La Belle Aurore only for
+the opening and Contact. Keep the full print at its original aspect, with
+fixed `#040404` seams and a faint subpixel ripple. The surrounding dividers
+bend progressively more toward the outside. Keep the typography dry.
+Step between images by resizing both prints and their windows together.
+The B&W control sends a circular desaturation front ahead of the next print.
+Use a small circular pointer that picks up the sampled colour. The waveform
+toggles music directly; keep colour sound and volume in Index. Film controls
+use the dark mat, fine ivory strokes, amber progress and DM Mono timecodes.
+Both treatments use the same print and geometry.
+One ivory signature is clipped across the finished panes on black, aligns at
+1.78 s and fades at 2.07–2.67 s. At 2.30 s the print starts sliding in,
+followed by the surrounding light and image panes on staggered horizontal
+or vertical paths, never diagonals.
+Hand off at 3.58 s. Reduced motion goes directly to the gallery. Index uses
+the actual left-hand panes and lets the print ease left under the menu when
+space is tight. Colour changes push the old letters up or down in clipped pairs.
+
+Films pair a screening area with a programme, Fashion centres a contained
+look between light strips, Journal pairs a dark artwork mat with `#f6eedb`
+paper and `#361807` ink, and Contact keeps the uncropped flower portrait
+on a dark green field. Stack artwork first on phones. See `readme.md` for
+the current Studio bindings, controls and review URLs.
+
+`public/portfolio/contact-flowers.jpg` is the supplied 1920 × 1273 original
+from [Arnaud's Contact page](https://arnaudnaudbel.myportfolio.com/contact),
+SHA-256 `293ee73c9327d7f1fff7600968c7a0867d8c5f71509442680894729e5cb269d2`.
+The local WOFF2 files and their OFL notices come from the same handoff.
+
 ### Homepage-only precedence — 2026-11-05
 
 The approved `/` redesign is an irregular four-image entrance over genuine
@@ -254,7 +292,7 @@ widths. Sound status is (18px/1.65); photo `.text-xs`/`.text-sm` roles are
 (20px/1.65). Journal dates/captions are (18px/1.7); legacy fields/labels use
 (20px), and buttons (20px/1.65). Other Journal reading sizes and all headings
 remain unchanged. Source: `components/site/site.css`, `components/cms/cms.css`,
-`app/blog/blog.css`, `components/site-audio/sound.module.css`.
+`app/blog/blog.css`, `components/site/portfolio.css`.
 
 The implementation owner reports 49 strict P22 browser checks passed at (390px)
 and (1440px), including actual custom glyphs on photo/CMS controls. Independent
@@ -514,10 +552,11 @@ current-color (2px, 4px offset) focus treatment.
 `ProjectIndex`, `ProjectDetail` and `ProjectMedia` present published catalogue /
 nativeMedia content, captions, dates and credits without simulated commissions.
 Empty/loading/error states explain themselves; failed media offers an original
-link. Native video/audio controls remain available, with no autoplay.
+link. Audio uses native controls. Uploaded videos use native controls until
+the shared film transport mounts, with no autoplay.
 
-`SoundControls` exposes independent explicit music and colour-sound opt-ins,
-mute, labeled volume and live status. No hover sound or automatic start/resume;
+`MusicToggle` and `SoundControls` provide separate music and colour-sound
+opt-ins, labeled volume and live status. No hover sound or automatic start/resume;
 native media pauses ambient music. Music requires an owner-supplied authorized
 track; playlist access confers no music rights. `TurntableViewer` is an ordered
 photographic sequence, not 3D reconstruction: sideways drag, Left/Right and

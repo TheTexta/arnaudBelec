@@ -4,9 +4,17 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import type { PublicMedia } from "@/lib/site/types";
 import { PublicAudioProvider } from "@/components/site-audio/PublicAudioProvider";
+import { GallerySession } from "./GallerySession";
+import { MotionConfig } from "motion/react";
+import { PortfolioCursor } from "./PortfolioCursor";
 
 export function SiteAudioRoot({ track, children }: { track: PublicMedia | null; children: ReactNode }) {
   const pathname = usePathname();
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return children;
-  return <PublicAudioProvider track={track}>{children}</PublicAudioProvider>;
+  return (
+    <MotionConfig reducedMotion="user" transition={{ duration: 0.46, ease: [0.22, 0.73, 0.18, 1] }}>
+      <PortfolioCursor />
+      <PublicAudioProvider track={track}><GallerySession>{children}</GallerySession></PublicAudioProvider>
+    </MotionConfig>
+  );
 }

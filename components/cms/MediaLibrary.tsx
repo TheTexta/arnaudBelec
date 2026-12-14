@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Action, Field, Notice } from "@/lib/shared-cms/react";
+import { Action, Field, Notice, Select } from "@/lib/shared-cms/react";
 import { MEDIA_FORMATS, validateMedia } from "@/lib/blog/media";
 import { cmsRequest } from "./request";
 import { MediaUsageField } from "./MediaUsage";
@@ -26,6 +26,7 @@ function MediaDetail({ item, onBack, onSaved, onSelect }: {
   const [alt, setAlt] = useState(item.alt ?? "");
   const [caption, setCaption] = useState(item.caption ?? "");
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [usage, setUsage] = useState(false);
@@ -37,14 +38,16 @@ function MediaDetail({ item, onBack, onSaved, onSelect }: {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
   async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    event.preventDefault();
+    if (!dirty || savingRef.current) return;
+    savingRef.current = true; setSaving(true); setError(""); setNotice("");
     try {
       const data = await cmsRequest(`/api/cms/media/${item.id}`, {
         method: "PATCH", body: JSON.stringify({ alt, caption, updatedAt: item.updatedAt }),
       });
       onSaved(data.doc as MediaItem); setNotice("Description and caption saved.");
     } catch (failure) { setError((failure as Error).message); }
-    finally { setSaving(false); }
+    finally { savingRef.current = false; setSaving(false); }
   }
   const leave = () => { if (!dirty || window.confirm("Leave without saving the description and caption?")) onBack?.(); };
   return <section className="cms-media-library__detail" aria-label="Media item">
@@ -74,7 +77,7 @@ function MediaDetail({ item, onBack, onSaved, onSelect }: {
         <input value={alt} maxLength={500} onChange={event => setAlt(event.target.value)} />
       </Field>
       <Field label="Caption"><textarea value={caption} maxLength={1000} rows={3} onChange={event => setCaption(event.target.value)} /></Field>
-      <div className="cms-actions"><Action type="submit" tone="primary" disabled={!dirty || saving}>{saving ? "Saving…" : "Save description and caption"}</Action></div>
+      <div className="cms-actions"><Action type="submit" tone="primary" disabled={!dirty || saving} loading={saving} loadingLabel="Saving…">Save description and caption</Action></div>
       {error ? <Notice error>{error}</Notice> : notice ? <Notice>{notice}</Notice> : null}
     </form>
     <div className="cms-media-library__retention">
@@ -159,10 +162,10 @@ function Library({ id, kind, onSelect }: Props) {
       <h1 className="cms-title">{onSelect ? `Choose ${kind ?? "media"}` : "Media"}</h1>
       <p className="cms-note">Files become public only while used on the live site. Drafts and saved history retain their files. File deletion is disabled.</p>
       <form className="cms-media-library__filters" onSubmit={event => { event.preventDefault(); setSearch(query); setPage(1); refresh(); }}>
-        <label htmlFor={searchId}>Find a file<input id={searchId} type="search" value={query} onChange={event => setQuery(event.target.value)} maxLength={200} /></label>
-        {!kind ? <Field label="File type"><select value={filter} onChange={event => { setFilter(event.target.value as Kind | ""); setPage(1); setLoading(true); setError(""); }}>
+        <Field id={searchId} label="Find a file"><input id={searchId} type="search" value={query} onChange={event => setQuery(event.target.value)} maxLength={200} /></Field>
+        {!kind ? <Field label="File type">{binding => <Select {...binding} value={filter} onChange={event => { setFilter(event.target.value as Kind | ""); setPage(1); setLoading(true); setError(""); }}>
           <option value="">All files</option><option value="image">Images</option><option value="video">Video</option><option value="audio">Audio</option>
-        </select></Field> : null}
+        </Select>}</Field> : null}
         <Action type="submit">Search</Action>
       </form>
     </> : null}

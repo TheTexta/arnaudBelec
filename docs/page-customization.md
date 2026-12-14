@@ -1,5 +1,11 @@
 # Page palettes and Video management
 
+> The December 2026 [portfolio](../readme.md#reviewing-and-editing-the-portfolio)
+> supersedes the layout and automatic playback guidance below. Video curation
+> orders the Films programme. The current Journal paper and Fashion copy panel
+> use custom page colours when present; the former full-page atmosphere does
+> not tint the artwork.
+
 Implemented 2026-11-09. The owner subsequently approved applying the Arnaud-only
 migration, then committing/pushing all local changes to production-linked `main`.
 The production migration is applied and preservation checks pass; see
@@ -22,7 +28,7 @@ That approval does not publish existing drafts, change originals or enable newsl
   player. YouTube accepts a supported HTTPS URL or exact 11-character ID, not HTML.
   Publication validates the active source. Switching sources retains the inactive
   uploaded original and its historical versions.
-- In **Site settings → Video page**, set Heading, Intro, Featured video and Manual
+- In **Site settings → Films programme**, set Heading, Intro, Featured video and Manual
   order. Featured appears first, then the explicit order, then remaining published
   films in publication order. Duplicate manual rows are rejected; featuring a film
   also present in the order displays it once. Older pinned selections remain

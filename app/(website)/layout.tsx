@@ -5,6 +5,7 @@ import { getPublicSiteSettings } from "@/lib/site/public";
 import "@/app/globals.css";
 import "@/app/site-font.css";
 import "@/components/site/site.css";
+import "@/components/site/portfolio.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://arnaud-belec.vercel.app"),

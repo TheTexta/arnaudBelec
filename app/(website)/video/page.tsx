@@ -7,7 +7,7 @@ import { getPublicSiteSettings } from "@/lib/site/public";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "Video — Arnaud Belec",
+  title: "Films — Arnaud Belec",
   description: "Films and moving-image projects by Arnaud Belec.",
   alternates: { canonical: "/video" },
 };

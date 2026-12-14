@@ -11,6 +11,15 @@ Experience mode for a visitor exploring Arnaud Belec's photographs, films and fa
 
 ## Direction contract
 
+**THESIS:** Follow colour through a photographic sequence.
+**OWN-WORLD:** One intact print, black seams, wet peripheral light, ivory Hanken controls, Instrument Serif captions, La Belle Aurore ink.
+**STORY:** Pick a colour, drag, switch edits or use Index to find a project and return to the same frame.
+**FIRST VIEWPORT:** A single signature resolves through the final panels on black. Develop the centre then reveal the neighbours. Sound and Index above, title, position and opposite collection below.
+**FORM:** `seed: none (pinned)` — “B, Light Leaks, is default. ?variant=A reveals Gradients in the same gallery.”
+**FINISH:** unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
+
+## Historical direction (superseded)
+
 **THESIS:** A photographic, album-sleeve-like entrance to Arnaud's work, not a dashboard, music-player imitation or equal-card portfolio grid.
 
 **OWN-WORLD:** User-pinned Spotify playlist `7sEhYBYXqUw7BvapE6A5D3`: muted chalk, powder blue, faded lilac, dusty rose and pale butter; occasional electric-blue/yellow interruptions. Reuse the existing photo-page pixel grain, dithering and pixelated glow. Use Arnaud's actual published imagery, never album-cover copies. Controls and original media stay sharp.

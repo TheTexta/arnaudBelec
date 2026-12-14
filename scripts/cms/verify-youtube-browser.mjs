@@ -33,6 +33,8 @@ Object.defineProperty(native,'paused',{get(){return this.__paused!==false}});
 native.play=function(){this.__paused=false;this.dispatchEvent(new Event('play'));this.dispatchEvent(new Event('playing'));return Promise.resolve()};
 native.pause=function(){if(!this.paused){this.__paused=true;this.dispatchEvent(new Event('pause'))}};
 window.installYT=()=>{window.YT={Player:class {
+getCurrentTime(){return this.time??0} getDuration(){return 600} seekTo(v){this.time=v}
+getVolume(){return this.volume??100} setVolume(v){this.volume=v}
 constructor(target,options){this.options=options;this.destroyed=false;this.state=-1;this.muted=true;this.plays=0;this.iframe=document.createElement('iframe');this.iframe.dataset.mock='youtube';target.replaceWith(this.iframe);window.players.push(this);if(window.sdkMode!=='no-ready')setTimeout(()=>options.events.onReady({target:this}),0)}
 getIframe(){return this.iframe} getPlayerState(){return this.state} isMuted(){return this.muted} mute(){if(window.muteDelay&&!this.muted){if(!this.muteTimer)this.muteTimer=setTimeout(()=>{this.muted=true;this.muteTimer=null},window.muteDelay)}else this.muted=true} unMute(){clearTimeout(this.muteTimer);this.muteTimer=null;this.muted=false}
 playVideo(){this.plays++;if(window.sdkMode==='blocked'&&this.muted){this.options.events.onAutoplayBlocked({target:this});return}this.emit(1)}
@@ -71,12 +73,16 @@ try {
     await page.waitForFunction(() => window.players[0]?.state===1 && window.players[1]?.state===2);
     assert.equal(await page.locator("iframe").count(), 2); assert.equal(await page.evaluate(() => window.sdkCount), 1);
     const geometry = await unmute(page).evaluate(button => {
-      const frame=button.parentElement.getBoundingClientRect();
+      const frame=document.querySelector("#first iframe").getBoundingClientRect();
       return { height:button.getBoundingClientRect().height, ratio:frame.width/frame.height, overflow:document.documentElement.scrollWidth>innerWidth };
     });
     assert.ok(geometry.height>=44); assert.ok(Math.abs(geometry.ratio-16/9)<0.01); assert.equal(geometry.overflow,false);
     if (process.env.YOUTUBE_SCREENSHOT) await page.screenshot({path:process.env.YOUTUBE_SCREENSHOT,fullPage:true});
     const options = await page.evaluate(() => window.players[0].options);
+    assert.equal(options.playerVars.controls, 0);
+    const slider = page.getByRole("slider", {name:"Seek: First film"});
+    await slider.press("ArrowRight");
+    assert.equal(await page.evaluate(() => window.players[0].time), 5);
     assert.equal(options.host, "https://www.youtube-nocookie.com"); assert.equal(options.playerVars.autoplay, 0); assert.equal(options.playerVars.mute, 1); assert.equal(options.playerVars.playsinline, 1);
     assert.equal(await page.locator('iframe[title="First film"]').getAttribute("allowfullscreen"), "");
     assert.equal(await page.evaluate(() => window.players.every(p=>p.muted)), true);

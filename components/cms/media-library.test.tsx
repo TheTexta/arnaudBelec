@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { test, type TestContext } from "node:test";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { Window } from "happy-dom";
 
 const hooks = registerHooks({
@@ -33,6 +32,7 @@ async function setup(t: TestContext) {
   const oldAct = environment.IS_REACT_ACT_ENVIRONMENT;
   Object.assign(globalThis, { window, document: window.document, self: window });
   environment.IS_REACT_ACT_ENVIRONMENT = true;
+  const { createRoot } = await import("react-dom/client");
   const target = window.document.createElement("div");
   window.document.body.append(target);
   const root = createRoot(target as unknown as HTMLElement);
@@ -113,4 +113,67 @@ test("changing media aborts stale reads before they can expose a previous privat
   await act(async () => { finish?.(Response.json(item)); });
   assert.match(f.target.textContent!, /Current private item/);
   assert.doesNotMatch(f.target.textContent!, /Synthetic image.png/);
+});
+
+test("media metadata reserves its pending label, blocks same-turn submissions and retains rejected text", async t => {
+  const f = await setup(t);
+  let settle: ((response: Response) => void) | undefined;
+  globalThis.fetch = async (input, init) => {
+    f.calls.push({ url: String(input), init });
+    if (init?.method === "PATCH") return new Promise<Response>(resolve => { settle = resolve; });
+    return Response.json({ ...item, uploadsEnabled: false });
+  };
+  await act(async () => { f.root.render(<MediaLibrary id={id} />); });
+  const form = f.target.querySelector(".cms-media-library__descriptions")!;
+  const caption = form.querySelector("textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(f.window.HTMLTextAreaElement.prototype, "value")!.set!.call(caption, "Retained synthetic edit");
+    caption.dispatchEvent(new f.window.Event("input", { bubbles: true }));
+  });
+  const save = form.querySelector("button")!;
+  assert.equal(save.querySelectorAll(".cms-action-label").length, 2, "Reserve both strings from idle");
+  await act(async () => {
+    form.dispatchEvent(new f.window.Event("submit", { bubbles: true, cancelable: true }));
+    form.dispatchEvent(new f.window.Event("submit", { bubbles: true, cancelable: true }));
+  });
+  const patches = f.calls.filter(call => call.init?.method === "PATCH");
+  assert.equal(patches.length, 1);
+  assert.deepEqual(JSON.parse(String(patches[0].init?.body)), { alt: item.alt, caption: "Retained synthetic edit", updatedAt: item.updatedAt });
+  assert.equal(save.getAttribute("aria-busy"), "true");
+  assert.equal(save.getAttribute("aria-label"), "Saving…");
+  assert.equal(save.disabled, true);
+  await act(async () => { settle!(Response.json({ error: "Synthetic rejection" }, { status: 422 })); });
+  assert.equal(caption.value, "Retained synthetic edit");
+  assert.notEqual(save.getAttribute("aria-busy"), "true");
+  assert.equal(save.disabled, false);
+  assert.match(form.querySelector('[role="alert"]')?.textContent ?? "", /Synthetic rejection/);
+  await act(async () => { form.dispatchEvent(new f.window.Event("submit", { bubbles: true, cancelable: true })); });
+  assert.equal(f.calls.filter(call => call.init?.method === "PATCH").length, 2, "Latch releases after rejection");
+  await act(async () => { settle!(Response.json({ doc: { ...item, caption: "Retained synthetic edit" } })); });
+  assert.equal(save.disabled, true, "Saved clean metadata cannot resubmit");
+});
+
+test("media search and optional type filter have stable native bindings and reset the page", async t => {
+  const f = await setup(t);
+  globalThis.fetch = async (input, init) => {
+    f.calls.push({ url: String(input), init });
+    return Response.json({ docs: [item], hasNextPage: true, uploadsEnabled: false });
+  };
+  await act(async () => { f.root.render(<MediaLibrary />); });
+  const search = f.target.querySelector('input[type="search"]')!;
+  const select = f.target.querySelector("select")!;
+  assert.equal(search.getAttribute("maxlength"), "200");
+  assert.equal(f.target.querySelector(`label[for="${search.id}"]`)?.textContent, "Find a file");
+  assert.equal(f.target.querySelector(`label[for="${select.id}"]`)?.textContent, "File type");
+  assert.equal(select.parentElement?.className, "cms-select");
+  assert.equal(select.parentElement?.querySelectorAll("svg").length, 1);
+  await f.click(/^Next$/);
+  assert.match(f.calls.at(-1)!.url, /page=2/);
+  await act(async () => {
+    select.value = "image"; select.dispatchEvent(new f.window.Event("change", { bubbles: true }));
+  });
+  assert.match(f.calls.at(-1)!.url, /page=1.*kind=image/);
+  assert.equal(f.target.querySelector('input[type="search"]')?.id, search.id);
+  await act(async () => { f.root.render(<MediaLibrary kind="image" onSelect={() => {}} />); });
+  assert.equal(f.target.querySelector("select"), null);
 });

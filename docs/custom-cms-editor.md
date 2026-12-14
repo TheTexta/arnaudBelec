@@ -21,6 +21,22 @@ the retained media-usage styles. No body or html CMS class is required. The shar
 workspace owns its remembered System/Light/Dark appearance. Existing photograph
 upload UI and its recovery/leave protection remain in `PhotographsClient`.
 
+Studio selects use the pinned `Field` binding callback and `Select`; the simple
+newsletter choice uses `Checkbox` with an associated release-gate note. These
+controls do not change publication or sending. Native colour pickers, Lexical
+commands and the photograph queue's existing rich labels remain host-owned.
+Removing a focused queued photograph returns focus to the nearest remaining
+Remove control (following row on a tie), or the surviving Add photos input.
+It only focuses the native picker; it does not open it or move focus away from
+another surviving field. Preview-only removal and upload guards are unchanged.
+
+Metadata Save and sign-in reserve their pending labels and synchronously guard
+form submission before awaiting a response. Sign-in keeps its separate session
+typography through narrowly scoped pending-label styles, not a second workspace
+root. The host review dialog retains an independently disabled confirmation
+(including typed deletion), explicitly focuses Cancel on open, and restores its
+trigger on cancellation.
+
 Private preview routes remain server-owned: `/cms/preview?id=…`,
 `/cms/project-preview?collection=…&id=…` and `/cms/video-page-preview`.
 Preview links only appear when the document is saved, with no unresolved command.
@@ -63,8 +79,17 @@ record (or historical version), never by edit revision. `MediaLibrary` takes
 optional `id`, `kind: image|video|audio`, and `onSelect(id)`. Relationship pickers
 mount it only when opened. Private selected-image previews use `/blog/media/:id`.
 
-Settings photograph choices use `GET /api/cms/photographs` returning
-`{docs: [{id,title,url}]}`. Video choices use the video document list and offer
+Site settings opens with **Homepage gallery**. Featured photograph sets the
+opening. Expand **Arrange colour photographs** or **Arrange monochrome
+photographs** to review thumbnails and reorder each list independently. A photo
+in both lists appears only in All frames. **Index previews** uses the existing
+homepage slots. Previous homepage colours remain editable for compatibility.
+**Films programme** uses the existing video page fields. Saving a draft does
+not change the live selections.
+
+Settings photograph choices and selected thumbnails share one per-editor
+`GET /api/cms/photographs` lookup returning `{docs: [{id,title,url}]}`.
+The form retains IDs if the lookup fails. Video choices use the video document list and offer
 only live IDs. Ordered selections have keyboard-operable Move up/down controls.
 Source switching retains the unused original selection. The server validates
 all selected media, photographs and live video references before publication.
@@ -96,3 +121,13 @@ The DOM tests exercise actual draft state, revision conflicts, in-flight edits,
 destructive review, retained usage checks and session renewal against mocked
 fetches. They are not evidence of signed-in production behavior or a real-browser
 accessibility/playback review.
+
+`test:cms:workspace` also runs `scripts/cms/verify-controls.ts` against the built
+app: real label activation, native select arrows, same-turn form submissions,
+stable pending geometry, rejected metadata retention and the newsletter note.
+The same fixture exercises last/middle native photo removal with Enter/Space,
+focus elsewhere, once-only preview revocation and zero removal requests or file
+chooser openings. The queue DOM suite additionally mocks the local transfer
+adapter to check native labels/values and existing busy/publication/retry guards.
+It shares the existing disposable Auth/PGlite lifecycle; no persistent service,
+storage transfer or newsletter delivery is required.

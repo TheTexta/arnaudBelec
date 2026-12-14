@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- Full navigations honour the editor's beforeunload recovery protection. */
 import { useEffect, useState } from "react";
 import type { Doc, Kind } from "@/lib/cms/model";
-import { Action, Field, Notice, ThemeSelect, Workspace } from "@/lib/shared-cms/react";
+import { Action, Field, Notice, Select, ThemeSelect, Workspace } from "@/lib/shared-cms/react";
 import DocumentEditor from "./DocumentEditor";
 import MediaLibrary from "./MediaLibrary";
 import { PhotographsClient } from "./PhotographsClient";
@@ -30,7 +30,7 @@ function Collection({ kind }: { kind: Exclude<Kind, "site-settings"> }) {
     <div className="cms-row cms-studio-page-header"><h1 className="cms-title">{labels[kind]}</h1><a className="cms-action" data-tone="primary" href={editorPath(kind)}>Create {kind === "posts" ? "post" : kind === "videos" ? "video" : "project"}</a></div>
     <p className="cms-note">{kind === "videos" ? "Change public video order in Site settings. " : ""}Drafts and autosaves stay private until you publish.</p>
     <div className="cms-studio-filters"><Field label={`Find ${labels[kind].toLowerCase()}`}><input type="search" value={search} onChange={event => setSearch(event.target.value)} /></Field>
-      <Field label="Publication"><select value={status} onChange={event => setStatus(event.target.value)}><option value="all">All documents</option><option value="live">Live on site</option><option value="private">Private only</option></select></Field></div>
+      <Field label="Publication">{binding => <Select {...binding} value={status} onChange={event => setStatus(event.target.value)}><option value="all">All documents</option><option value="live">Live on site</option><option value="private">Private only</option></Select>}</Field></div>
     {error ? <><Notice error>{error}</Notice><Action onClick={() => { setError(""); setAttempt(value => value + 1); }}>Retry collection</Action></>
       : !docs ? <Notice>Loading {labels[kind].toLowerCase()}…</Notice>
         : !matches?.length ? <Notice>{docs.length ? "No documents match these filters." : "Nothing here yet. Create a private draft to begin."}</Notice>
@@ -49,7 +49,7 @@ function Overview({ expansion }: { expansion: boolean }) {
     ...(expansion ? [
       ["/cms/collections/videos", "Videos", "Choose uploaded films or YouTube, project covers, galleries and credits."],
       ["/cms/collections/fashion-projects", "Fashion projects", "Arrange project images and garment frames, writing and page colours."],
-      ["/cms/globals/site-settings", "Site settings", "Publish homepage covers, video order, contact details and curated photographs."],
+      ["/cms/globals/site-settings", "Site settings", "Choose the opening photograph, arrange the galleries and films, and update Index previews and contact details."],
     ] : []),
   ];
   return <section><h1 className="cms-title">Your workspace</h1>

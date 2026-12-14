@@ -3,12 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { registerExternalMedia } from "@/lib/audio/external-media";
 import { youtubeVideoId } from "@/lib/media/youtube";
+import { Transport } from "./Transport";
 import styles from "./youtube.module.css";
 
 type Props = { videoId: string; label: string; poster?: string; posterAlt?: string };
 type Player = {
   playVideo: () => void; pauseVideo: () => void; mute: () => void; unMute: () => void;
   isMuted: () => boolean; getPlayerState: () => number;
+  getCurrentTime: () => number; getDuration: () => number; seekTo: (time: number, allowSeekAhead: boolean) => void;
+  getVolume: () => number; setVolume: (volume: number) => void;
   destroy: () => void; getIframe: () => HTMLIFrameElement;
 };
 type PlayerEvent = { target: Player; data: number };
@@ -46,6 +49,9 @@ function loadYouTube(): Promise<YouTubeAPI> {
 function YouTubeSession({ videoId, label, poster, posterAlt }: Props) {
   const mount = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const active = useRef<Player | null>(null);
+  const [timeline, setTimeline] = useState({ duration: 0, position: 0, volume: 1 });
   const session = useRef<{ start: () => void; sound: (enabled: boolean) => void; togglePlayback: () => void } | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "blocked" | "error">("loading");
   const [muted, setMuted] = useState(true);
@@ -76,6 +82,9 @@ function YouTubeSession({ videoId, label, poster, posterAlt }: Props) {
       if (!ready || !player) return;
       const quiet = player.isMuted();
       if (!visible()) { if (!quiet) silence(); else release(); return; }
+      const duration = player.getDuration(), position = player.getCurrentTime(), volume = player.getVolume() / 100;
+      setTimeline((old) => old.duration === duration && old.position === position && old.volume === volume
+        ? old : { duration, position, volume });
       // Reassert pending silence if native controls raced its acknowledgement.
       // The explicit Unmute action always overrides this pending intent.
       if (forcedMute && !quiet) { player.mute(); return; }
@@ -97,6 +106,7 @@ function YouTubeSession({ videoId, label, poster, posterAlt }: Props) {
       clearTimeout(timer);
       ready = false;
       const previous = player;
+      active.current = null;
       player = null;
       previous?.destroy();
       mount.current?.replaceChildren();
@@ -117,7 +127,7 @@ function YouTubeSession({ videoId, label, poster, posterAlt }: Props) {
         mount.current.replaceChildren(target);
         player = new api.Player(target, {
           videoId, host: "https://www.youtube-nocookie.com",
-          playerVars: { autoplay: 0, mute: 1, controls: 1, playsinline: 1, rel: 0, origin: window.location.origin },
+          playerVars: { autoplay: 0, mute: 1, controls: 0, playsinline: 1, rel: 0, origin: window.location.origin },
           events: {
             onReady: (event) => {
               if (!live || request !== generation) return;
@@ -126,6 +136,7 @@ function YouTubeSession({ videoId, label, poster, posterAlt }: Props) {
               iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
               iframe.allowFullscreen = true;
               ready = true;
+              active.current = event.target;
               clearTimeout(timer);
               setStatus("ready");
               syncVisibility();
@@ -149,6 +160,7 @@ function YouTubeSession({ videoId, label, poster, posterAlt }: Props) {
         forcedMute = false;
         audible = true;
         registration.activate();
+        if (!player.getVolume()) player.setVolume(100);
         player.unMute();
         player.playVideo();
         setMuted(false);
@@ -164,7 +176,7 @@ function YouTubeSession({ videoId, label, poster, posterAlt }: Props) {
     }, { threshold: [0, 0.25] });
     if (frame.current) observer.observe(frame.current);
     document.addEventListener("visibilitychange", syncVisibility);
-    // YouTube has no volume-change event; also coordinate its native mute control.
+    // The iframe has no volume-change or timeupdate event.
     const soundPoll = setInterval(syncSound, 250);
     start();
     return () => {
@@ -175,6 +187,7 @@ function YouTubeSession({ videoId, label, poster, posterAlt }: Props) {
   }, [videoId, label]);
 
   return <div className={styles.video}>
+    <div className="film-player" ref={container}>
     <div ref={frame} className={styles.frame}>
       {status === "error" ? <div className={styles.cover}>
         {/* Preserve the CMS-served original without image transformation. */}
@@ -186,23 +199,26 @@ function YouTubeSession({ videoId, label, poster, posterAlt }: Props) {
         </button>
       </div> : null}
       <div ref={mount} className={styles.mount} hidden={status === "error"} />
-      {muted && (status === "ready" || status === "blocked") ? <button type="button" className={styles.unmute}
-        aria-label={`Unmute video: ${label}`} onClick={() => session.current?.sound(true)}>
-        <span>Unmute<span className={styles.srOnly}>: {label}</span></span>
-      </button> : null}
+    </div>
+    {status === "ready" || status === "blocked" ? <Transport {...timeline} frame={container} label={label}
+      playing={playing} muted={muted} toggle={() => session.current?.togglePlayback()}
+      sound={() => session.current?.sound(muted)}
+      seek={(position) => { active.current?.seekTo(position, true); setTimeline(old => ({ ...old, position })); }}
+      setVolume={(volume) => {
+        active.current?.setVolume(Math.round(volume * 100));
+        if (muted && volume) session.current?.sound(true);
+        else if (!volume) session.current?.sound(false);
+        setTimeline(old => ({ ...old, volume }));
+      }} /> : null}
     </div>
     <div className={styles.actions}>
-      {status === "ready" || status === "blocked" ? <button type="button" aria-label={`${playing ? "Pause video" : "Resume video"}: ${label}`}
-        onClick={() => session.current?.togglePlayback()}>{playing ? "Pause video" : "Resume video"}<span className={styles.srOnly}>: {label}</span></button> : null}
-      {!muted ? <button type="button" aria-label={`Mute video: ${label}`} onClick={() => session.current?.sound(false)}>Mute video<span className={styles.srOnly}>: {label}</span></button> : null}
       <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener noreferrer"
-        title={`Watch ${label} on YouTube`}>Watch on YouTube<span className={styles.srOnly}>: {label} (opens in a new tab)</span></a>
+        title={`Watch ${label} on YouTube`}>Watch on YouTube ↗<span className={styles.srOnly}>: {label} (opens in a new tab)</span></a>
     </div>
     <div role="status" className={styles.status}>
       {status === "loading" ? "Loading YouTube player…" : status === "error"
         ? "This video could not play here. Retry, or watch on YouTube. The video may be private, unavailable or restricted from embedding."
-        : status === "blocked" ? "Autoplay was blocked by your browser. Use the YouTube play control, or select Unmute to play with sound."
-        : muted ? "Plays muted while in view. Select the video to unmute." : "Sound on. Use the YouTube controls to play or pause."}
+        : status === "blocked" ? "Autoplay was blocked by your browser. Press play or unmute to start." : ""}
     </div>
   </div>;
 }

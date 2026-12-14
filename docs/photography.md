@@ -118,7 +118,26 @@ work awaiting preparation. Recovery tickets/objects remain. A publication alread
 accepted by the server may still complete; leaving does not roll it back. Never
 delete retained objects by age alone or treat abandoned uploads as disposable.
 
-## Palette scene and interactions
+## Portfolio gallery — December 2026
+
+The photographic entrance at `/` uses `lib/gallery/` and
+`components/site/gallery/`. The archive links into that stage by published
+ID; the title opens the full original at its existing filename route.
+Selection compares sampled sRGB and published weighted sRGB swatches in
+OKLab, independently of stored CIELAB data. The stable plate is sampled
+before water and controls. The active print has a subpixel ripple and fixed
+edges; the outer dividers bend more as distance from the print increases.
+Row navigation projects the original images into continuously resizing windows.
+A blocked canvas read falls back to the HTML print and available palette.
+
+See [current controls and curation](../readme.md#reviewing-and-editing-the-portfolio).
+`npm run verify` includes frame, ink, gesture, selection and palette tests.
+For browser review use isolated local data; check the opening and the same
+print under both treatments, with WebGL disabled and with reduced motion.
+The orb workflows below describe the superseded renderer and are not
+acceptance checks for the portfolio.
+
+## Historical: palette scene and interactions
 
 The archive background comes from its central photograph's subdued edge colour;
 detail pages use their own photograph's background. Text/focus colours adjust for
@@ -149,7 +168,7 @@ Selecting an orb brings it to the top of the mounted page's colour stack.
 Deselecting reverses expansion without changing stack order; earlier colours can
 be brought forward again without duplication. The stack resets on remount.
 
-## Renderer and local regression
+## Historical: renderer and local regression
 
 `app/bloom-layer.tsx` loads `app/bloom-renderer.ts` after mount. One full-screen
 Three.js shader sits below sharp HTML photographs/controls and follows hero scroll

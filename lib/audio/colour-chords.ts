@@ -1,8 +1,8 @@
 // Palette rank order (zero-based), voiced in a shared C-major / A-minor family.
 export const COLOUR_CHORDS = [
-  [48, 55, 64, 71], [50, 57, 65, 72], [52, 59, 67, 74],
-  [53, 60, 69, 76], [55, 62, 69, 77], [45, 52, 60, 67],
-  [47, 53, 62, 69],
+  [48, 55, 59, 64], [50, 57, 60, 65], [52, 59, 62, 67],
+  [53, 57, 60, 64], [50, 55, 59, 65], [48, 52, 57, 67],
+  [47, 53, 57, 62],
 ] as const;
 export const MAX_CHORD_VOICES = 4;
 export const CHORD_SECONDS = 0.9;
@@ -26,7 +26,7 @@ export function canPlayChord(enabled: boolean, muted: boolean, volume: number, b
   return enabled && !muted && safeVolume(volume) > 0 && !busy;
 }
 
-/** Call synchronously from an explicit colour-orb click, never hover/animation.
+/** Call synchronously from an explicit colour choice, never hover/animation.
  * The public provider ignores this unless Colour sound was explicitly enabled.
  */
 export function playColourChord(index: number): void {

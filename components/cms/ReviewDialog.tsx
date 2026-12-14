@@ -8,11 +8,13 @@ export function ReviewDialog({ title, children, confirm, onConfirm, onCancel, bu
   busy?: boolean; disabled?: boolean; destructive?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   const heading = useId(), description = useId();
   useEffect(() => {
     const previous = document.activeElement;
     const node = dialog.current;
     node?.showModal();
+    cancel.current?.focus();
     return () => {
       node?.close();
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
@@ -23,8 +25,8 @@ export function ReviewDialog({ title, children, confirm, onConfirm, onCancel, bu
     <h2 className="cms-title" id={heading}>{title}</h2>
     <div id={description}>{children}</div>
     <div className="cms-actions">
-      <Action autoFocus disabled={busy} onClick={onCancel}>Cancel</Action>
-      <Action tone={destructive ? "danger" : "primary"} disabled={busy || disabled} onClick={onConfirm}>{busy ? "Working…" : confirm}</Action>
+      <Action ref={cancel} autoFocus disabled={busy} onClick={onCancel}>Cancel</Action>
+      <Action tone={destructive ? "danger" : "primary"} disabled={busy || disabled} loading={busy} loadingLabel="Working…" onClick={onConfirm}>{confirm}</Action>
     </div>
   </dialog>;
 }

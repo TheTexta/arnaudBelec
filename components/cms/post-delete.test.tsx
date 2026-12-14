@@ -19,7 +19,8 @@ test("custom post deletion names the saved post, protects local/live work and re
   const props = { title: "Private <script>title</script>", revision: 3, isLive: false, dirty: false, busy: false, blocked: false,
     onDelete: async (title: string) => { calls.push(title); return success; } };
   const render = () => act(async () => { root.render(<PostDelete {...props} />); });
-  const find = (name: string) => [...target.querySelectorAll("button")].find(button => button.textContent === name)!;
+  const find = (name: string) => [...target.querySelectorAll("button")].find(button =>
+    (button.getAttribute("aria-label") || button.querySelector('.cms-action-label[aria-hidden="false"]')?.textContent || button.textContent) === name)!;
   const typeTitle = async (value: string) => act(async () => {
     const input = target.querySelector("input")!;
     Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(input, value);
