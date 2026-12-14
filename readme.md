@@ -32,6 +32,9 @@ npm run dev
 ```
 
 Open the local URL printed by Next.js (normally `http://localhost:3000`).
+Next.js 16.5.1 uses `experimental.agentUpgrade: "security"` for upgrade
+reminders and the default `next upgrade --agent` policy. Updates are not automatic.
+
 Without `.env.local` or inherited service configuration, public pages use empty
 states/default settings; there is no demo catalogue, database or sign-in service.
 
