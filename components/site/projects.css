@@ -89,7 +89,7 @@
 .project-centre--archive .project-theatre img { height: 100%; }
 .project-centre--archive .project-programme { background: linear-gradient(20deg,#150e0e,#49191c); }
 .project-archive-thumbs { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin: 20px 0; }
-.project-archive-thumbs button[aria-pressed=true] { outline: 1px solid #ffdfa0; outline-offset: 3px; }
+.project-archive-thumbs button[aria-pressed=true]:not(:focus-visible) { outline: 1px solid #ffdfa0; outline-offset: 3px; }
 .project-archive-thumbs figcaption { display: none; }
 .project-fashion .project-centre { grid-template-columns: 25.5% 7.8% min(36%,47dvh) 10.7% minmax(0,1fr); }
 .project-spread.project-fashion { width: 100%; max-width: none; padding-inline: 0; }

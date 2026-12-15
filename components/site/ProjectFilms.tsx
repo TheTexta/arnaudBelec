@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import BlogContent from "@/app/blog/content";
 import type { PublicProject, VideoPageSettings } from "@/lib/site/types";
@@ -66,8 +66,22 @@ export function ProjectFilms({
     (media) => media.mimeType.startsWith("image/") && media.id !== project.cover?.id,
   );
   const [frame, setFrame] = useState(0);
+  const archiveTarget = useRef<HTMLButtonElement>(null);
+  const archiveFocus = useRef<FocusOptions | null>(null);
   const theatre = useDevelop<HTMLElement>(archive ? `still-${frame}` : project.id, ".project-film-work, :scope > figure");
   const programme = useDevelop<HTMLElement>(Number(archive), ":scope > div, :scope > button", "type");
+  useLayoutEffect(() => {
+    if (!archiveFocus.current) return;
+    archiveTarget.current?.focus(archiveFocus.current);
+    archiveFocus.current = null;
+  }, [archive]);
+
+  function toggleArchive(event: MouseEvent<HTMLButtonElement>) {
+    // Reveal the focused control for keyboard users without jumping the scroll position on tap.
+    archiveFocus.current = { preventScroll: event.detail > 0 };
+    setArchive(!archive);
+  }
+
   const select = (index: number) => {
     theatre.current?.scrollTo(0, 0);
     theatre.current?.parentElement?.scrollTo(0, 0);
@@ -132,6 +146,7 @@ export function ProjectFilms({
                   {stills.map((media, index) => (
                     <button
                       key={media.id}
+                      ref={index === frame ? archiveTarget : undefined}
                       type="button"
                       aria-label={`View archive still ${index + 1}`}
                       aria-pressed={index === frame}
@@ -142,7 +157,7 @@ export function ProjectFilms({
                   ))}
                 </div>
               </div>
-              <button type="button" className="project-text-link" onClick={() => setArchive(false)}>
+              <button type="button" className="project-text-link" onClick={toggleArchive}>
                 Back to film
               </button>
             </>
@@ -181,7 +196,7 @@ export function ProjectFilms({
               </div>
               <div className="project-programme-links">
                 {stills.length ? (
-                  <button type="button" className="project-text-link" onClick={() => setArchive(true)}>
+                  <button ref={archiveTarget} type="button" className="project-text-link" onClick={toggleArchive}>
                     Archive stills <span aria-hidden="true">↗</span>
                   </button>
                 ) : null}
