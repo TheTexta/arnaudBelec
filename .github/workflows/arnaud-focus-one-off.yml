@@ -1,0 +1,33 @@
+name: DEX-44 Films archive workspace (one-off)
+
+on:
+  push:
+    branches: [qa/arnaud-focus-1216-validation]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check out the exact test-only commit
+        run: |
+          git checkout --detach HEAD^
+          git log -1 --format='%H %s'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run doctor
+      - run: npm run verify
+      - run: npm run test:e2e:built
+      - name: Install Chromium from the locked Playwright package
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Verify CMS workspace and Films archive in Chromium
+        run: env -i HOME="$HOME" PATH="$PATH" NEXT_TELEMETRY_DISABLED=1 npm run test:cms:workspace
