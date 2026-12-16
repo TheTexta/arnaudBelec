@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
 
 /** Real browser integration checks; caller owns isolated Auth/DB and server. */
 export async function verifyLoginControls(page: Page, email: string) {
@@ -134,6 +134,60 @@ export async function verifyReviewControls(page: Page) {
     await page.getByText("Published. The saved version is now public.", { exact: true }).waitFor();
     assert.equal(count, 1);
   } finally { release(); await page.unroute(path); }
+}
+
+export async function verifyFilmArchive(page: Page, touch: boolean) {
+  const screening = page.getByRole("region", { name: "Screening area", exact: true });
+  const theatre = page.getByRole("region", { name: "Archive still", exact: true });
+  const open = page.getByRole("button", { name: "Archive stills", exact: true });
+  const close = page.getByRole("button", { name: "Back to film", exact: true });
+  const still = (index: number) => page.getByRole("button", { name: `View archive still ${index}`, exact: true });
+  const focused = async (button: Locator) => {
+    assert.ok(await button.evaluate(node => node === document.activeElement), `${button} has focus on ${page.url()}`);
+    if (touch) return;
+    assert.ok(await button.evaluate(node => {
+      const { outlineStyle, outlineWidth } = getComputedStyle(node);
+      const { x, y, width, height } = node.getBoundingClientRect();
+      const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+      return node.matches(":focus-visible") && outlineStyle === "solid" && parseFloat(outlineWidth) >= 2 && node.contains(hit);
+    }), `${button} has a visible keyboard focus ring on ${page.url()}`);
+  };
+  const activate = async (button: Locator, key: "Enter" | "Space") => {
+    if (touch) {
+      await button.tap();
+    } else {
+      await focused(button);
+      await page.keyboard.press(key);
+    }
+  };
+  const showStill = async (index: number) => {
+    await theatre.getByRole("img", { name: `Fixture archive still ${index}`, exact: true }).waitFor();
+    assert.equal(await screening.isVisible(), false);
+    assert.equal(await still(index).getAttribute("aria-pressed"), "true");
+  };
+  const tab = async () => { if (!touch) await page.keyboard.press("Tab"); };
+
+  await screening.waitFor();
+  if (!touch) {
+    const programme = page.getByRole("complementary", { name: "Film programme", exact: true });
+    await programme.locator('a[aria-current="true"]').focus();
+  }
+  await tab();
+  await activate(open, "Enter");
+  await showStill(1);
+  await focused(still(1));
+  await tab();
+  await activate(still(2), "Space");
+  await showStill(2);
+  if (!touch) await focused(still(2));
+  await tab();
+  await activate(close, "Space");
+  await screening.waitFor();
+  assert.equal(await theatre.isVisible(), false);
+  await focused(open);
+  await activate(open, "Space");
+  await showStill(2);
+  await focused(still(2));
 }
 
 export async function verifyPhotographQueueControls(page: Page) {

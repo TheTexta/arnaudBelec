@@ -2,6 +2,7 @@
 // Supabase Auth responses. No deployed API, storage or real accounts.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import { createRequire } from "node:module";
@@ -10,7 +11,7 @@ import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { chromium } from "playwright";
 import { offlineEnvironment } from "../validation/run.mjs";
 import { initializeFixture } from "./fixture-database";
-import { verifyLoginControls, verifyMediaControls, verifyPhotographQueueControls, verifyReviewControls, verifySettingsControls } from "./verify-controls";
+import { verifyFilmArchive, verifyLoginControls, verifyMediaControls, verifyPhotographQueueControls, verifyReviewControls, verifySettingsControls } from "./verify-controls";
 
 async function listen(server: Server) {
   server.listen(0, "127.0.0.1");
@@ -170,13 +171,47 @@ try {
   assert.equal((await pg.query("select id from arnaud_cms._posts_v")).rows.length, 0);
   assert.equal((await pg.query("select id from arnaud_cms.posts")).rows.length, 0);
   assert.equal((await pg.query("select id from arnaud_cms.media")).rows.length, 1);
+  const { default: sharp } = await import("sharp");
+  const stillImage = await sharp({ create: { width: 128, height: 72, channels: 3, background: "#999999" } }).png().toBuffer();
+  const stillHash = createHash("sha256").update(stillImage).digest("hex");
+  const archiveStills: string[] = [];
+  for (const index of [1, 2]) {
+    const id = randomUUID();
+    await pg.query(`insert into arnaud_cms.media (id, filename, verified, alt, sha256, mime_type, filesize, width, height, prefix, _objectkey, upload_identity)
+      values ($1::uuid, $2, true, $3, $4, 'image/png', $5, 128, 72, 'journal-native', $1::text, $1::text)`,
+      [id, `fixture-archive-still-${index}.png`, `Fixture archive still ${index}`, stillHash, stillImage.length]);
+    archiveStills.push(id);
+  }
   for (const kind of ["videos", "fashion-projects", "site-settings"]) {
     const url = `/api/cms/documents/${kind}`;
-    const fields = kind === "site-settings" ? { intro: "Fixture intro" } : data;
+    const fields = kind === "site-settings" ? { intro: "Fixture intro" }
+      : kind === "videos" ? { ...data, gallery: archiveStills } : data;
     const saved = await command({ action: "save", revision: 0, data: fields }, 200, url);
     const released = await command({ action: "publish", id: saved.id, revision: saved.editRevision, data: fields }, 200, url);
     assert.equal(released.isLive, true);
     assert.equal((await request.get(`${url}?id=${saved.id}&history=1`)).status(), 200);
+  }
+  for (const touch of [false, true]) {
+    const films = await browser.newContext({
+      baseURL: origin, viewport: { width: 390, height: 650 }, reducedMotion: "reduce", hasTouch: touch, isMobile: touch,
+    });
+    try {
+      await films.route("**/*", route => {
+        const url = new URL(route.request().url());
+        if (url.origin !== origin) return route.abort();
+        if (/^\/api\/cms\/media\/file\/fixture-archive-still-[12]\.png$/.test(url.pathname)) {
+          return route.fulfill({ contentType: "image/png", body: stillImage });
+        }
+        return route.continue();
+      });
+      const filmPage = await films.newPage();
+      filmPage.setDefaultTimeout(8000);
+      filmPage.on("pageerror", error => errors.push(error.message));
+      for (const path of ["/video", `/video/${data.slug}`]) {
+        assert.equal((await filmPage.goto(path))?.status(), 200, path);
+        await verifyFilmArchive(filmPage, touch);
+      }
+    } finally { await films.close(); }
   }
   for (const width of [320, 1280]) {
     await page.setViewportSize({ width, height: 820 });
@@ -194,7 +229,7 @@ try {
   assert.equal((await request.post("/api/cms/cms-users/logout", { headers: { Origin: origin } })).status(), 200);
   assert.equal((await request.get(api)).status(), 401);
   assert.deepEqual(errors, []);
-  console.log("Studio browser, access, publication, revisions, restore and deletion checks passed.");
+  console.log("Studio browser, access, publication, revisions, restore, deletion and Films archive checks passed.");
 } finally {
   await browser.close();
   child.kill("SIGTERM");
