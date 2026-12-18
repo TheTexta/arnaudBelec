@@ -118,8 +118,8 @@ for signed-in Chromium checks with synthetic auth and an isolated database.
 
 [Validate](.github/workflows/ci.yml) runs on pull requests and pushes to `main`
 or `fix/ci-*` branches. Its `verify` job runs the offline build and checks HTTP
-routes against that build. Pull requests require `verify` and the separate
-`Vercel` check.
+routes against that build. Pull requests to `main` require `verify`, `Vercel`,
+`Repair policy` and `Repair release`.
 
 If an expected push run is missing, GMK Reviews can dispatch `Validate` on
 `main` with the full 40-character commit SHA as `revision`. In `Recovery verify`,
