@@ -110,10 +110,6 @@ databases with production credentials. Never expose privileged keys as `NEXT_PUB
 
 ## Checks and documentation
 
-Each push to `main` also runs lint and unit tests on the repository’s MSI
-runner. Required checks stay on GitHub-hosted runners. Review fork workflow
-changes before approving a run, especially changes to `runs-on`.
-
 Run `npm run doctor` for read-only local Node/dependency diagnostics, `npm run check`
 for lint/typecheck, and `npm test` (or `npm run test:unit`) for offline unit and
 integration tests. Use `npm run lint:fix` for automatic ESLint fixes and
