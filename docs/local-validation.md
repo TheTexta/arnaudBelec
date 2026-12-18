@@ -5,15 +5,22 @@
 | Command | What it checks |
 | --- | --- |
 | `npm run doctor` | Read-only Node support and all direct installed dependency versions against `package-lock.json`. No `.env`, providers or writes. |
-| `npm run check` | ESLint and TypeScript. |
-| `npm test` | All `*.test.mjs`, `*.test.ts`, `*.test.tsx` under `lib`, `components`, `scripts`, including isolated PGlite integration tests, serially. |
+| `npm run check` | ESLint with zero warnings, then TypeScript. |
+| `npm run lint:fix` | Runs ESLint and applies its automatic fixes. |
+| `npm test`, `npm run test:unit` | All `*.test.mjs`, `*.test.ts`, `*.test.tsx` under `lib`, `components`, `scripts`, including isolated PGlite integration tests, serially. |
+| `npm run test:coverage` | The same suite with Node's native coverage report for loaded repository code, excluding test files. No threshold is enforced. |
 | `npm run build:offline` | Real production Webpack build with integrations disabled, no inherited service credentials, no Next `.env` loading and non-loopback Node I/O denied. |
 | `npm run verify` | `check`, unit/integration tests, then the offline production build. |
-| `npm run test:e2e` | Offline production build followed by real loopback HTTP route/rendering checks with CMS disabled. Not a browser or signed-in CMS acceptance test. |
-| `npm run test:e2e:built` | The same HTTP checks, reusing the preceding **offline** `.next` build. CI uses this after `verify`. |
+| `npm run test:e2e` | Offline production build, real HTTP route/rendering checks with CMS disabled, and a headless Chromium check of public Index navigation. |
+| `npm run test:e2e:built` | The same HTTP and Chromium checks, reusing the preceding **offline** `.next` build. CI uses this after `verify`. |
 
-No new dependencies or browser installation are required. Existing specialized
-feature/browser/operator commands remain separate. Some media tests report skips
+The end-to-end commands require the Playwright headless shell:
+`npm exec -- playwright install --only-shell chromium` (add `--with-deps` on
+Linux if needed). They run Chromium with reduced motion, testing Index opening,
+Escape and focus restoration, and keyboard navigation to Journal. Browser
+requests are restricted to the same ephemeral loopback server as the HTTP
+checks. Signed-in CMS acceptance and other specialized checks remain separate.
+Some media tests report skips
 when optional local FFmpeg or separately supplied adapters are unavailable.
 The disposable PostgreSQL-17 PATCH rehearsal is intentionally not enabled by
 `npm test`; it needs its separately documented, fresh local database.
@@ -29,8 +36,9 @@ it is not a read-only command. Do not run it beside a dev server/build in the sa
 checkout, or on a disk-constrained machine until space has been coordinated.
 The ordinary `npm run build` remains the deployment build and may use configured
 services. No validation command runs imports, production migrations or deployment.
-GitHub Actions installs locked dependencies, runs `doctor`, `verify`, and the
-already-built HTTP suite without repository secrets.
+GitHub Actions installs locked dependencies, runs `doctor` and `verify`, then
+installs the locked Playwright version's Chromium headless shell and runs the
+already-built HTTP and browser suite without repository secrets.
 
 ## Public CMS cache policy
 

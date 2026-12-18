@@ -111,15 +111,22 @@ databases with production credentials. Never expose privileged keys as `NEXT_PUB
 ## Checks and documentation
 
 Run `npm run doctor` for read-only local Node/dependency diagnostics, `npm run check`
-for lint/typecheck, and `npm test` for offline unit/integration tests. `npm run verify`
-adds a safe offline production build; `npm run test:e2e` builds offline and checks
-actual loopback HTTP routes. Run `npm run test:cms:workspace` after the build
+for lint/typecheck, and `npm test` (or `npm run test:unit`) for offline unit and
+integration tests. Use `npm run lint:fix` for automatic ESLint fixes and
+`npm run test:coverage` for a coverage report on the same tests. `npm run verify`
+adds a safe offline production build.
+
+Install the browser with `npm exec -- playwright install --only-shell chromium`
+(add `--with-deps` on Linux if browser system libraries are missing). Then
+`npm run test:e2e` builds offline and checks loopback HTTP routes and keyboard
+navigation from the public Index to Journal in headless Chromium.
+Run `npm run test:cms:workspace` after the build
 for signed-in Chromium checks with synthetic auth and an isolated database.
 
 [Validate](.github/workflows/ci.yml) runs on pull requests and pushes to `main`
 or `fix/ci-*` branches. Its `verify` job runs the offline build and checks HTTP
-routes against that build. Pull requests to `main` require `verify`, `Vercel`,
-`Repair policy` and `Repair release`.
+routes and browser navigation against that build. Pull requests to `main`
+require `verify`, `Vercel`, `Repair policy` and `Repair release`.
 
 If an expected push run is missing, GMK Reviews can dispatch `Validate` on
 `main` with the full 40-character commit SHA as `revision`. In `Recovery verify`,

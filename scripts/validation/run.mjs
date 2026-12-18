@@ -12,7 +12,7 @@ export function offlineEnvironment(mode, inherited = process.env) {
   }
   return {
     ...env,
-    NODE_ENV: mode === "test" ? "test" : "production",
+    NODE_ENV: mode === "test" || mode === "coverage" ? "test" : "production",
     NODE_OPTIONS: `--import=${JSON.stringify(preload)}`,
     NEXT_TELEMETRY_DISABLED: "1",
     ARNAUD_CMS_ENABLED: "false",
@@ -36,16 +36,24 @@ async function testFiles(directory) {
 
 async function run(mode) {
   let args;
-  if (mode === "test") {
+  if (mode === "test" || mode === "coverage") {
     const files = (await Promise.all(["lib", "components", "scripts"].map(testFiles))).flat();
     // PGlite/native-media fixtures can be memory-heavy; keep them serial.
-    args = ["--import", "tsx", "--test", "--test-concurrency=1", ...files];
+    const coverage = mode === "coverage" ? [
+      "--experimental-test-coverage",
+      "--test-coverage-include=app/**",
+      "--test-coverage-include=components/**",
+      "--test-coverage-include=lib/**",
+      "--test-coverage-include=scripts/**",
+      "--test-coverage-exclude=**/*.test.*",
+    ] : [];
+    args = ["--import", "tsx", "--test", "--test-concurrency=1", ...coverage, ...files];
   } else if (mode === "build") {
     args = ["node_modules/next/dist/bin/next", "build", "--webpack"];
   } else if (mode === "e2e") {
-    args = ["scripts/cms/verify-disabled-build.mjs"];
+    args = ["scripts/cms/verify-disabled-build.mjs", "--browser"];
   } else {
-    throw new Error("Usage: node scripts/validation/run.mjs test|build|e2e");
+    throw new Error("Usage: node scripts/validation/run.mjs test|coverage|build|e2e");
   }
   const child = spawn(process.execPath, args, { cwd: root, env: offlineEnvironment(mode), stdio: "inherit" });
   child.once("error", () => { console.error("Offline validation could not start."); process.exitCode = 1; });
