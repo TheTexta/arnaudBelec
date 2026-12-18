@@ -23,7 +23,7 @@ const child = spawn(process.execPath, [require.resolve("next/dist/bin/next"), "s
   stdio: ["ignore", "pipe", "pipe"],
 });
 let output = "";
-const exited = new Promise(resolve => child.once("exit", resolve));
+const exited = new Promise(resolve => child.once("close", resolve));
 const ready = new Promise((resolve, reject) => {
   const timeout = setTimeout(() => reject(new Error("Disabled-CMS test server did not start.")), 15000);
   function collect(chunk) {
@@ -38,7 +38,8 @@ const ready = new Promise((resolve, reject) => {
 const checks = [];
 try {
   await ready;
-  const contact = await fetch(`http://127.0.0.1:${port}/contact`);
+  const origin = `http://127.0.0.1:${port}`;
+  const contact = await fetch(`${origin}/contact`, { signal: AbortSignal.timeout(15000) });
   assert.equal(contact.status, 200);
   const page = await contact.text();
   assert.match(page, /contact-flowers\.jpg/);
@@ -84,6 +85,10 @@ try {
     const response = await fetch(`http://127.0.0.1:${port}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", signal: AbortSignal.timeout(15000) });
     assert.equal(response.status, 503, path);
     checks.push({ path, status: response.status });
+  }
+  if (process.argv.includes("--browser")) {
+    const { verifyIndex } = await import("../validation/verify-index-browser.mjs");
+    await verifyIndex(origin);
   }
 } finally {
   child.kill("SIGTERM");

@@ -111,7 +111,7 @@ export function SiteShell({
         {children}
       </div>
       <dialog className="folio-index" aria-label="Index" ref={dialog} onClose={() => setPreview(undefined)}
-        onCancel={(event) => { event.preventDefault(); dismiss(); }}>
+        onCancel={(event) => { event.preventDefault(); void dismiss(); }}>
         <button className="index-close" onClick={dismiss}>
           Close <IndexMark />
         </button>
