@@ -23,7 +23,7 @@ export default async function Page({
     searchParams,
   ]);
   return (
-    <PublicSiteFrame photographs={photographs}>
+    <PublicSiteFrame>
       <HomeEntrance photographs={photographs} settings={settings} query={query} />
     </PublicSiteFrame>
   );

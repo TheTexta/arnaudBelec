@@ -113,7 +113,7 @@ export function ProjectFashion({
                 )}
               </>
             ) : null}
-            <Link href={detail ? "/fashion" : `/fashion/${encodeURIComponent(project.slug)}`}>
+            <Link href={detail ? "/fashion" : `/fashion/${encodeURIComponent(project.slug)}`} transitionTypes={detail ? ["folio-back"] : undefined}>
               {detail ? "All fashion projects" : "Collection details"}
             </Link>
           </div>

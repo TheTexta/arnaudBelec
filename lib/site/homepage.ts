@@ -1,6 +1,7 @@
 import type { PublicPhotograph } from "../supabase-public";
 import type { PublicMedia } from "./types";
 
+export const contactPortrait = "/portfolio/contact-flowers.jpg";
 export const HOME_SECTIONS = [
   { key: "photography", label: "Photography", href: "/photos" },
   { key: "journal", label: "Journal", href: "/blog" },

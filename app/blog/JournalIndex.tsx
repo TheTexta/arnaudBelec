@@ -81,7 +81,7 @@ export function JournalIndex({ posts, page, more }: { posts: JournalSummary[]; p
           ) : null}
           {page > 1 || more ? (
             <nav className="ab-journal-pagination" aria-label="Journal pages">
-              {page > 1 ? <Link href={page === 2 ? "/blog" : `/blog?page=${page - 1}`}>← Newer posts</Link> : null}
+              {page > 1 ? <Link href={page === 2 ? "/blog" : `/blog?page=${page - 1}`} transitionTypes={["folio-back"]}>← Newer posts</Link> : null}
               {more ? <Link href={`/blog?page=${page + 1}`}>Older posts →</Link> : null}
             </nav>
           ) : null}

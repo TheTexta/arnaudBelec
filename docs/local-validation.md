@@ -17,7 +17,8 @@
 The end-to-end commands require the Playwright headless shell:
 `npm exec -- playwright install --only-shell chromium` (add `--with-deps` on
 Linux if needed). They run Chromium with reduced motion, testing Index opening,
-Escape and focus restoration, and keyboard navigation to Journal. Browser
+keyboard previews for all five destinations with the CMS offline, Escape and
+focus restoration, and keyboard navigation to Journal. Browser
 requests are restricted to the same ephemeral loopback server as the HTTP
 checks. Signed-in CMS acceptance and other specialized checks remain separate.
 Some media tests report skips

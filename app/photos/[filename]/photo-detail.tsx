@@ -36,7 +36,8 @@ export default function PhotoDetail({
         rows.length < 2
       )
         return;
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight") router.push(e.key === "ArrowLeft" ? previous : next);
+      if (e.key === "ArrowLeft") router.push(previous, { transitionTypes: ["folio-back"] });
+      if (e.key === "ArrowRight") router.push(next);
     }
     window.addEventListener("keydown", navigate);
     return () => window.removeEventListener("keydown", navigate);
@@ -44,7 +45,7 @@ export default function PhotoDetail({
   return (
     <main className="full-print">
       <h1 className="full-title">
-        <Link href={galleryLink({ id: p.id, mode }, position.variant)}>{title(p)}</Link>
+        <Link href={galleryLink({ id: p.id, mode }, position.variant)} transitionTypes={["folio-back"]}>{title(p)}</Link>
       </h1>
       {/* Original is the full-resolution destination. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -55,12 +56,12 @@ export default function PhotoDetail({
         alt={p.altText || title(p)}
       />
       <nav aria-label="Photographs">
-        <Link href="/photos" aria-label="All frames">
+        <Link href="/photos" aria-label="All frames" transitionTypes={["folio-back"]}>
           {i + 1} / {rows.length}
         </Link>
         {rows.length > 1 && (
           <>
-            <Link aria-label="Previous photograph" href={previous}>
+            <Link aria-label="Previous photograph" href={previous} transitionTypes={["folio-back"]}>
               ←
             </Link>
             <Link aria-label="Next photograph" href={next}>

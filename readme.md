@@ -37,9 +37,14 @@ The active print resizes into its side window as the next print grows.
 Switching edits sends a feathered circle from the corner control across
 the gallery, ending on a photograph from the other curated group.
 Index follows the active print’s left edge and expands for its links when
-the frame is narrow. Incoming letters push the previous colour cue out.
-Motion handles the Index icon, light preview crossfades, selections and
-captions; React view transitions connect routes in supporting browsers.
+the frame is narrow. Hover or tab to any of its five destinations to preview
+it. The incoming image pushes the old one out inside the fixed frame; leaving
+the links reverses the push. On touch, a single tap opens the destination.
+Incoming letters also push the previous colour cue out.
+The same portfolio controls stay mounted across routes. In browsers with view
+transitions, only the route content moves; Close, Escape and return links
+push it back in the opposite direction. Direct URLs, browser history and
+gallery position work independently of the animation.
 Water moves the print by less than half a CSS pixel. Its bordering seams
 stay fixed, with stronger bends farther out. Reduced motion skips these effects.
 The active ID, edit, variant and short trail live in the current page session;
@@ -50,7 +55,13 @@ photograph selected for the homepage Photography slot, then the first Colour
 work, then the first published work. Colour and Monochrome use their own
 ordered IDs. Overlaps and unassigned photos remain available in All frames.
 Repeated titles group archive rows. Site settings → Index previews supplies
-optional section images. Contact uses the bundled porch portrait and configured
+optional overrides. Opening Index requests published image URLs from
+`/api/index-previews` without caching. The bundled Contact portrait is
+available while that request runs. Without an override, Photography uses the gallery’s opening
+photograph, Films uses a still from the published programme, Fashion uses
+published project imagery, and Journal uses a published entry’s artwork.
+Missing images fall back to the opening photograph and then the bundled
+portrait. Contact always uses the bundled porch portrait and configured
 address and links; a deliberately empty address suppresses the email actions.
 
 Site settings → Films programme controls the featured video and screening

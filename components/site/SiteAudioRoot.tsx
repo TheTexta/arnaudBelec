@@ -7,6 +7,7 @@ import { PublicAudioProvider } from "@/components/site-audio/PublicAudioProvider
 import { GallerySession } from "./GallerySession";
 import { MotionConfig } from "motion/react";
 import { PortfolioCursor } from "./PortfolioCursor";
+import { SiteShell } from "./SiteShell";
 
 export function SiteAudioRoot({ track, children }: { track: PublicMedia | null; children: ReactNode }) {
   const pathname = usePathname();
@@ -14,7 +15,7 @@ export function SiteAudioRoot({ track, children }: { track: PublicMedia | null; 
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: 0.46, ease: [0.22, 0.73, 0.18, 1] }}>
       <PortfolioCursor />
-      <PublicAudioProvider track={track}><GallerySession>{children}</GallerySession></PublicAudioProvider>
+      <PublicAudioProvider track={track}><GallerySession><SiteShell>{children}</SiteShell></GallerySession></PublicAudioProvider>
     </MotionConfig>
   );
 }

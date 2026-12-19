@@ -36,8 +36,8 @@ export function homepageFields(value: unknown, publishing: boolean): Doc {
     if (choice.image != null && choice.image !== "" && !image) fail(`${path}.image`, "Choose an image from the Media library.");
     const photographId = choice.photographId == null || choice.photographId === "" ? null : choice.photographId;
     if (photographId !== null && !uuid(photographId)) fail(`${path}.photographId`, "Choose a published photograph.");
-    if (publishing && source === "media" && !image) fail(`${path}.image`, "Choose an image from the Media library, or set Image source to Text link only.");
-    if (publishing && source === "photograph" && !photographId) fail(`${path}.photographId`, "Choose a published photograph, or set Image source to Text link only.");
+    if (publishing && source === "media" && !image) fail(`${path}.image`, "Choose an image from the Media library, or set Image source to Section default.");
+    if (publishing && source === "photograph" && !photographId) fail(`${path}.photographId`, "Choose a published photograph, or set Image source to Section default.");
     // Inactive selections remain saved, but never appear in mediaReferences.
     result[key] = { source, image, photographId: typeof photographId === "string" ? photographId.toLowerCase() : null };
   }

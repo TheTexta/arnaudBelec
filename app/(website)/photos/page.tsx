@@ -13,5 +13,5 @@ export const metadata: Metadata = {
 
 export default async function Page() {
   const [photographs, settings] = await Promise.all([loadPublicPhotographs(), getPublicSiteSettings()]);
-  return <PublicSiteFrame photographs={photographs}><PhotoPage photographs={photographs} photoGroups={{ colourPhotoIds: settings.colourPhotoIds, monochromePhotoIds: settings.monochromePhotoIds }} /></PublicSiteFrame>;
+  return <PublicSiteFrame><PhotoPage photographs={photographs} photoGroups={{ colourPhotoIds: settings.colourPhotoIds, monochromePhotoIds: settings.monochromePhotoIds }} /></PublicSiteFrame>;
 }
