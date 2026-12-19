@@ -200,12 +200,12 @@ function SiteSettingsFields({ doc, onChange, disabled }: { doc: Doc; onChange: (
       <PhotographField catalogue={catalogue} label="Colour photographs" value={doc.colourPhotoIds} multiple disabled={disabled} onChange={next => set("colourPhotoIds", next)} />
       <PhotographField catalogue={catalogue} label="Monochrome photographs" value={doc.monochromePhotoIds} multiple disabled={disabled} onChange={next => set("monochromePhotoIds", next)} />
     </Section>
-    <Section title="Index previews" hint="Choose optional images for the Index. A published photograph selected for Photography also opens the gallery when no featured photograph is set.">
+    <Section title="Index previews" hint="The Index uses published images from each section by default. Choose an override here. A published photograph selected for Photography also opens the gallery when no featured photograph is set.">
       {HOME_SECTIONS.map(({ key, label }) => {
         const choice = object(home[key]);
         return <fieldset className="cms-studio-group" key={key}><legend>{label}</legend>
           <Field label={`${label} image source`}>{binding => <Select {...binding} disabled={disabled} value={text(choice.source) || "none"} onChange={event => homeSet(key, { ...choice, source: event.target.value })}>
-            <option value="none">Text link only</option><option value="photograph">Published photograph</option><option value="media">Media library</option>
+            <option value="none">Section default</option><option value="photograph">Published photograph</option><option value="media">Media library</option>
           </Select>}</Field>
           {choice.source === "photograph" ? <PhotographField catalogue={catalogue} label={`${label} photograph`} value={choice.photographId} disabled={disabled} onChange={next => homeSet(key, { ...choice, photographId: next })} />
             : choice.source === "media" ? <MediaField label={`${label} section image`} kind="image" value={choice.image} disabled={disabled} onChange={next => homeSet(key, { ...choice, image: next })} /> : null}

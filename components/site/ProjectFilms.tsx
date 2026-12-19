@@ -200,7 +200,7 @@ export function ProjectFilms({
                     Archive stills <span aria-hidden="true">↗</span>
                   </button>
                 ) : null}
-                <Link href={detail ? "/video" : `/video/${encodeURIComponent(project.slug)}`}>
+                <Link href={detail ? "/video" : `/video/${encodeURIComponent(project.slug)}`} transitionTypes={detail ? ["folio-back"] : undefined}>
                   {detail ? "All films" : "Film details"}
                 </Link>
               </div>

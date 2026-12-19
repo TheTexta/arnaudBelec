@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { PublicSiteFrame } from "@/components/site/PublicSiteFrame";
 import { getPublicSiteSettings } from "@/lib/site/public";
+import { contactPortrait } from "@/lib/site/homepage";
 import { Address } from "./Address";
 
 export const metadata = { title: "Contact — Arnaud Belec", alternates: { canonical: "/contact" } };
@@ -11,7 +12,7 @@ export default async function Contact() {
       <main id="contact" className="contact-page">
         <section>
           <Image
-            src="/portfolio/contact-flowers.jpg"
+            src={contactPortrait}
             width={1920}
             height={1273}
             sizes="(max-width:740px) 94vw, 54vw"

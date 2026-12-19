@@ -25,13 +25,41 @@ export async function verifyIndex(origin) {
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
+    const previewRequests = [];
+    page.on("request", request => {
+      if (new URL(request.url()).pathname === "/api/index-previews") previewRequests.push(request);
+    });
 
     assert.equal((await page.goto("/contact")).status(), 200);
     const index = page.getByRole("button", { name: "Index", exact: true });
     const dialog = page.getByRole("dialog", { name: "Index" });
+    assert.equal(previewRequests.length, 0, "Visiting Contact should not fetch Index previews.");
+    const catalogue = page.waitForResponse(`${origin}/api/index-previews`);
     await index.click();
     await dialog.waitFor({ state: "visible" });
+    assert.equal((await catalogue).status(), 200);
+    assert.equal(previewRequests.length, 1);
     assert.equal(await dialog.getByRole("link", { name: "Contact" }).getAttribute("aria-current"), "page");
+
+    // The offline build has no CMS covers. Each destination must still be
+    // reachable by keyboard and show a preview in the same fixed area.
+    let bounds;
+    await page.keyboard.press("Tab");
+    await dialog.getByRole("link", { name: "Photography" }).focus();
+    for (const name of ["Photography", "Films", "Fashion", "Journal", "Contact"]) {
+      const link = dialog.getByRole("link", { name });
+      assert.ok(await link.evaluate(node => node === document.activeElement), `Expected focus on ${name}.`);
+      const href = await link.getAttribute("href");
+      const preview = dialog.locator(".index-preview");
+      const current = preview.locator(`.index-preview-track:not([data-pushing]) [data-destination="${href}"]`);
+      await current.waitFor({ state: "visible" });
+      assert.match(await current.evaluate(node => getComputedStyle(node).backgroundImage), /contact-flowers\.jpg/);
+      const box = await preview.boundingBox();
+      assert.ok(box && box.width > 0 && box.height > 0, `Missing ${name} preview.`);
+      bounds ??= box;
+      assert.deepEqual(box, bounds, `The Index moved while focusing ${name}.`);
+      await page.keyboard.press("Tab");
+    }
 
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });

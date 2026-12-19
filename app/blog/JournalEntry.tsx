@@ -65,7 +65,7 @@ export function JournalEntry({
               Private preview. Unpublished changes are not visible on the public site.
             </p>
           ) : (
-            <Link className="ab-journal-all" href={listPage > 1 ? `/blog?page=${listPage}` : "/blog"}>
+            <Link className="ab-journal-all" href={listPage > 1 ? `/blog?page=${listPage}` : "/blog"} transitionTypes={["folio-back"]}>
               ← &nbsp; All entries
             </Link>
           )}

@@ -54,7 +54,7 @@ export default async function PhotoPage({ params }: PhotoPageProps) {
   if (!photograph) notFound();
 
   return (
-    <PublicSiteFrame photographs={photographs}>
+    <PublicSiteFrame>
       <PhotoDetail
         key={photograph.id}
         photograph={photograph}
