@@ -24,8 +24,11 @@
     pointer-events: none;
   }
   ::view-transition-group(root),
-  ::view-transition-group(.folio-push),
+  ::view-transition-group(folio-content),
+  ::view-transition-old(folio-content),
+  ::view-transition-new(folio-content),
   ::view-transition-group(folio-index-row),
+  ::view-transition-old(folio-index-row),
   ::view-transition-group(folio-controls),
   ::view-transition-new(root),
   ::view-transition-new(folio-controls) {
@@ -35,29 +38,11 @@
   ::view-transition-old(folio-controls) {
     display: none;
   }
-  ::view-transition-group(folio-index-row) { z-index: 1; }
+  ::view-transition-group(folio-index-row) {
+    z-index: 1;
+    overflow: clip;
+  }
   ::view-transition-group(folio-controls) { z-index: 2; }
-  ::view-transition-old(.folio-push),
-  ::view-transition-old(folio-index-row) {
-    --push: -100vw;
-    --exit-y: 0px;
-    animation: folio-push-out 370ms cubic-bezier(.22,.73,.18,1) both;
-  }
-  ::view-transition-old(.folio-push) { --exit-y: var(--folio-exit-y, 0px); }
-  ::view-transition-new(.folio-push) {
-    --push: 100vw;
-    animation: folio-push-in 370ms cubic-bezier(.22,.73,.18,1) both;
-  }
-  html:active-view-transition-type(folio-back)::view-transition-old(.folio-push),
-  html:active-view-transition-type(folio-back)::view-transition-old(folio-index-row) { --push: 100vw; }
-  html:active-view-transition-type(folio-back)::view-transition-new(.folio-push) { --push: -100vw; }
-  @keyframes folio-push-out {
-    from { translate: 0 var(--exit-y); }
-    to { translate: var(--push) var(--exit-y); }
-  }
-  @keyframes folio-push-in {
-    from { translate: var(--push) 0; }
-  }
   .waveform[aria-pressed="true"] i {
     animation: sound-wave 810ms ease-in-out infinite alternate;
   }
@@ -559,22 +544,8 @@ html:active-view-transition .folio-index[open] .index-row {
   width: 100%;
   height: 100%;
 }
-.index-preview-track[data-pushing] {
-  --push: -100%;
-  animation: index-push 290ms cubic-bezier(.22,.73,.18,1) both;
-}
-.index-preview-track[data-pushing="back"] { --push: 100%; }
-.index-preview-track[data-pushing] .index-preview-pane + .index-preview-pane {
-  translate: calc(-1 * var(--push)) 0;
-}
-@keyframes index-push {
-  to { translate: var(--push) 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .index-preview-track[data-pushing] {
-    animation-duration: 1ms;
-    animation-timing-function: steps(1, end);
-  }
+.index-preview-track[data-pushing="back"] .index-preview-pane:first-child {
+  z-index: 1;
 }
 .empty-gallery {
   min-height: 100dvh;

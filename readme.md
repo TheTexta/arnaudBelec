@@ -38,8 +38,11 @@ Switching edits sends a feathered circle from the corner control across
 the gallery, ending on a photograph from the other curated group.
 Index follows the active print’s left edge and expands for its links when
 the frame is narrow. Hover or tab to any of its five destinations to preview
-it. The incoming image pushes the old one out inside the fixed frame; leaving
-the links reverses the push. On touch, a single tap opens the destination.
+it. Motion uses the same 750 ms transition for previews and section changes.
+Photography expands in the centre. Films enters from above, Fashion from the
+right, Journal from below and Contact from the left. Moving directly between
+outer sections follows the incoming edge; returning to the centre reverses
+the outgoing section’s push. On touch, a single tap opens the destination.
 Incoming letters also push the previous colour cue out.
 The same portfolio controls stay mounted across routes. In browsers with view
 transitions, only the route content moves; Close, Escape and return links

@@ -70,8 +70,30 @@ export async function verifyIndex(origin) {
     await page.waitForURL("/blog");
     await page.getByRole("heading", { name: "Journal", exact: true }).waitFor({ state: "visible" });
     await dialog.waitFor({ state: "hidden" });
+
+    // Exercise the browser's actual snapshot animations as well as the
+    // reduced-motion path. Sample in-page to avoid racing a slow CI driver.
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await index.click();
+    await page.evaluate(() => {
+      window.folioEntry = new Promise(resolve => {
+        function sample() {
+          const incoming = document.getAnimations().find(({ effect }) =>
+            effect?.pseudoElement === "::view-transition-new(folio-content)" && effect.getKeyframes()[0].transform,
+          );
+          if (!incoming) return requestAnimationFrame(sample);
+          const effect = incoming.effect;
+          resolve([effect.getTiming().duration, effect.getKeyframes()[0].transform]);
+        }
+        requestAnimationFrame(sample);
+      });
+    });
+    await dialog.getByRole("link", { name: "Films" }).click();
+    await page.waitForURL("/video");
+    const entry = await page.waitForFunction(() => window.folioEntry);
+    assert.deepEqual(await entry.jsonValue(), [750, `translate(0px, -${page.viewportSize().height}px)`]);
     assert.deepEqual(errors, [], "The Index flow should produce no uncaught browser errors.");
-    console.log("Browser: Index opens, dismisses with focus restored, and navigates to Journal by keyboard.");
+    console.log("Browser: Index keyboard navigation, focus restoration and Films entry from above.");
   } finally {
     await browser.close();
   }

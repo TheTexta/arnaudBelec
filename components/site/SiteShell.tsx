@@ -9,6 +9,7 @@ import { galleryLink } from "@/lib/gallery/model";
 import { useGallerySession } from "./GallerySession";
 import { siteLinks, SiteNavigation } from "./SiteNavigation";
 import { IndexPreview } from "./IndexPreview";
+import { animateScene } from "./scene-motion";
 
 function IndexMark() {
   return (
@@ -45,6 +46,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
   const [hovered, setHovered] = useState<IndexDestination | null>(null);
   const [focused, setFocused] = useState<IndexDestination | null>(null);
   const lastScroll = useRef(0);
+  const scene = useRef({ from: path, to: path, previousScroll: 0, indexOpen: false });
   const back = position.current ? galleryLink(position.current, position.variant) : "/";
   const parent = path.match(/^\/(video|fashion|blog|photos)\//)?.[1];
   const close = parent && !position.current ? `/${parent}` : back;
@@ -72,12 +74,9 @@ export function SiteShell({ children }: { children: ReactNode }) {
     // Keep Index present while Next fetches the destination. It closes in the
     // route commit, between the old and new captures, rather than on click.
     const element = dialog.current;
+    scene.current = { from: scene.current.to, to: path, previousScroll: lastScroll.current, indexOpen: !!element?.open };
     element?.close();
-    // The browser places both snapshots at the incoming pane's document
-    // position. Keep the old snapshot aligned to its previous viewport.
-    const nextScroll = window.scrollY;
-    document.documentElement.style.setProperty("--folio-exit-y", `${nextScroll - lastScroll.current}px`);
-    lastScroll.current = nextScroll;
+    lastScroll.current = window.scrollY;
     if (!home && element) {
       for (const name of ["--frame-x", "--frame-y", "--frame-line", "--index-shift"]) element.style.removeProperty(name);
     }
@@ -128,8 +127,8 @@ export function SiteShell({ children }: { children: ReactNode }) {
       <noscript>
         <SiteNavigation />
       </noscript>
-      <ViewTransition name="folio-content" default="none" update="folio-push"
-        onUpdate={() => () => document.documentElement.style.removeProperty("--folio-exit-y")}>
+      <ViewTransition name="folio-content" default="none" update="auto"
+        onUpdate={(_, types) => animateScene(scene.current, types.includes("folio-back"))}>
         <div id="public-content" tabIndex={-1} data-path={path} data-search={search || undefined}>
           {children}
         </div>
