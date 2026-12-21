@@ -75,5 +75,5 @@ export const publishedPost = cache(async (slug: string): Promise<PublishedPost |
   if (!cmsEnabled() || !validSlug(slug)) return null;
   const { readDocuments } = await import("../cms/store");
   const raw = (await readDocuments("posts", "live")).find(doc => doc.slug === slug && doc._status === "published");
-  return raw ? toPublicPost((await hydrateDocuments([raw], "live"))[0]) : null;
+  return raw ? toPublicPost((await hydrateDocuments([raw], "live", "posts"))[0]) : null;
 });

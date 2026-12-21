@@ -1,5 +1,6 @@
 import { CmsError } from "./database";
 import { mediaId } from "./site-access";
+import { sharedNodeSelection, type SharedSelection } from "../dextery-media/placements";
 
 const fail = (message = "The rich-text document is invalid."): never => { throw new CmsError(message, 400); };
 const object = (value: unknown): Record<string, unknown> => {
@@ -22,7 +23,7 @@ export function safeContentUrl(value: unknown): boolean {
 }
 
 /** Validate the existing Lexical JSON format without rewriting its node data. */
-export function validateContent(value: unknown): { mediaReferences: string[]; hasText: boolean } {
+export function validateContent(value: unknown): { mediaReferences: string[]; sharedSelections: SharedSelection[]; hasText: boolean } {
   let serialized: string;
   try { serialized = JSON.stringify(value); } catch { return fail(); }
   if (!serialized || Buffer.byteLength(serialized) > 1024 * 1024) return fail("The journal entry is too large.");
@@ -30,6 +31,7 @@ export function validateContent(value: unknown): { mediaReferences: string[]; ha
   const root = object(document.root);
   if (root.type !== "root" || !Array.isArray(root.children)) return fail();
   const ids = new Set<string>();
+  const sharedSelections: SharedSelection[] = [];
   let count = 0, hasText = false;
   function visit(node: unknown, depth: number) {
     if (++count > 10000 || depth > 100) return fail("The journal document is invalid or too large.");
@@ -63,11 +65,19 @@ export function validateContent(value: unknown): { mediaReferences: string[]; ha
       if (fields.linkType !== "internal" && (fields.linkType !== "custom" || !safeContentUrl(fields.url))) return fail("Use a safe web, email, telephone or relative link.");
     }
     if (item.type === "upload") {
-      const id = mediaId(item.value);
-      if (item.relationTo !== "media" || !id) return fail("Finish or remove every empty media insertion.");
-      ids.add(id);
-      // Earlier uploads without additional fields used JSON null.
-      if (item.fields != null) object(item.fields);
+      if (item.relationTo === "shared-media") {
+        const selection = sharedNodeSelection(item);
+        if (!selection || item.version !== 3 ||
+          Object.keys(item).some(key => !["type", "version", "relationTo", "value", "fields"].includes(key)) ||
+          Object.keys(object(item.fields)).some(key => key !== "kind")) return fail("Choose a shared media item from the library.");
+        sharedSelections.push(selection);
+      } else {
+        const id = mediaId(item.value);
+        if (item.relationTo !== "media" || !id) return fail("Finish or remove every empty media insertion.");
+        ids.add(id);
+        // Earlier uploads without additional fields used JSON null.
+        if (item.fields != null) object(item.fields);
+      }
     }
     if (containers.has(item.type)) {
       if (!Array.isArray(item.children)) return fail();
@@ -75,7 +85,7 @@ export function validateContent(value: unknown): { mediaReferences: string[]; ha
     } else if (item.children !== undefined) return fail();
   }
   visit(root, 0);
-  return { mediaReferences: [...ids], hasText };
+  return { mediaReferences: [...ids], sharedSelections, hasText };
 }
 
 export const contentMedia = (value: unknown): string[] => validateContent(value).mediaReferences;

@@ -8,6 +8,8 @@ import { DEFAULT_HOME_PALETTE, HOME_SECTIONS, validHexColour } from "@/lib/site/
 import { imageURL } from "@/lib/gallery/model";
 import RichEditor from "./RichEditor";
 import MediaLibrary from "./MediaLibrary";
+import SharedMediaLibrary from "./SharedMediaLibrary";
+import { SharedMedia } from "@/components/media/SharedMedia";
 import { cmsRequest } from "./request";
 import { ids, object, rows, text } from "./studio-model";
 
@@ -87,6 +89,20 @@ function MediaField({ label, value, kind, multiple = false, onChange, disabled, 
     {!disabled ? <details open={open} onToggle={event => setOpen(event.currentTarget.open)}>
       <summary>{multiple ? "Add" : selected.length ? "Replace" : "Choose"} {label.toLowerCase()}</summary>
       {open ? <MediaLibrary kind={kind} onSelect={select} /> : null}
+    </details> : null}
+  </fieldset>;
+}
+
+function SharedFilmField({ id, disabled, onChange }: { id: string; disabled: boolean; onChange: Change }) {
+  const [open, setOpen] = useState(false);
+  return <fieldset className="cms-studio-picker"><legend>Shared film</legend>
+    {id ? <>
+      <SharedMedia key={id} media={{ id, kind: "video", label: "Shared film", private: true }} />
+      <Action disabled={disabled} onClick={() => onChange(null)}>Clear shared film</Action>
+    </> : <p className="cms-note">None selected.</p>}
+    {!disabled ? <details open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary>{id ? "Replace shared film" : "Choose a shared film"}</summary>
+      {open ? <SharedMediaLibrary kind="video" onSelect={item => { onChange(item.id); setOpen(false); }} /> : null}
     </details> : null}
   </fieldset>;
 }
@@ -245,13 +261,14 @@ function SiteSettingsFields({ doc, onChange, disabled }: { doc: Doc; onChange: (
   </>;
 }
 
-export function DocumentFields({ kind, doc, onChange, disabled, expansion, recordKey }: {
-  kind: Kind; doc: Doc; onChange: (next: Doc) => void; disabled: boolean; expansion: boolean; recordKey: string;
+export function DocumentFields({ kind, doc, onChange, disabled, expansion, recordKey, sharedMedia = false }: {
+  kind: Kind; doc: Doc; onChange: (next: Doc) => void; disabled: boolean; expansion: boolean; recordKey: string; sharedMedia?: boolean;
 }) {
   if (kind === "site-settings") return <SiteSettingsFields doc={doc} onChange={onChange} disabled={disabled} />;
   const set = (key: string, value: unknown) => onChange({ ...doc, [key]: value });
   const project = kind !== "posts";
   const source = text(doc.videoSource) || (doc.film ? "upload" : "none");
+  const sharedFilm = sharedMedia ? <SharedFilmField id={text(doc.sharedFilm)} disabled={disabled} onChange={next => set("sharedFilm", next)} /> : null;
   return <>
     <Section title={project ? "Project details" : "Post details"}>
       <Text label="Title" value={doc.title} disabled={disabled} limit={200} onChange={next => set("title", next)} />
@@ -263,15 +280,21 @@ export function DocumentFields({ kind, doc, onChange, disabled, expansion, recor
     </Section>
     {kind === "videos" ? <Section title="Primary video">
       <Field label="Video source">{binding => <Select {...binding} value={text(doc.videoSource)} disabled={disabled} onChange={event => set("videoSource", event.target.value || null)}>
-        <option value="">Automatic (uploaded film if selected)</option><option value="upload">Uploaded film</option><option value="youtube">YouTube</option><option value="none">None</option>
+        <option value="">Automatic (uploaded film if selected)</option><option value="upload">Uploaded film</option>
+        {sharedMedia || source === "shared" ? <option value="shared" disabled={!sharedMedia}>Shared film</option> : null}
+        <option value="youtube">YouTube</option><option value="none">None</option>
       </Select>}</Field>
       <p className="cms-note">Switching sources keeps the original selection.</p>
       {source === "youtube" ? <Text label="YouTube URL or video ID" value={doc.youtubeUrl} disabled={disabled} limit={2048} onChange={next => set("youtubeUrl", next)} />
-        : source === "upload" || !doc.videoSource ? <MediaField label="Primary film" kind="video" value={doc.film} disabled={disabled} onChange={next => set("film", next)} />
+        : source === "shared" ? sharedFilm ?? <Notice>Shared media is disabled.</Notice>
+          : source === "upload" || !doc.videoSource ? <MediaField label="Primary film" kind="video" value={doc.film} disabled={disabled} onChange={next => set("film", next)} />
           : <Notice>No primary player. Only text and images will appear.</Notice>}
-    </Section> : kind === "fashion-projects" ? <Section title="Film"><MediaField label="Film" kind="video" value={doc.film} disabled={disabled} onChange={next => set("film", next)} /></Section> : null}
+    </Section> : kind === "fashion-projects" ? <Section title="Film" hint={sharedMedia ? "A selected shared film appears in place of the native film. The native selection is kept." : undefined}>
+      <MediaField label="Film" kind="video" value={doc.film} disabled={disabled} onChange={next => set("film", next)} />
+      {sharedFilm}
+    </Section> : null}
     <Section title={project ? "Project story" : "Writing"}>
-      <RichEditor key={recordKey} value={doc.body} disabled={disabled} onChange={(next: unknown) => set("body", next)} />
+      <RichEditor key={recordKey} value={doc.body} disabled={disabled} sharedMedia={sharedMedia} onChange={(next: unknown) => set("body", next)} />
     </Section>
     {project ? <>
       <Section title="Images" hint="Use the controls to arrange reading and playback order. Originals remain in Media when removed from a project.">

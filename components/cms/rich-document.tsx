@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { sharedNodeSelection } from "@/lib/dextery-media/placements";
 
 export type RichNode = Record<string, unknown> & { type: string; children?: RichNode[] };
 
@@ -88,7 +89,7 @@ export function prepareRichDocument(value: unknown): RichDocumentInput {
     if (node.type === "link") {
       if (!richRecord(node.fields) && typeof node.url !== "string") problem = "A link has an unsupported structure. Editing is disabled to protect it.";
     } else if (node.type === "upload") {
-      if (node.relationTo !== "media" || !(typeof node.value === "string" || richRecord(node.value))) problem = "A media insertion has an unsupported structure. Editing is disabled to protect it.";
+      if (!sharedNodeSelection(node) && (node.relationTo !== "media" || !(typeof node.value === "string" || richRecord(node.value)))) problem = "A media insertion has an unsupported structure. Editing is disabled to protect it.";
     } else if (!keys[node.type]) {
       problem = `Unsupported content type “${node.type}”. Editing is disabled; the original document is unchanged.`;
     } else if (Object.keys(node).some(key => !keys[String(node.type)].includes(key))) {

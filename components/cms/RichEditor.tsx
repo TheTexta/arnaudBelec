@@ -22,12 +22,14 @@ import {
   type ElementFormatType, type LexicalNode, type RangeSelection, type TextFormatType,
 } from "lexical";
 import MediaLibrary from "./MediaLibrary";
+import SharedMediaLibrary from "./SharedMediaLibrary";
 import { cmsRequest } from "./request";
 import { prepareRichDocument, richHref, richRecord } from "./rich-document";
-import { editorDocument, JournalLinkNode, journalLinkReplacement, JournalUploadNode, storedDocument } from "./rich-nodes";
+import { editorDocument, JournalLinkNode, journalLinkReplacement, JournalUploadNode, SharedUploadPreview, storedDocument } from "./rich-nodes";
+import type { SharedSelection } from "@/lib/dextery-media/placements";
 import "./rich-editor.css";
 
-export type RichEditorProps = { value: unknown; onChange: (value: unknown) => void; disabled?: boolean };
+export type RichEditorProps = { value: unknown; onChange: (value: unknown) => void; disabled?: boolean; sharedMedia?: boolean };
 
 function ProtectedDocument({ problem, value }: { problem: string; value: unknown }) {
   let json = "";
@@ -66,13 +68,14 @@ const formats: { type: TextFormatType; label: string }[] = [
   { type: "superscript", label: "Superscript" },
 ];
 
-function Toolbar({ disabled }: { disabled: boolean }) {
+function Toolbar({ disabled, sharedMedia }: { disabled: boolean; sharedMedia: boolean }) {
   const [editor] = useLexicalComposerContext();
   const savedSelection = useRef<RangeSelection | null>(null);
   const [selection, setSelection] = useState({ block: "paragraph", alignment: "left", formats: [] as TextFormatType[], linked: false });
   const [undo, setUndo] = useState(false);
   const [redo, setRedo] = useState(false);
   const [picker, setPicker] = useState(false);
+  const [sharedPicker, setSharedPicker] = useState(false);
   const [linkPanel, setLinkPanel] = useState(false);
   const [linkType, setLinkType] = useState<"custom" | "internal">("custom");
   const [url, setUrl] = useState("");
@@ -212,19 +215,26 @@ function Toolbar({ disabled }: { disabled: boolean }) {
     </div> : null}
     {picker && !disabled ? <section className="rich-editor-picker" id={`${id}-media`} aria-label="Choose media for this document">
       <button type="button" onClick={() => setPicker(false)}>Close media picker</button>
-      <MediaLibrary onSelect={(mediaId: string) => {
+      {sharedMedia ? <button type="button" aria-pressed={sharedPicker} onClick={() => setSharedPicker(value => !value)}>{sharedPicker ? "Show native media" : "Show shared media"}</button> : null}
+      {sharedMedia && sharedPicker ? <SharedMediaLibrary onSelect={(item: SharedSelection) => {
+        run(() => {
+          if (!$getSelection()) $getRoot().selectEnd();
+          $insertNodeToNearestRoot(new JournalUploadNode({ type: "upload", version: 3, relationTo: "shared-media", value: item.id, fields: { kind: item.kind } }));
+        });
+        setPicker(false);
+      }} /> : <MediaLibrary onSelect={(mediaId: string) => {
         if (disabled || !/^[a-zA-Z0-9_-]+$/.test(mediaId)) return;
         run(() => {
           if (!$getSelection()) $getRoot().selectEnd();
           $insertNodeToNearestRoot(new JournalUploadNode({ type: "upload", version: 3, relationTo: "media", value: mediaId, fields: {} }));
         });
         setPicker(false);
-      }} />
+      }} />}
     </section> : null}
   </>;
 }
 
-export default function RichEditor({ value, onChange, disabled = false }: RichEditorProps) {
+export default function RichEditor({ value, onChange, disabled = false, sharedMedia = false }: RichEditorProps) {
   // Intentionally sampled once. Autosave responses must not reset the document,
   // history or caret; the owning form should key this component by document ID.
   const [initial] = useState(() => ({ value, ...prepareRichDocument(value) }));
@@ -248,9 +258,9 @@ export default function RichEditor({ value, onChange, disabled = false }: RichEd
   }));
   if (initial.problem || failed) return <ProtectedDocument value={initial.value} problem={initial.problem ?? "The editor encountered content it could not preserve safely. Editing is disabled."} />;
   return <EditorBoundary value={initial.value}>
-    <LexicalComposer initialConfig={config}>
+    <SharedUploadPreview.Provider value={sharedMedia}><LexicalComposer initialConfig={config}>
       <div className="rich-editor" aria-disabled={disabled || undefined}>
-        <Toolbar disabled={disabled} />
+        <Toolbar disabled={disabled} sharedMedia={sharedMedia} />
         <div className="rich-editor-writing">
           <RichTextPlugin contentEditable={<ContentEditable className="rich-editor-input" aria-label="Body" />} placeholder={<p className="rich-editor-placeholder">Write your entry…</p>} ErrorBoundary={LexicalErrorBoundary} />
         </div>
@@ -260,6 +270,6 @@ export default function RichEditor({ value, onChange, disabled = false }: RichEd
         <EditablePlugin disabled={disabled} />
         <OnChangePlugin ignoreSelectionChange onChange={state => { if (!disabled && !failure.current) onChange(storedDocument(state.toJSON())); }} />
       </div>
-    </LexicalComposer>
+    </LexicalComposer></SharedUploadPreview.Provider>
   </EditorBoundary>;
 }

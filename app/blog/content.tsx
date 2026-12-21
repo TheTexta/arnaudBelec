@@ -1,5 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { OriginalVideo } from "@/components/media/OriginalVideo";
+import { SharedMedia } from "@/components/media/SharedMedia";
+import { sharedPlayback } from "@/lib/dextery-media/placements";
 import { richBlockStyle, richLinkHref, richMediaUrl, richRecord } from "@/components/cms/rich-document";
 
 function formattedText(node: Record<string, unknown>): ReactNode {
@@ -79,6 +81,10 @@ export default function BlogContent({ body, preview = false }: { body: unknown; 
         return href ? <a href={href} target={newTab ? "_blank" : undefined} rel={newTab ? "noopener noreferrer" : undefined}>{children}</a> : children;
       }
       case "upload": return mediaNode(node, preview);
+      case "shared-upload": {
+        const media = sharedPlayback(node.value, preview);
+        return media ? <figure><SharedMedia key={media.id} media={media} /></figure> : null;
+      }
       case "horizontalrule": return <hr />;
       // An unfamiliar container cannot inject markup, but its readable children
       // are still useful. The editor refuses to rewrite unsupported documents.

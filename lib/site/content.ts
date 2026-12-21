@@ -1,5 +1,7 @@
 import type { PublicMedia } from "./types";
 import type { RichTextBody, RichTextNode } from "./content-types";
+import { sharedAssetId, sharedNodeSelection, sharedPlayback, type SharedPlayback, type SharedSelection } from "../dextery-media/placements";
+import type { Kind } from "../cms/model";
 
 export type ContentScope = "live" | "edit";
 export type Raw = Record<string, unknown>;
@@ -30,6 +32,7 @@ export function safeLink(value: unknown): string {
 type Resolvers = {
   media: (value: unknown) => PublicMedia | null;
   post: (value: unknown) => { id: string; slug: string } | null;
+  shared?: (value: SharedSelection) => SharedPlayback | null;
 };
 const directions = new Set(["ltr", "rtl"]);
 const alignments = new Set(["left", "start", "center", "right", "end", "justify", ""]);
@@ -62,6 +65,11 @@ export function publicBody(value: unknown, scope: ContentScope = "live", resolve
       if (typeof raw.value === "number") node.value = raw.value;
       if (typeof raw.checked === "boolean") node.checked = raw.checked;
     }
+    if (raw.type === "upload" && raw.relationTo === "shared-media") {
+      const selection = sharedNodeSelection(raw);
+      return { type: "shared-upload", version: 1, value: selection ? resolvers?.shared?.(selection) ?? null : null };
+    }
+    if (raw.type === "shared-upload") return { type: "shared-upload", version: 1, value: sharedPlayback(raw.value, scope === "edit") };
     if (raw.type === "upload") {
       node.relationTo = "media";
       node.value = raw.relationTo === "media" ? (resolvers ? resolvers.media(raw.value) : toPublicMedia(raw.value, scope)) : null;
@@ -97,14 +105,16 @@ const homeSections = ["photography", "journal", "video", "fashion"] as const;
 
 // Only used on the server after the live/edit document read. No persistent cache:
 // every request must ask the media gateway for current publication permission.
-export async function hydrateDocuments(documents: Raw[], scope: ContentScope): Promise<Raw[]> {
+export async function hydrateDocuments(documents: Raw[], scope: ContentScope, collection?: Exclude<Kind, "site-settings">): Promise<Raw[]> {
   const mediaIds = new Set<string>(), postIds = new Set<string>();
+  let hasShared = false;
   const remember = (value: unknown) => { const id = relationshipId(value); if (id) mediaIds.add(id); };
   let count = 0;
   function scan(value: unknown, depth = 0) {
     if (++count > 100_000 || depth > 100) return;
     const node = object(value);
     if (node.type === "upload" && node.relationTo === "media") remember(node.value);
+    if (sharedNodeSelection(node)) hasShared = true;
     if (node.type === "link" || node.type === "autolink") {
       const fields = object(node.fields), doc = object(fields.doc);
       if (fields.linkType === "internal" && doc.relationTo === "posts") {
@@ -114,15 +124,20 @@ export async function hydrateDocuments(documents: Raw[], scope: ContentScope): P
     if (Array.isArray(node.children)) node.children.forEach(child => scan(child, depth + 1));
   }
   for (const doc of documents) {
+    if (sharedAssetId(doc.sharedFilm)) hasShared = true;
     mediaFields.forEach(key => remember(doc[key]));
     mediaArrays.forEach(key => { if (Array.isArray(doc[key])) doc[key].forEach(remember); });
     const home = object(doc.homepage);
     homeSections.forEach(key => { const choice = object(home[key]); if (choice.source === "media") remember(choice.image); });
     scan(object(doc.body).root);
   }
-  const [mediaRows, relatedPosts] = await Promise.all([
+  const enabled = hasShared && process.env.DEXTERY_MEDIA_ENABLED === "true";
+  const [mediaRows, relatedPosts, shared] = await Promise.all([
     mediaIds.size ? import("../cms/media").then(({ getMedia }) => getMedia([...mediaIds], scope)) : [],
     postIds.size ? import("../cms/store").then(({ readDocuments }) => readDocuments("posts", scope)) : [],
+    enabled && scope === "live" && collection
+      ? import("../cms/shared-media").then(({ sharedPublications }) => sharedPublications(collection, documents)).catch(() => null)
+      : null,
   ]);
   const media = new Map<string, PublicMedia & { verified: true }>();
   for (const row of mediaRows) {
@@ -136,8 +151,16 @@ export async function hydrateDocuments(documents: Raw[], scope: ContentScope): P
   }
   const resolveMedia = (value: unknown) => media.get(relationshipId(value)) ?? null;
   return documents.map(doc => {
-    const hydrated: Raw = { ...doc, body: publicBody(doc.body, scope, { media: resolveMedia, post: value => posts.get(relationshipId(value)) ?? null }) };
+    function resolveShared(selection: SharedSelection): SharedPlayback | null {
+      if (!enabled) return null;
+      if (scope === "edit") return { ...selection, label: `Shared ${selection.kind}`, private: true };
+      const item = shared?.get(`${doc.id}/${selection.id}`);
+      return item?.kind === selection.kind ? item : null;
+    }
+    const hydrated: Raw = { ...doc, body: publicBody(doc.body, scope, { media: resolveMedia, post: value => posts.get(relationshipId(value)) ?? null, shared: resolveShared }) };
     mediaFields.forEach(key => { hydrated[key] = resolveMedia(doc[key]); });
+    const sharedFilm = sharedAssetId(doc.sharedFilm);
+    if (sharedFilm) hydrated.sharedPlayback = resolveShared({ id: sharedFilm, kind: "video" });
     mediaArrays.forEach(key => { hydrated[key] = Array.isArray(doc[key]) ? doc[key].flatMap(value => { const item = resolveMedia(value); return item ? [item] : []; }) : []; });
     if (doc.homepage) {
       const home = object(doc.homepage);

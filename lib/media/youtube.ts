@@ -1,7 +1,7 @@
-export type VideoSource = "upload" | "youtube" | "none";
+export type VideoSource = "upload" | "shared" | "youtube" | "none";
 
 export function effectiveVideoSource(value: unknown, hasUploadedFilm: boolean): VideoSource {
-  return value === "youtube" || value === "none" || value === "upload" ? value : hasUploadedFilm ? "upload" : "none";
+  return value === "youtube" || value === "none" || value === "upload" || value === "shared" ? value : hasUploadedFilm ? "upload" : "none";
 }
 
 export function youtubeVideoId(value: unknown): string | null {

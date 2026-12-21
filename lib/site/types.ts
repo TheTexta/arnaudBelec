@@ -2,6 +2,7 @@ import type { RichTextBody } from "./content-types";
 import { defaultHomepage, type HomepageSettings } from "./homepage";
 import type { PagePalette } from "./page-palette";
 import type { VideoSource } from "../media/youtube";
+import type { SharedPlayback } from "../dextery-media/placements";
 
 export type ProjectKind = "video" | "fashion";
 
@@ -25,6 +26,7 @@ export type PublicProject = {
   body: RichTextBody;
   cover: PublicMedia | null;
   film: PublicMedia | null;
+  sharedPlayback?: SharedPlayback | null;
   adaptivePlayback?: string;
   videoSource: VideoSource;
   youtubeId: string | null;

@@ -12,6 +12,7 @@ import { chromium } from "playwright";
 import { offlineEnvironment } from "../validation/run.mjs";
 import { initializeFixture } from "./fixture-database";
 import { verifyFilmArchive, verifyLoginControls, verifyMediaControls, verifyPhotographQueueControls, verifyReviewControls, verifySettingsControls } from "./verify-controls";
+import { createSharedMediaFixture, verifySharedMedia } from "./shared-media-fixture";
 
 async function listen(server: Server) {
   server.listen(0, "127.0.0.1");
@@ -43,6 +44,7 @@ const reservation = createServer();
 const port = await listen(reservation);
 reservation.close();
 const origin = `http://127.0.0.1:${port}`;
+const shared = process.env.ARNAUD_TEST_SHARED_MEDIA === "true" ? await createSharedMediaFixture() : null;
 const next = createRequire(import.meta.url).resolve("next/dist/bin/next");
 const child = spawn(process.execPath, [next, "start", "--hostname", "127.0.0.1", "--port", String(port)], {
   env: {
@@ -52,6 +54,7 @@ const child = spawn(process.execPath, [next, "start", "--hostname", "127.0.0.1",
     SUPABASE_ADMIN_USER_IDS: user.id, SUPABASE_URL: provider, NEXT_PUBLIC_SUPABASE_ANON_KEY: "fixture",
     SUPABASE_SERVICE_ROLE_KEY: "test-only",
     R2_ACCOUNT_ID: "a".repeat(32), R2_ACCESS_KEY_ID: "fixture", R2_SECRET_ACCESS_KEY: "x".repeat(40),
+    ...shared?.env,
   }, stdio: ["ignore", "pipe", "inherit"],
 });
 const browser = await chromium.launch();
@@ -62,8 +65,8 @@ try {
     child.once("exit", () => { clearTimeout(timeout); reject(new Error("Next exited")); });
   });
   await ready;
-  const context = await browser.newContext({ baseURL: origin });
-  await context.route("**/*", route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  const context = await browser.newContext({ baseURL: origin, ignoreHTTPSErrors: Boolean(shared) });
+  await context.route("**/*", route => [origin, shared?.origin].includes(new URL(route.request().url()).origin) ? route.continue() : route.abort());
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   const errors: string[] = [];
@@ -77,6 +80,7 @@ try {
   await page.waitForURL(origin + "/cms");
   const cookies = await context.cookies();
   assert.ok(cookies.some(cookie => cookie.name === "__Host-arnaud-cms-access" && cookie.httpOnly && cookie.secure));
+  if (!shared) assert.equal((await request.get("/api/cms/dextery-media/assets")).status(), 404);
   assert.equal((await request.post("/api/cms/cms-users/refresh-token", { headers: { Origin: origin } })).status(), 200);
   assert.equal((await request.post(api, { headers: { Origin: "https://other.invalid" }, data: {} })).status(), 403);
   await verifyPhotographQueueControls(page);
@@ -226,6 +230,11 @@ try {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} overflows at ${width}`);
     }
   }
+  if (shared) {
+    await page.setViewportSize({ width: 1280, height: 820 });
+    await verifySharedMedia(page, shared, origin);
+    console.log("Shared media browser upload, preview, HLS, reuse, publication and withdrawal checks passed.");
+  }
   assert.equal((await request.post("/api/cms/cms-users/logout", { headers: { Origin: origin } })).status(), 200);
   assert.equal((await request.get(api)).status(), 401);
   assert.deepEqual(errors, []);
@@ -237,4 +246,5 @@ try {
   auth.close();
   await database.stop();
   await pg.close();
+  await shared?.close();
 }

@@ -45,8 +45,8 @@ export function previewPath(kind: Kind, id: string) {
 
 const fields: Record<Kind, string[]> = {
   posts: ["title", "slug", "excerpt", "body", "palette"],
-  videos: ["title", "slug", "excerpt", "cover", "videoSource", "youtubeUrl", "film", "body", "gallery", "turntableFrames", "credits", "year"],
-  "fashion-projects": ["title", "slug", "excerpt", "cover", "palette", "film", "body", "gallery", "turntableFrames", "credits", "year"],
+  videos: ["title", "slug", "excerpt", "cover", "videoSource", "youtubeUrl", "film", "sharedFilm", "body", "gallery", "turntableFrames", "credits", "year"],
+  "fashion-projects": ["title", "slug", "excerpt", "cover", "palette", "film", "sharedFilm", "body", "gallery", "turntableFrames", "credits", "year"],
   "site-settings": ["homepage", "videoPage", "intro", "contactEmail", "socialLinks", "featuredPhotoId", "ambientAudio", "colourPhotoIds", "monochromePhotoIds", "newsletterEnabled"],
 };
 
