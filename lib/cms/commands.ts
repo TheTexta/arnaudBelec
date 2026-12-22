@@ -16,7 +16,7 @@ export function uuid(value: unknown): string {
 // Only editorial fields cross this boundary. In particular a client cannot set
 // publication state, first-publication dates, a version owner or media grants.
 const story = ["title", "slug", "excerpt", "body"];
-const project = [...story, "cover", "film", "gallery", "turntableFrames", "credits", "year"];
+const project = [...story, "cover", "film", "sharedFilm", "gallery", "turntableFrames", "credits", "year"];
 const fields: Record<Kind, string[]> = {
   posts: [...story, "palette"],
   videos: [...project, "videoSource", "youtubeUrl"],

@@ -96,7 +96,7 @@ photography needs only those two values. Photograph administration also needs a
 server-only service-role key and an allowlisted Supabase Auth user UUID.
 See [photography setup](docs/photography.md#configuration-and-storage).
 
-Keep CMS, expansion, newsletter and journal-upload flags off until their separate
+Keep CMS, expansion, newsletter, shared-media and journal-upload flags off until their separate
 schema/provider prerequisites are met. CMS needs a restricted Postgres connection
 and an exact local origin. Use the [isolated workspace checks](docs/custom-cms.md);
 never mix fixture
@@ -111,8 +111,10 @@ databases with production credentials. Never expose privileged keys as `NEXT_PUB
   default. Optional server-only `CMS_ACCESS_MODE=shadow|shared` evaluates
   `cms_has_access` as the verified user, not the service role; see the
   [workspace contract](docs/custom-cms.md).
-- Photography supports Supabase/R2 originals. CMS media remains private
-  in R2 and is served through access-checked, short-lived redirects.
+- Photography supports Supabase/R2 originals. Native CMS media remains private
+  in R2 and is served through access-checked, short-lived redirects. The optional
+  [shared media workflow](docs/custom-cms.md#shared-media) supports resumable
+  originals and HLS films in Journal, Video and Fashion.
 - `lib/gallery/` and `components/site/gallery/` share frame geometry across
   the opening, print, light and pointer interaction. Canvas uses WebGL2 water
   with a software path and an HTML print fallback. Reduced motion bypasses

@@ -6,6 +6,7 @@ import BlogContent from "@/app/blog/content";
 import type { PublicProject } from "@/lib/site/types";
 import { TurntableViewer } from "@/components/garment-viewer/TurntableViewer";
 import { ProjectMedia } from "./ProjectMedia";
+import { SharedMedia } from "@/components/media/SharedMedia";
 import { ProjectBand, projectLight } from "./ProjectControls";
 import { useDevelop } from "./useDevelop";
 import { paletteStyle } from "@/lib/site/palette-style";
@@ -23,7 +24,7 @@ export function ProjectFashion({
   const [selected, setSelected] = useState(0);
   const [positions, setPositions] = useState<Record<string, number>>({});
   const project = projects[selected];
-  const candidates = [project.cover, project.film, ...project.gallery].filter(
+  const candidates = [project.cover, project.sharedPlayback, project.film, ...project.gallery].filter(
     (item): item is NonNullable<typeof item> => Boolean(item),
   );
   const media = candidates.filter(
@@ -79,8 +80,9 @@ export function ProjectFashion({
                   <span
                     className="project-look-thumbnail"
                     style={
-                      item.mimeType.startsWith("image/")
+                      "mimeType" in item && item.mimeType.startsWith("image/")
                         ? { backgroundImage: `url(${JSON.stringify(item.url)})` }
+                        : "poster" in item && item.poster ? { backgroundImage: `url(${JSON.stringify(item.poster)})` }
                         : undefined
                     }
                   />
@@ -122,9 +124,9 @@ export function ProjectFashion({
         <section ref={look} className="project-look" aria-label={`${project.title} — selected look`}>
           {media.map((item, index) => (
             <div className="project-look-frame" hidden={index !== position} key={item.id}>
-              {index === position || item.mimeType.startsWith("image/") ? (
-                <ProjectMedia media={item} eager={index === 0} />
-              ) : null}
+              {"mimeType" in item
+                ? (index === position || item.mimeType.startsWith("image/") ? <ProjectMedia media={item} eager={index === 0} /> : null)
+                : index === position ? <figure className="site-project-media"><SharedMedia media={item} /></figure> : null}
             </div>
           ))}
           {!media.length && !project.turntableFrames.length ? (
@@ -147,7 +149,8 @@ export function ProjectFashion({
           >
             <span
               style={
-                next.mimeType.startsWith("image/") ? { backgroundImage: `url(${JSON.stringify(next.url)})` } : undefined
+                "mimeType" in next && next.mimeType.startsWith("image/") ? { backgroundImage: `url(${JSON.stringify(next.url)})` }
+                  : "poster" in next && next.poster ? { backgroundImage: `url(${JSON.stringify(next.poster)})` } : undefined
               }
             />
           </button>

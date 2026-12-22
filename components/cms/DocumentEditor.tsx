@@ -12,9 +12,11 @@ import { cmsRequest } from "./request";
 import { displayDate, documentTitle, editorPath, labels, previewPath, publicationLabel, text } from "./studio-model";
 import { useDocumentEditor } from "./useDocumentEditor";
 
-export default function DocumentEditor({ kind, id, history, versionId, expansion }: { kind: Kind; id?: string; history: boolean; versionId?: string; expansion: boolean }) {
+export default function DocumentEditor({ kind, id, history, versionId, expansion, sharedMedia = false }: { kind: Kind; id?: string; history: boolean; versionId?: string; expansion: boolean; sharedMedia?: boolean }) {
   const [review, setReview] = useState<"publish" | "unpublish" | "restore" | null>(null);
-  const editor = useDocumentEditor(kind, id, history, Boolean(review));
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState("");
+  const editor = useDocumentEditor(kind, id, history, Boolean(review) || syncing);
   const [versions, setVersions] = useState<Doc[] | null>(null);
   const [historyError, setHistoryError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -41,9 +43,23 @@ export default function DocumentEditor({ kind, id, history, versionId, expansion
 
   async function confirm() {
     if (!review) return;
+    setSyncMessage("");
     const ok = await editor.command(review, review === "restore" ? { versionId } : {});
     if (ok) { setReview(null); if (review === "restore") setRestored(true); }
     else setReview(null);
+  }
+
+  async function retrySharedMedia() {
+    if (!editor.id || syncing) return;
+    setSyncing(true); setSyncMessage("");
+    try {
+      const result = await cmsRequest(`/api/cms/dextery-publication/${kind}/${encodeURIComponent(editor.id)}`, { method: "POST" });
+      if (typeof result.pending !== "boolean") throw new Error("Shared media update could not be confirmed.");
+      editor.updateSharedPending(result.pending);
+      setSyncMessage(result.pending ? "Shared media still has pending updates." : "Shared media is up to date.");
+    } catch (reason) {
+      setSyncMessage(reason instanceof Error ? reason.message : "Shared media update could not be confirmed.");
+    } finally { setSyncing(false); }
   }
 
   return <div className="cms-studio-editor">
@@ -78,7 +94,7 @@ export default function DocumentEditor({ kind, id, history, versionId, expansion
             <div className="cms-row"><p>{displayDate(selected.versionDate)} · {selected.autosave ? "Autosave" : "Saved version"}</p>
               <Action tone="primary" disabled={working || blocked || restored} onClick={() => setReview("restore")}>Restore as private draft…</Action></div>
             {restored ? <a className="cms-action" href={path}>Edit restored draft</a> : null}
-            <DocumentFields kind={kind} doc={selected} disabled onChange={() => {}} expansion={expansion} recordKey={`${kind}/${id}/${versionId}`} />
+            <DocumentFields kind={kind} doc={selected} disabled onChange={() => {}} expansion={expansion} sharedMedia={sharedMedia} recordKey={`${kind}/${id}/${versionId}`} />
           </> : <Notice error>This saved version is unavailable. <a href={`${path}/versions`}>Return to history.</a></Notice>
             : versions.length ? <ol className="cms-studio-list">{versions.map(version => <li className="cms-entry" key={text(version.versionId)}>
               <div className="cms-row"><a href={`${path}/versions/${encodeURIComponent(text(version.versionId))}`}>{displayDate(version.versionDate)}</a><span>{version.autosave ? "Autosave" : "Saved version"}</span></div>
@@ -89,13 +105,17 @@ export default function DocumentEditor({ kind, id, history, versionId, expansion
         <div role="status" aria-live="polite">{working ? editor.busy === "autosave" ? "Autosaving privately…" : "Saving…"
           : editor.dirty ? "Unsaved changes" : editor.id ? "All changes saved" : "New private draft"}</div>
         <div className="cms-actions">
-          <Action disabled={working || blocked || !editor.dirty && Boolean(editor.id)} onClick={() => void editor.command("save")}>Save draft</Action>
-          <Action tone="primary" disabled={working || blocked} onClick={() => setReview("publish")}>Publish…</Action>
-          {editor.saved.isLive ? <Action disabled={working || blocked || editor.dirty} onClick={() => setReview("unpublish")}>Unpublish…</Action> : null}
+          <Action disabled={working || syncing || blocked || !editor.dirty && Boolean(editor.id)} onClick={() => void editor.command("save")}>Save draft</Action>
+          <Action tone="primary" disabled={working || syncing || blocked} onClick={() => setReview("publish")}>Publish…</Action>
+          {editor.saved.isLive ? <Action disabled={working || syncing || blocked || editor.dirty} onClick={() => setReview("unpublish")}>Unpublish…</Action> : null}
         </div>
       </div>
       <p className="cms-note">Drafts autosave privately. Publish to update the site.</p>
-      <DocumentFields kind={kind} doc={editor.doc} onChange={editor.change} disabled={locked || Boolean(review)} expansion={expansion} recordKey={`${kind}/${id || "new"}`} />
+      {sharedMedia && editor.saved.sharedMediaPending === true ? <Notice>
+        Shared media publication or withdrawal is still pending. <Action disabled={syncing || working} onClick={() => void retrySharedMedia()}>{syncing ? "Retrying…" : "Retry shared media update"}</Action>
+      </Notice> : null}
+      {syncMessage ? <Notice>{syncMessage}</Notice> : null}
+      <DocumentFields kind={kind} doc={editor.doc} onChange={editor.change} disabled={locked || Boolean(review)} expansion={expansion} sharedMedia={sharedMedia} recordKey={`${kind}/${id || "new"}`} />
       <section className="cms-studio-section cms-studio-metadata" aria-label="Document information">
         <h2>Document information</h2><dl><dt>Status</dt><dd>{publicState}</dd><dt>Saved revision</dt><dd>{String(editor.saved.editRevision ?? 0)}</dd>
           {editor.saved.firstPublishedAt ? <><dt>First published</dt><dd>{displayDate(editor.saved.firstPublishedAt)}</dd></> : null}

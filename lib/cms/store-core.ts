@@ -8,6 +8,12 @@ type Dependencies = {
   CmsError: new (message: string, status: number) => Error;
   validateDocument: (db: PoolClient, kind: Kind, data: Doc, publishing: boolean) => Promise<Doc>;
   queueFirstPublication: (db: PoolClient, id: string) => Promise<unknown>;
+  sharedMedia?: {
+    enabled: () => boolean;
+    checkDraft: (kind: Kind, doc: Doc, previous: Doc) => void;
+    stage: (db: PoolClient, kind: Kind, doc: Doc, live: Doc | null, publishing: boolean) => Promise<boolean>;
+    pending: (db: PoolClient, kind: Kind, id: string) => Promise<boolean>;
+  };
 };
 type Row = Record<string, unknown>;
 type Schema = (typeof tables)[Kind];
@@ -236,11 +242,14 @@ export function createDocumentStore(deps: Dependencies) {
       await db.query(`INSERT INTO ${table} (_parent_id, ${names.join(", ")}) SELECT $1::uuid, ${names.join(", ")} FROM jsonb_to_recordset($2::jsonb) AS rows(${fields.map(([name, type]) => `${column(name)} ${type}`).join(", ")})`, [id, JSON.stringify(encoded)]);
     }
   }
-  async function persistMain(db: PoolClient, schema: Schema, doc: Doc, id: string, exists: boolean) {
-    const fields = [...schema.fields, ...metadata];
+  function writeFields(schema: Schema, doc: Doc, clearSharedFilm = false) {
+    return [...schema.fields, ...metadata].filter(([path]) => path !== "sharedFilm" || doc.sharedFilm != null || clearSharedFilm || deps.sharedMedia?.enabled());
+  }
+  async function persistMain(db: PoolClient, schema: Schema, doc: Doc, id: string, prior: Row | undefined) {
+    const fields = writeFields(schema, doc, Boolean(prior && Object.hasOwn(prior, "shared_film_id")));
     const names = fields.map(([, name]) => name);
     const values = fields.map(([path]) => path === "body" ? JSON.stringify(get(doc, path) ?? null) : get(doc, path) ?? null);
-    if (exists) {
+    if (prior) {
       await db.query(`UPDATE ${sqlTable(schema.main)} SET ${names.map((name, i) => `${column(name)} = $${i + 2}`).join(", ")} WHERE id = $1::uuid`, [id, ...values]);
     } else {
       await db.query(`INSERT INTO ${sqlTable(schema.main)} (id, ${names.map(column).join(", ")}) VALUES ($1::uuid, ${values.map((_, i) => `$${i + 2}`).join(", ")})`, [id, ...values]);
@@ -252,8 +261,9 @@ export function createDocumentStore(deps: Dependencies) {
     const scope = global ? "" : " WHERE parent_id = $1::uuid";
     await db.query(`UPDATE ${sqlTable(schema.versions)} SET latest = false${scope}${global ? " WHERE" : " AND"} latest`, global ? [] : [id]);
     const versionId = randomUUID();
-    const names = ["id", ...(!global ? ["parent_id"] : []), ...[...schema.fields, ...metadata].map(([, name]) => `version_${name}`), "latest", "autosave", "created_at", "updated_at"];
-    const values = [versionId, ...(!global ? [id] : []), ...[...schema.fields, ...metadata].map(([path]) => path === "body" ? JSON.stringify(get(doc, path) ?? null) : get(doc, path) ?? null), true, autosave, doc.updatedAt, doc.updatedAt];
+    const fields = writeFields(schema, doc);
+    const names = ["id", ...(!global ? ["parent_id"] : []), ...fields.map(([, name]) => `version_${name}`), "latest", "autosave", "created_at", "updated_at"];
+    const values = [versionId, ...(!global ? [id] : []), ...fields.map(([path]) => path === "body" ? JSON.stringify(get(doc, path) ?? null) : get(doc, path) ?? null), true, autosave, doc.updatedAt, doc.updatedAt];
     await db.query(`INSERT INTO ${sqlTable(schema.versions)} (${names.map(column).join(", ")}) VALUES (${values.map((_, i) => `$${i + 1}`).join(", ")})`, values);
     await persistChildren(db, schema, doc, versionId, true);
     return { ...doc, versionId, versionDate: doc.updatedAt, autosave };
@@ -289,6 +299,7 @@ export function createDocumentStore(deps: Dependencies) {
       if (command.action === "delete") {
         if (main?._status !== "draft") fail("Unpublish this post before deleting it.", 409);
         if (saved.title !== command.confirmationTitle) fail("The saved title changed. Reload and confirm deletion again.", 409);
+        if (await deps.sharedMedia?.pending(db, kind, id)) fail("Retry the shared media withdrawal before deleting this post.", 400);
         // Explicitly remove history even on old schemas whose FK used SET NULL.
         // Media and newsletter records are never deleted by this operation.
         await db.query("DELETE FROM arnaud_cms._posts_v WHERE parent_id = $1::uuid", [id]);
@@ -316,13 +327,16 @@ export function createDocumentStore(deps: Dependencies) {
         createdAt: date(main?.created_at ?? saved.createdAt) ?? now, updatedAt: now,
         ...(!global ? { firstPublishedAt: firstPublishedAt ?? (publishing ? now : null) } : {}),
       };
+      deps.sharedMedia?.checkDraft(kind, doc, saved);
+      const sharedMediaPending = (publishing || command.action === "unpublish") && await deps.sharedMedia?.stage(
+        db, kind, doc, main?._status === "published" ? decode(schema, main, false, id, true) : null, publishing);
       // Return the same full shape that a subsequent normalized SQL read yields.
       for (const [path] of schema.fields) if (get(doc, path) === undefined) set(doc, path, null);
       for (const path of schema.relationships) if (doc[path] == null) doc[path] = [];
       if (global) for (const { path } of settingsArrays) if (get(doc, path) == null) set(doc, path, []);
       if (!global && firstPublishedAt) doc.slug = main!.slug;
       if (publishing || command.action === "unpublish" || (!main && !global)) {
-        await persistMain(db, schema, doc, id, Boolean(main));
+        await persistMain(db, schema, doc, id, main);
       } else if (main) {
         // Never overwrite public content/status/relationships during a private
         // save or Restore. Only the optimistic concurrency token advances.
@@ -330,6 +344,8 @@ export function createDocumentStore(deps: Dependencies) {
       }
       const result = await persistVersion(db, schema, doc, id, command.action === "autosave");
       if (kind === "posts" && publishing && !firstPublishedAt) await deps.queueFirstPublication(db, id);
+      if (sharedMediaPending) return { ...result, sharedMediaPending };
+      if (deps.sharedMedia?.enabled()) return { ...result, sharedMediaPending: await deps.sharedMedia.pending(db, kind, id) };
       return result;
     });
   }

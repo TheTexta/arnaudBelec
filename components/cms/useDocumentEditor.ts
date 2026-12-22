@@ -67,6 +67,11 @@ export function useDocumentEditor(kind: Kind, initialId: string | undefined, his
   const change = useCallback((next: Doc) => {
     current.current = next; setDoc(next); setMessage("");
   }, []);
+  function updateSharedPending(pending: boolean) {
+    current.current = { ...current.current, sharedMediaPending: pending };
+    baseline.current = { ...baseline.current, sharedMediaPending: pending };
+    setDoc(current.current); setSaved(baseline.current);
+  }
 
   const command = useCallback(async (action: Command["action"], extra: Partial<Pick<Command, "versionId" | "confirmationTitle">> = {}) => {
     if (pending.current || history && action !== "restore" || block === "conflict" || block === "uncertain") return false;
@@ -90,8 +95,8 @@ export function useDocumentEditor(kind: Kind, initialId: string | undefined, his
       const next = reconcileSave(kind, submitted, current.current, received);
       current.current = next; baseline.current = received;
       setDoc(next); setSaved(received); setBlock("");
-      setMessage(action === "publish" ? "Published. The saved version is now public."
-        : action === "unpublish" ? "Unpublished. New public access is denied."
+      setMessage(action === "publish" ? received.sharedMediaPending ? "Document published. Shared media is still pending." : "Published. The saved version is now public."
+        : action === "unpublish" ? received.sharedMediaPending ? "Document unpublished. Shared media withdrawal is still pending." : "Unpublished. New public access is denied."
           : action === "restore" ? "Restored as a private draft. Publish separately to change the live site."
             : action === "autosave" ? "Autosaved privately." : "Draft saved privately.");
       if (!activeId && kind !== "site-settings") window.history.replaceState(null, "", editorPath(kind, text(received.id)));
@@ -130,5 +135,5 @@ export function useDocumentEditor(kind: Kind, initialId: string | undefined, his
     const link = document.createElement("a"); link.href = url; link.download = `${kind}-unsaved-draft.json`; link.click(); URL.revokeObjectURL(url);
   }
 
-  return { doc, saved, loading, loadError, message, error, busy, block, deleted, dirty, id, change, command, reload, download };
+  return { doc, saved, loading, loadError, message, error, busy, block, deleted, dirty, id, change, command, reload, download, updateSharedPending };
 }

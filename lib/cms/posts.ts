@@ -37,8 +37,8 @@ export function documentFields(data: Doc, publishing: boolean, prefix: "post" | 
 export async function validatePost(db: PoolClient, data: Doc, publishing: boolean): Promise<Doc> {
   const doc = documentFields(data, publishing, "post");
   doc.palette = paletteFields(data.palette, publishing);
-  const content = doc.body == null ? { mediaReferences: [], hasText: false } : validateContent(doc.body);
-  if (publishing && !content.mediaReferences.length && !content.hasText) throw new CmsError("Write something or insert verified media before publishing.", 400);
+  const content = doc.body == null ? { mediaReferences: [], sharedSelections: [], hasText: false } : validateContent(doc.body);
+  if (publishing && !content.mediaReferences.length && !content.sharedSelections.length && !content.hasText) throw new CmsError("Write something or insert verified media before publishing.", 400);
   doc.mediaReferences = await validateSiteMedia(db, content.mediaReferences.map(id => ({ id })), publishing);
   return doc;
 }

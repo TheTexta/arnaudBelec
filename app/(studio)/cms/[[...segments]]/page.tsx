@@ -5,6 +5,7 @@ import Studio from "@/components/cms/Studio";
 import CmsPreview from "@/components/previews/CmsPreview";
 import { accessToken, cmsEnabled, verifyToken } from "@/lib/cms/session";
 import { siteExpansionEnabled } from "@/lib/cms/site-access";
+import { sharedMediaEnabled } from "@/lib/cms/shared-media";
 
 export const dynamic = "force-dynamic";
 type Props = {
@@ -28,5 +29,5 @@ export default async function Page({ params, searchParams }: Props) {
     if (!expansion && view !== "preview") notFound();
     return <CmsPreview view={view} query={await searchParams} />;
   }
-  return <Studio segments={segments} expansion={expansion} email={user.email} userId={user.id} expiresAt={user.exp} />;
+  return <Studio segments={segments} expansion={expansion} sharedMedia={sharedMediaEnabled()} email={user.email} userId={user.id} expiresAt={user.exp} />;
 }

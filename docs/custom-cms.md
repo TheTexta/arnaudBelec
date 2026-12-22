@@ -41,6 +41,56 @@ dependency or build plugin.
   are derived from Arnaud’s server-only R2 secret. Finish outstanding uploads
   before rotating that credential.
 
+## Shared media
+
+`DEXTERY_MEDIA_ENABLED=true` exposes the shared library in the Journal and
+project writing toolbar (**Insert media → Show shared media**). Video has a
+**Shared film** source; Fashion can choose a shared film in its Film section.
+Native uploads, existing selections and URLs stay available. A selected shared
+Fashion film takes precedence over its saved native film. Inline shared media
+also supports images, GIFs, audio and PDFs.
+Video and Fashion still require `ARNAUD_SITE_EXPANSION_ENABLED=true`.
+
+Upload an original or reuse a ready item from the Arnaud project library.
+Pause and resume a multipart upload by reselecting the same file. An interrupted
+upload stays in the library across reloads; **Resume this upload** checks its
+fingerprint and skips confirmed parts. The service verifies originals and
+enforces the video limits (10 GiB / 30 minutes). Each document can publish up to
+12 distinct shared assets. **Track processing** and private
+preview are available independently from publication. Private preview URLs are
+short-lived, requested only when opening the media, and never saved.
+
+Drafts, autosaves and restored versions save asset IDs without changing public
+access. Explicit Publish checks that the selected assets are ready and records
+the document's grants. Each active document/asset pair has its own reference,
+retained while the same asset stays in use. Removing the placement or
+unpublishing retires that reference; another published document can independently
+keep the same asset public. The public site renders confirmed grants only.
+Videos use the existing transport with native HLS or lazy-loaded `hls.js`.
+
+Shared media requires the additive `20261221_120000_shared_media` migration and
+server-only `DEXTERY_MEDIA_ORIGIN` (canonical HTTPS API origin) and
+`DEXTERY_MEDIA_TOKEN` (Arnaud project bearer). Configure multipart storage CORS
+for the Studio origin. The authenticated proxy uses the existing Supabase session
+and exact Studio origin for writes; browser requests cannot grant or withdraw
+individual assets.
+
+Document changes and publication intents commit in the same database transaction.
+The media service confirms grants separately. If it is unavailable, the Studio
+reports a pending update. Use **Retry shared media update** on the saved
+document to reconcile it without changing its revision. A withdrawn document
+stops serving its placement immediately; previously known asset URLs can still
+work while the last withdrawal is pending, or while another document holds a
+grant. Reconcile with the service before disabling shared media or rolling back
+the integration. Do not delete the migration or reset the publication journal
+as a rollback.
+
+For a loopback browser run with the shared feature enabled, build offline and run
+`ARNAUD_TEST_SHARED_MEDIA=true npm run test:cms:workspace` (`openssl`, `ffmpeg`,
+and Playwright Chromium required). This exercises a disposable HTTPS media API,
+real browser multipart transfer, HLS decoding, authenticated previews and reuse
+across all three surfaces; it does not access deployed media.
+
 ## Verification and cutover
 
 Use `npm ci`, `npm run doctor`, `npm run verify`, `npm run test:e2e:built`.
@@ -50,11 +100,12 @@ an isolated Next server with synthetic Auth and a disposable PGlite database.
 `npm run cms:db` is the separate persistent loopback fixture. Do not point
 fixtures at real storage or use production credentials in them.
 
-The existing database already contains the ten migrations through
+The existing database already contains the original ten migrations through
 `20261212_130000_media_deletion_intents`. **Do not replay them on production.**
 `migrations/static.ts` runs the original fixed SQL in fresh local fixtures.
 No schema, permissions, bucket, content rewrite, account provisioning or
-publication step is required for this cutover. Existing migration receipts,
+publication step is required for the custom CMS cutover. The separate optional
+shared-media flag requires its additive migration above. Existing migration receipts,
 editor preference and lock tables are retained for compatibility. The dated
 Payload setup/reset, CLI and one-time publication instructions are historical.
 

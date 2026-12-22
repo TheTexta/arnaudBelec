@@ -5,6 +5,7 @@ import { HOME_SECTIONS, defaultHomepage, homePalette } from "./homepage";
 import { pagePalette } from "./page-palette";
 import { withPublicIntro } from "./public-intro";
 import { effectiveVideoSource, youtubeVideoId } from "../media/youtube";
+import { sharedPlayback } from "../dextery-media/placements";
 import { adaptiveConfig, adaptiveMasterUrl } from "../media/adaptive-config";
 import { hydrateDocuments, object, publicBody, relationshipId, sortPublished, text, toPublicMedia, validSlug, type ContentScope } from "./content";
 export { toPublicMedia } from "./content";
@@ -14,12 +15,15 @@ const mediaList = (value: unknown, scope: ContentScope) => Array.isArray(value) 
 export function toPublicProject(value: unknown, kind: ProjectKind, scope: ContentScope = "live"): PublicProject {
   const raw = object(value);
   const source = effectiveVideoSource(raw.videoSource, Boolean(raw.film));
-  const film = kind !== "video" || source === "upload" ? toPublicMedia(raw.film, scope) : null;
+  const selectedShared = kind === "video" ? source === "shared" : Boolean(raw.sharedFilm);
+  const film = !selectedShared && (kind !== "video" || source === "upload") ? toPublicMedia(raw.film, scope) : null;
+  const shared = selectedShared ? sharedPlayback(raw.sharedPlayback, scope === "edit") : null;
   const adaptive = scope === "live" && kind === "video" && raw._status === "published" && source === "upload" && film?.mimeType === "video/mp4" ? adaptiveConfig() : null;
   return {
     id: text(raw.id), kind, title: text(raw.title), slug: text(raw.slug), excerpt: text(raw.excerpt),
     body: publicBody(raw.body, scope),
     cover: toPublicMedia(raw.cover, scope), film,
+    ...(selectedShared ? { sharedPlayback: shared } : {}),
     ...(adaptive && raw.id === adaptive.videoId && film?.id === adaptive.mediaId ? { adaptivePlayback: adaptiveMasterUrl(adaptive) } : {}),
     videoSource: kind === "video" ? source : "none", youtubeId: kind === "video" && source === "youtube" ? youtubeVideoId(raw.youtubeUrl) : null,
     palette: kind === "fashion" ? pagePalette(raw.palette) : null,
@@ -38,11 +42,11 @@ const readPublicProjects = cache(async (kind: ProjectKind, selectedVideoIdsKey: 
   const selected = new Set(kind === "video" ? selectedVideoIds.slice(0, 101) : []);
   const summaries = documents.filter((doc, index) => index < 100 || selected.has(text(doc.id))).map(doc => ({
     id: doc.id, _status: doc._status, title: doc.title, slug: doc.slug, excerpt: doc.excerpt,
-    cover: doc.cover, year: doc.year, firstPublishedAt: doc.firstPublishedAt, credits: doc.credits, gallery: doc.gallery,
+    cover: doc.cover, year: doc.year, firstPublishedAt: doc.firstPublishedAt, credits: doc.credits, gallery: doc.gallery, sharedFilm: doc.sharedFilm,
     ...(kind === "video" ? { film: doc.film, videoSource: doc.videoSource, youtubeUrl: doc.youtubeUrl }
       : { film: doc.film, palette: doc.palette, turntableFrames: doc.turntableFrames }),
   }));
-  return (await hydrateDocuments(summaries, "live")).map(doc => toPublicProject(doc, kind));
+  return (await hydrateDocuments(summaries, "live", projectCollections[kind])).map(doc => toPublicProject(doc, kind));
 });
 
 export function getPublicProjects(kind: ProjectKind, selectedVideoIds: string[] = []): Promise<PublicProject[]> {
@@ -56,7 +60,7 @@ export const getPublicProject = cache(async (kind: ProjectKind, slug: string): P
   if (!siteExpansionEnabled() || !validSlug(slug)) return null;
   const { readDocuments } = await import("../cms/store");
   const raw = (await readDocuments(projectCollections[kind], "live")).find(doc => doc.slug === slug && doc._status === "published");
-  return raw ? toPublicProject((await hydrateDocuments([raw], "live"))[0], kind) : null;
+  return raw ? toPublicProject((await hydrateDocuments([raw], "live", projectCollections[kind]))[0], kind) : null;
 });
 
 export function toPublicSiteSettings(value: unknown, scope: ContentScope = "live"): SiteSettings {

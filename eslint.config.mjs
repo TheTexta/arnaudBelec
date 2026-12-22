@@ -30,5 +30,11 @@ export default defineConfig([
       }],
     },
   },
+  {
+    // Vendored SDK preserves media-specific progress in Asset while dropping it
+    // from the transfer state shape; keep the copy byte-identical to upstream.
+    files: ["lib/dextery-media/dextery-media.ts"],
+    rules: { "@typescript-eslint/no-unused-vars": ["warn", { varsIgnorePattern: "^_progress$" }] },
+  },
   globalIgnores([".next/**", ".local/**", "out/**", "next-env.d.ts"]),
 ]);

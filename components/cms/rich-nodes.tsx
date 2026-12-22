@@ -2,7 +2,9 @@
 
 import { LinkNode, type LinkAttributes, type SerializedLinkNode } from "@lexical/link";
 import { DecoratorNode, type NodeKey, type SerializedLexicalNode } from "lexical";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
+import { sharedNodeSelection } from "@/lib/dextery-media/placements";
+import { SharedMedia } from "@/components/media/SharedMedia";
 import { richHref, richLinkHref, richRecord } from "./rich-document";
 
 type LinkFields = Record<string, unknown> & { linkType: "custom" | "internal"; newTab: boolean };
@@ -81,8 +83,15 @@ export class JournalLinkNode extends LinkNode {
 }
 
 type UploadJSON = SerializedLexicalNode & { relationTo: string; value: unknown; [key: string]: unknown };
+export const SharedUploadPreview = createContext(false);
 
 function UploadPreview({ data }: { data: UploadJSON }) {
+  const enabled = useContext(SharedUploadPreview);
+  const shared = sharedNodeSelection(data);
+  if (shared) return <figure className="rich-editor-media" contentEditable={false}>
+    <figcaption>Shared {shared.kind}</figcaption>
+    {enabled ? <SharedMedia media={{ ...shared, label: `Shared ${shared.kind}`, private: true }} /> : null}
+  </figure>;
   const media = richRecord(data.value);
   const id = media?.id ?? data.value;
   const src = typeof id === "string" && /^[a-zA-Z0-9_-]+$/.test(id) ? `/blog/media/${encodeURIComponent(id)}` : undefined;

@@ -10,7 +10,7 @@ const palette: Field[] = [
   ["palette.accent", "palette_accent"],
 ];
 const project: Field[] = [
-  ...common, ["cover", "cover_id"], ["film", "film_id"], ["credits", "credits"], ["year", "year"],
+  ...common, ["cover", "cover_id"], ["film", "film_id"], ["sharedFilm", "shared_film_id"], ["credits", "credits"], ["year", "year"],
 ];
 const settings: Field[] = [
   ["intro", "intro"], ["contactEmail", "contact_email"], ["featuredPhotoId", "featured_photo_id"],

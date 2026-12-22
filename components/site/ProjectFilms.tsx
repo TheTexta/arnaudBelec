@@ -13,10 +13,11 @@ import "./projects.css";
 function Screening({ project }: { project: PublicProject }) {
   const [started, setStarted] = useState(false);
   const screen = useRef<HTMLDivElement>(null);
+  const uploaded = project.videoSource === "upload" && project.film || project.videoSource === "shared" && project.sharedPlayback;
   const canWatch =
     project.videoSource === "youtube"
       ? Boolean(project.youtubeId)
-      : project.videoSource === "upload" && Boolean(project.film);
+      : Boolean(uploaded && !project.sharedPlayback?.private);
   function watch() {
     setStarted(true);
     // Preserve the native player's recovery and adaptive source selection.
@@ -26,7 +27,7 @@ function Screening({ project }: { project: PublicProject }) {
   return (
     <>
       <div className="project-screening" ref={screen} onPlay={() => setStarted(true)}>
-        {started || (project.videoSource === "upload" && project.film) ? (
+        {started || uploaded ? (
           <ProjectPlayback project={project} eager />
         ) : project.cover ? (
           <ProjectMedia media={project.cover} eager />

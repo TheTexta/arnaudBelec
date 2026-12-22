@@ -57,7 +57,7 @@ function Overview({ expansion }: { expansion: boolean }) {
   </section>;
 }
 
-export default function Studio({ segments, expansion, email, userId, expiresAt }: { segments: string[]; expansion: boolean; email: string; userId: string; expiresAt: number }) {
+export default function Studio({ segments, expansion, sharedMedia = false, email, userId, expiresAt }: { segments: string[]; expansion: boolean; sharedMedia?: boolean; email: string; userId: string; expiresAt: number }) {
   const route = studioRoute(segments, expansion);
   const [sessionError, setSessionError] = useState<string | null>(null);
   useEffect(() => startCmsSessionRefresh(setSessionError, expiresAt), [expiresAt]);
@@ -76,7 +76,7 @@ export default function Studio({ segments, expansion, email, userId, expiresAt }
           : route.view === "photographs" ? <PhotographsClient userId={userId} email={email} />
             : route.view === "media" ? <section>{route.id ? <h1 className="cms-title">Media</h1> : null}<MediaLibrary key={route.id || "library"} id={route.id} /></section>
               : route.view === "list" ? <Collection key={route.kind} kind={route.kind} />
-                : route.view === "editor" ? <DocumentEditor key={`${route.kind}/${route.id || "new"}/${route.history ? route.versionId || "history" : "edit"}`} {...route} expansion={expansion} />
+                : route.view === "editor" ? <DocumentEditor key={`${route.kind}/${route.id || "new"}/${route.history ? route.versionId || "history" : "edit"}`} {...route} expansion={expansion} sharedMedia={sharedMedia} />
                   : <section><h1 className="cms-title">Page not found</h1><p>This editor page is unavailable or its section is disabled.</p><a href="/cms">Return to your workspace</a></section>}
     </main>
   </Workspace>;
