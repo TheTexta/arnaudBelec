@@ -6,6 +6,7 @@ import { access } from "node:fs/promises";
 
 // Run after a CMS-disabled production build. Exercise real Next rendering,
 // including metadata and nested routes: a layout-level 404 alone is insufficient.
+const withBrowser = process.argv.includes("--browser");
 await access(".next/BUILD_ID");
 const reservation = createServer();
 await new Promise(resolve => reservation.listen(0, "127.0.0.1", resolve));
@@ -86,7 +87,7 @@ try {
     assert.equal(response.status, 503, path);
     checks.push({ path, status: response.status });
   }
-  if (process.argv.includes("--browser")) {
+  if (withBrowser) {
     const { verifyIndex } = await import("../validation/verify-index-browser.mjs");
     await verifyIndex(origin);
   }
@@ -96,3 +97,4 @@ try {
 }
 assert.doesNotMatch(output, /connect to Postgres|unhandledRejection|ECONNREFUSED/i, "Disabled CMS rendering must never initialize a database connection.");
 console.log(JSON.stringify({ cmsEnabled: false, databaseInitialization: "none", checks }, null, 2));
+if (withBrowser && process.env.DEX_EVIDENCE_DIR) console.log("DEX_COMPLETE " + JSON.stringify({ id: "arnaud.disabled" }));
