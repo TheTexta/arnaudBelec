@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "features": [
+    {
+      "id": "studio.publish-journal",
+      "name": "Publish and withdraw a Journal story in Studio",
+      "journey": "Sign in to the enabled Studio with fixture Auth. Autosave a story, reload it, publish it and withdraw it. Check that draft edits stay private and that fresh anonymous requests for the fixture image redirect to delivery only while the published story references it.",
+      "scripts": ["build:offline", "test:cms:workspace"],
+      "files": [
+        "scripts/validation/run.mjs",
+        "scripts/cms/verify-studio.ts",
+        "scripts/cms/verify-controls.ts",
+        "scripts/cms/fixture-database.ts"
+      ],
+      "covers": ["cms", "media"]
+    },
+    {
+      "id": "public.browse-with-studio-disabled",
+      "name": "Browse the portfolio with Studio disabled",
+      "journey": "Open Contact, use the keyboard to preview each Index destination, close the Index and check that focus returns, then open Journal. Confirm that disabled Studio pages and CMS API routes return 404 and never initialize the database.",
+      "scripts": ["build:offline", "test:e2e:built"],
+      "files": [
+        "scripts/validation/run.mjs",
+        "scripts/cms/verify-disabled-build.mjs",
+        "scripts/validation/verify-index-browser.mjs"
+      ],
+      "covers": ["cms", "public"]
+    }
+  ]
+}
