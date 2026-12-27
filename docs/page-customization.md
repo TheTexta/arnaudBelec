@@ -1,10 +1,9 @@
 # Page palettes and Video management
 
-> The December 2026 [portfolio](../readme.md#reviewing-and-editing-the-portfolio)
-> supersedes the layout and automatic playback guidance below. Video curation
-> orders the Films programme. The current Journal paper and Fashion copy panel
-> use custom page colours when present; the former full-page atmosphere does
-> not tint the artwork.
+> For current layouts and playback, see the December 2026
+> [portfolio guide](../readme.md#reviewing-and-editing-the-portfolio).
+> Video curation sets the Films programme order. Custom page colours apply
+> to the Journal paper and Fashion text panel. Artwork keeps its original colours.
 
 Implemented 2026-11-09. The owner subsequently approved applying the Arnaud-only
 migration, then committing/pushing all local changes to production-linked `main`.
@@ -81,11 +80,12 @@ claims sound, pauses native/ambient audio and mutes other YouTube players withou
 destroying their iframes. Native playback likewise mutes YouTube. Delayed iframe
 mute acknowledgements cannot reclaim another player's sound; an explicit Unmute
 overrides pending silence. Pause, end, unmount and failure release the sound lock;
-ambient music never automatically resumes. Private CMS previews work without the
+the ambient track resumes only if the visitor had it playing before the interruption.
+Private CMS previews work without the
 public audio provider. Uploaded-film playback remains unchanged.
 
-Only active uploaded primary films plus genuinely used covers/body/gallery/frame
-media contribute publication references. A retained inactive film is not granted
+Only the active uploaded film and media used in covers, body content,
+galleries or frames count as published references. An inactive film gets no
 anonymous access just because it is still selected privately. Body references
 remain independent. Featured/ordered project relationships do not grant media
 access. Existing short signed-URL expiry remains unchanged.
@@ -171,8 +171,8 @@ publication remain separate acceptance gates. Production
 migration/deployment scope and receipts are recorded in the rollout document.
 Mock transport is not real YouTube acceptance.
 
-The local viewport follow-up additionally passed real anonymous Chrome playback
-using the actual component and all four existing public YouTube IDs: muted
+Local Chrome tests played all four public YouTube videos while signed out.
+They checked muted
 autoplay, advancing frames/time, click-to-unmute without iframe replacement,
 off-screen pause/mute and silent re-entry. All four passed at 1440px and the first
 also passed at 390px without overflow. Evidence and the local-only acceptance

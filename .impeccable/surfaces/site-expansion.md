@@ -7,35 +7,40 @@ related_targets: ["app/(website)", "components/site-effects", "components/site-a
 
 # Public portfolio expansion
 
-Experience mode for a visitor exploring Arnaud Belec's photographs, films and fashion projects. Existing writing stays Read mode. Native admin remains monochrome Operate UI, outside this visual system.
+This brief covers Arnaud Belec's photography, films and fashion projects.
+Journal has its own reading layout. The editor uses a monochrome theme.
 
 ## Direction contract
 
 **THESIS:** Follow colour through a photographic sequence.
-**OWN-WORLD:** One intact print, black seams, wet peripheral light, ivory Hanken controls, Instrument Serif captions, La Belle Aurore ink.
-**STORY:** Pick a colour, drag, switch edits or use Index to find a project and return to the same frame.
-**FIRST VIEWPORT:** A single signature resolves through the final panels on black. Develop the centre then reveal the neighbours. Sound and Index above, title, position and opposite collection below.
-**FORM:** `seed: none (pinned)` — “B, Light Leaks, is default. ?variant=A reveals Gradients in the same gallery.”
-**FINISH:** unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
+**OWN-WORLD:** Show the full print. Use the darkest palette colour for the dividers. Water moves the surrounding light. Set controls in Hanken Grotesk, captions in Instrument Serif and the signature in La Belle Aurore.
+
+**STORY:** Pick a colour, drag, switch edits or use the Index to find a project and return to the same frame.
+
+**FIRST VIEWPORT:** The signature aligns across the panes on black. The centre photograph enters before its neighbours. Keep Index at the upper left and sound at the upper right.
+
+**FORM:** `seed: none (pinned)`. Light Leaks is the default. Use `?variant=A` for Gradients in the same gallery.
+
+**FINISH:** Review the portfolio, record the result, update `DESIGN.md` and document the source of each image shipped with the site.
 
 ## Historical direction (superseded)
 
-**THESIS:** A photographic, album-sleeve-like entrance to Arnaud's work, not a dashboard, music-player imitation or equal-card portfolio grid.
+**THESIS:** An album sleeve inspired the original entrance to Arnaud's work.
 
 **OWN-WORLD:** User-pinned Spotify playlist `7sEhYBYXqUw7BvapE6A5D3`: muted chalk, powder blue, faded lilac, dusty rose and pale butter; occasional electric-blue/yellow interruptions. Reuse the existing photo-page pixel grain, dithering and pixelated glow. Use Arnaud's actual published imagery, never album-cover copies. Controls and original media stay sharp.
 
-**STORY:** Enter at `/`, then choose Photography, Journal, Video or Fashion. Public work is deliberately published through the existing Arnaud-only CMS. Empty sections explain their state without invented projects or commercial claims.
+**STORY:** Enter at `/`, then choose Photography, Journal, Video or Fashion. Show only work Arnaud published through the CMS. Say when a section is empty.
 
 **FIRST VIEWPORT:** Arnaud's name and a spare route index surround an atmospheric photographic field, with soft colour bleeding, a small bright accent and slow wave-like motion behind readable text. Mobile keeps the same image-first rhythm without horizontal overflow. Contact anchors the close.
 
-**FORM:** Explicit user-pinned aesthetic and roadmap; code-led because no image-generation workflow is available. Existing photography and warm Journal identity are preserved, with shared public texture. `seed: none (user-pinned)`.
+**FORM:** Arnaud chose the shared texture. Photography and Journal kept their own colours. `seed: none (user-pinned)`.
 
-**FINISH:** unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
+**FINISH:** The same review and image credit requirements applied.
 
-## Implemented record — 2026-11-04
+## Implementation, 2026-11-04
 
-**Typography supersession — 2026-11-05:** current public, photography, CMS and
-preview typography is P22 Cezanne Pro, cursive via `app/site-font.ts` and shared
+On 2026-11-05 the site, CMS and previews switched to P22 Cezanne Pro
+with a cursive fallback via `app/site-font.ts` and shared
 `--font-site`; legacy display/text aliases point to it. Regular (400, normal)
 only, with synthesis disabled; no Google fonts, conversion or invented faces.
 Heading sizes, declared weights, composition, colors and grain are unchanged. References
@@ -44,18 +49,17 @@ owner-supplied original is local wiring, not proof of web licensing; owner
 confirmation of appropriate self-hosted web rights is required before deployment
 or distributing the font asset. See `app/fonts/README.md`.
 
-**Targeted readability correction — 2026-11-05:** public body/navigation/footer/
-intro are (20px/1.7), including mobile navigation; captions/metadata are (18px),
+The 2026-11-05 readability fix set body text, navigation, footer and intro
+to 20px/1.7, including mobile navigation. Captions and metadata used 18px,
 project reading text (20px/1.8), sound status (18px/1.65), and photo small-text
 roles (18px/1.7). CMS body and operating text are (20px/1.65); Journal dates and
 captions (18px/1.7), legacy fields/buttons (20px). Headings and the owner-selected
 Regular-only face are unchanged. These current values override the old small
 roles recorded below.
 
-Implementation documented; independent finish review returned **ship** for the
-supplied synthetic desktop/mobile captures, not production approval. The
-scoped public additions in `DESIGN.md` and `public-*` metadata in
-`.impeccable/design.json` supplement, not replace, Journal/native-admin authority.
+The reviewer cleared the synthetic desktop and mobile screenshots only.
+The `public-*` additions in `DESIGN.md` and `.impeccable/design.json` left
+the Journal and admin rules intact.
 
 - **Routes:** `/` is the separate photographic entrance; `/photos` and existing
   `/photos/[filename]` retain their native palette renderer. `/video` and
@@ -82,26 +86,17 @@ scoped public additions in `DESIGN.md` and `public-*` metadata in
   unchanged and local-fixture-only. No copied album covers, proprietary font
   binaries, licensed-music claim or 3D-reconstruction claim.
 
-## Evidence boundary
+## What the tests covered
 
-Current P22 follow-up: the implementation owner reports **49 strict browser
-checks passed** at (390px) and (1440px), including custom glyphs on photo and CMS
-controls. Independent review reopened six captures and scored the small-type
-readability finding **RESOLVED**, with **ship for that finding only**. This is not
-full-site or production acceptance. Final builds remain pending; licensing remains
-gated. Detailed checks are owned by `docs/site-expansion.md`.
+The developer reported 49 passing P22 browser checks at 390px and 1440px,
+including glyphs on photo and CMS controls. The reviewer checked six captures
+and cleared only the small-text issue. At that point final builds and licence
+confirmation were pending. See `docs/site-expansion.md`.
 
 Pre-Cezanne local captures: `.local/site-expansion-browser/home-{1440,390}.png`,
 `journal-390.png` and `fashion-detail-390.png`. The accompanying `result.json`
 reports 45 checks passed using real production-cached Jost/Nunito WOFF2 supplied
-through Next's official local test stub, not fallback glyphs. This is
-pre-Cezanne evidence, not browser validation of the 2026-11-05 font change. New
-font checks are recorded separately by the implementation owner in
-`docs/site-expansion.md`. This is synthetic
-content evidence only: real-content acceptance, real media transfer and film
-playback are false; empty sections and Journal inline media were not exercised.
-These captures are not shipping assets or deployment approval. The independent
-finish review found no material visual fixes within the supplied evidence; it did
-not certify contrast, real film playback, inline Journal media, external services
-or motion quality from still images. Existing Journal/admin documentation and
-tokens were preserved with namespaced public additions, not a global replacement.
+through Next's local test stub. Those checks predate P22. They used synthetic
+content and skipped empty sections, inline Journal media, media transfers
+and film playback. The review did not assess contrast, external services or
+motion. Keep the captures out of the portfolio. They grant no deployment approval.

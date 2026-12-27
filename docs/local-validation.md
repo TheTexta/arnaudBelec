@@ -1,24 +1,28 @@
-# Local validation and runtime-read boundaries
+# Local checks and database reads
 
 ## Standard commands
 
 | Command | What it checks |
 | --- | --- |
 | `npm run doctor` | Read-only Node support and all direct installed dependency versions against `package-lock.json`. No `.env`, providers or writes. |
-| `npm run check` | ESLint with zero warnings, then TypeScript. |
+| `npm run check` | Feature map, CMS hashes and browser imports, then ESLint with zero warnings and TypeScript. |
 | `npm run lint:fix` | Runs ESLint and applies its automatic fixes. |
-| `npm test`, `npm run test:unit` | All `*.test.mjs`, `*.test.ts`, `*.test.tsx` under `lib`, `components`, `scripts`, including isolated PGlite integration tests, serially. |
+| `npm test`, `npm run test:unit` | All `*.test.mjs`, `*.test.ts`, `*.test.tsx` under `lib`, `components`, `scripts`, plus `scripts/validation/check-index-preview.mjs`. Tests run serially, including isolated PGlite integration tests. |
 | `npm run test:coverage` | The same suite with Node's native coverage report for loaded repository code, excluding test files. No threshold is enforced. |
 | `npm run build:offline` | Real production Webpack build with integrations disabled, no inherited service credentials, no Next `.env` loading and non-loopback Node I/O denied. |
 | `npm run verify` | `check`, unit/integration tests, then the offline production build. |
-| `npm run test:e2e` | Offline production build, real HTTP route/rendering checks with CMS disabled, and a headless Chromium check of public Index navigation. |
+| `npm run test:e2e` | Offline production build, HTTP rendering checks with CMS disabled, and headless Chromium checks of gallery colours, decoding and public Index navigation. |
 | `npm run test:e2e:built` | The same HTTP and Chromium checks, reusing the preceding **offline** `.next` build. CI uses this after `verify`. |
 
 The end-to-end commands require the Playwright headless shell:
 `npm exec -- playwright install --only-shell chromium` (add `--with-deps` on
-Linux if needed). They run Chromium with reduced motion, testing Index opening,
+Linux if needed). A separate Chromium page runs the gallery renderer with
+synthetic images and a controlled clock. It holds back each neighbour in turn
+and checks the canvas in both motion modes. The route checks start with reduced
+motion, testing Index opening,
 keyboard previews for all five destinations with the CMS offline, Escape and
-focus restoration, and keyboard navigation to Journal. Browser
+focus restoration, and keyboard navigation to Journal. They then enable
+motion and verify the 750 ms Films transition from above. Browser
 requests are restricted to the same ephemeral loopback server as the HTTP
 checks. Signed-in CMS acceptance and other specialized checks remain separate.
 Some media tests report skips
@@ -43,17 +47,15 @@ already-built HTTP and browser suite without repository secrets.
 
 ## Public CMS cache policy
 
-All public CMS reads in `lib/site/public.ts` and `lib/blog/public.ts` use React
-`cache` for deduplication within one server render. Project curation uses a bounded,
-canonical primitive key, so separate equivalent ID arrays share a query.
-These queries still explicitly use anonymous, published-only access.
+`lib/site/public.ts` and `lib/blog/public.ts` use React `cache` to share
+public CMS queries within one server render. Equivalent lists of project IDs
+produce the same cache key. Anonymous queries return only published work.
 
-On recognized connection failures, one warm process can reuse **only the published
-intro string** for less than five minutes from the start of the successful read.
-Every new render attempts a live read. Missing, unpublished or denied settings
-invalidate the local fallback. Separate warm instances can retain the prose
-until the deadline. Never reuse populated media, contact links, publication
-state, references or adaptive playback decisions on failure.
+Every render tries the database first. On a known connection error, a warm
+process can reuse only the published intro text. Each process keeps its own
+copy for less than five minutes from the start of the successful read.
+Missing, unpublished or denied settings clear that copy. Never reuse media,
+contact links, publication state, references or playback decisions on failure.
 
 Public pages remain `force-dynamic`; settings/detail reads shared by layouts,
 metadata and pages use the same request cache. Admin/private reads, preview drafts,
@@ -64,8 +66,8 @@ Request memoization is not authorization and cannot retract bytes already delive
 
 ## PgBouncer idle-error investigation
 
-The production observation was nine Vercel `client_idle_timeout` events in one
-error group over seven days. The events do not establish visitor impact.
+Vercel grouped nine `client_idle_timeout` events over seven days. The logs
+do not show whether visitors saw errors.
 The repository gateway sets `client_idle_timeout = 300` and keeps its existing
 six-backend budget. Local source inspection shows:
 

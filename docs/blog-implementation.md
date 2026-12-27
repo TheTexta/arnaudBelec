@@ -1,24 +1,25 @@
 # Historical BlockNote journal
 
-> The custom BlockNote journal has been retired from the working source. Its
-> previous rollout evidence below is historical. The native Payload replacement,
-> complete-reset gates and current operations are documented in
-> [native-payload-journal.md](native-payload-journal.md). No production reset or
-> native cutover is implied by the source changes.
+> This record covers the retired BlockNote Journal. See the
+> [Payload rollout](native-payload-journal.md) for the later reset and
+> [custom CMS](custom-cms.md) for the current editor.
 
-## Direction contract
+## Original design
 
-**THESIS:** Extend Arnaud's existing admin with a focused writing workspace, not a second CMS. Public posts are readable documents whose media leads without gallery animations behind the text.
+Arnaud wanted one sign-in for photographs and writing. The post list showed
+which entries were live and offered a New post action. The editor placed the
+title and excerpt above the document. Save status, Preview and Publish stayed
+visible, with actions wrapping on narrow screens.
 
-**OWN-WORLD:** Superseded by the owner's old-site reference: black ground, tan geometric titles, pale warm reading text and spare red error accents. Jost and Nunito Sans are approved alternatives to Futura PT and Proxima Nova. The journal and shared admin inherit this frame; photograph-page styling is unchanged. See the non-photograph surface brief and DESIGN.md.
+Autosave and revision history protected private edits. Arnaud could upload
+media and preview an entry before publishing a separate snapshot.
+The public Journal kept gallery animations away from the text.
 
-**STORY:** Arnaud signs in, creates a post, writes and uploads media, previews privately, then publishes deliberately. Autosave and revision recovery protect work; published content is a separate snapshot.
-
-**FIRST VIEWPORT:** Post list with New post and clear draft/published state; the writing view places title and excerpt above an open document, with save status and Preview/Publish actions always findable. Mobile actions wrap, not overflow.
-
-**FORM:** The owner approved the old-site direction and close font alternatives, then requested one shared admin login with component subsections. Code-led Operate for admin; Read for journal. Existing publication/upload workflows stay intact.
-
-**FINISH:** unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+The Journal and admin used the old site's black background, tan headings,
+pale text and red errors. Arnaud approved Jost and Nunito Sans as alternatives
+to Futura PT and Proxima Nova. Photography kept its own colours. Review
+required a written decision, an update to `DESIGN.md` and a source for each
+image shipped with the site.
 
 ## Deployment and operation
 
@@ -30,7 +31,7 @@ approved the non-photograph restyle, shared login and requested account's access
 Journal R2 uploads were separately approved, deployed and privately accepted on
 2026-10-31. Photograph R2 app-upload enablement remains separate.
 
-### Journal upload activation — deployed and privately accepted 2026-10-31
+### Journal uploads, deployed and tested privately on 2026-10-31
 
 - Owner explicitly approved enabling journal image/video/audio uploads and the
   required production CORS change/redeployment. Photograph uploads retain
@@ -94,7 +95,7 @@ Journal R2 uploads were separately approved, deployed and privately accepted on
   separately exercised; this acceptance proves private uploads/preview/privacy,
   not the published-bucket write path or worst-case 100 MiB timing.
 
-### Non-photograph / shared-admin rollout — deployed 2026-10-30 local / 2026-10-31 UTC
+### Journal and shared admin rollout, 2026-10-30 local time, 2026-10-31 UTC
 
 - Owner approved the old-site black/tan direction, close font alternatives and
   production deployment. Research identified `ftnk` as Futura PT, `vcsm` as Proxima
@@ -148,7 +149,7 @@ Journal R2 uploads were separately approved, deployed and privately accepted on
   contained no error/fatal records. The owner's actual password login and real
   authenticated content/upload writes were not exercised by these read-only checks.
 
-### Applied checkpoint — 2026-10-30
+### Migration checkpoint, 2026-10-30
 
 - Confirmed the Supabase management connection targets `https://api.dextery.dev`,
   and `gmkserver.tail077753.ts.net` was reachable over Tailscale. Backend Postgres
@@ -181,7 +182,7 @@ Journal R2 uploads were separately approved, deployed and privately accepted on
   permission-denied responses (401 / SQLSTATE 42501). No production content was
   written to exercise these checks.
 
-### Security release — deployed 2026-10-30
+### Security release, 2026-10-30
 
 - Updated sharp **0.35.4 → 0.35.5** and refreshed only the affected transitive
   dependencies: source-map-js **1.2.1 → 1.2.2** and zod **4.6.5 → 4.6.7**. Kept

@@ -1,0 +1,42 @@
+.folio-audio {
+  pointer-events: auto;
+}
+.folio-audio .waveform {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin: 0;
+  width: 48px;
+  height: 48px;
+  gap: 3.6px;
+  color: inherit;
+  padding: 0;
+}
+.waveform i {
+  position: relative;
+  width: 1.3px;
+  background: currentColor;
+}
+.waveform i::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .waveform i {
+    transition: height 260ms cubic-bezier(.22,.73,.18,1);
+  }
+  .waveform[aria-pressed="true"] i {
+    animation: folio-equalizer 860ms ease-in-out infinite alternate;
+  }
+  @keyframes folio-equalizer {
+    from { transform: scaleY(.52); }
+    to { transform: scaleY(1.22); }
+  }
+}

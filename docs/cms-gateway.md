@@ -1,11 +1,10 @@
 # CMS PostgreSQL gateway operations
 
-Canonical build/Compose/config files are in
-[`deploy/cms/gateway`](../deploy/cms/gateway/README.md). This guide preserves the
-repository's recorded operating constraints and dated acceptance evidence; it is
-not a fresh inspection of production.
+See [`deploy/cms/gateway`](../deploy/cms/gateway/README.md) for the build,
+Compose file and PgBouncer settings. This guide records past checks.
+Verify the running configuration before making changes.
 
-## Topology and authentication boundaries
+## Connections and authentication
 
 The recorded Coolify service is `arnaud-cms-postgres-gateway`
 (`ehzkm8hiqxagidg4ztqbljwx`). Its DNS-only CNAME

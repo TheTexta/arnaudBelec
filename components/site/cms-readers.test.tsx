@@ -35,10 +35,10 @@ const hooks = registerHooks({
       export const projectCollections = {video:"videos", fashion:"fashion-projects"};
       export const siteExpansionEnabled = () => globalThis.__arnaudPublicReaders.enabled && globalThis.__arnaudPublicReaders.expansion;
     `), shortCircuit: true };
-    if (specifier === "next/navigation") return { url: moduleUrl('export const notFound = () => {throw new Error("Synthetic not found")};'), shortCircuit: true };
+    if (specifier === "next/navigation") return { url: moduleUrl('export const useSearchParams = () => null; export const notFound = () => {throw new Error("Synthetic not found")};'), shortCircuit: true };
     if (specifier === "@/app/non-photo-fonts") return { url: moduleUrl('export const nonPhotoFonts = "synthetic-font";'), shortCircuit: true };
     if (specifier.endsWith(".css")) return { url: moduleUrl("export default {};"), shortCircuit: true };
-    if (specifier === "next/link") return { url: moduleUrl(`import {createElement} from ${JSON.stringify(import.meta.resolve("react"))}; export default function Link({children, ...props}) {return createElement("a", props, children)}`), shortCircuit: true };
+    if (specifier === "next/link") return { url: moduleUrl(`import {createElement} from ${JSON.stringify(import.meta.resolve("react"))}; export default function Link({children, prefetch, transitionTypes, onNavigate, ...props}) {return createElement("a", props, children)}`), shortCircuit: true };
     return nextResolve(specifier, context);
   },
 });
@@ -48,6 +48,8 @@ const { getPublicProject, getPublicProjects, getPublicSiteSettings } = await imp
 const { default: CmsPreview } = await import("@/components/previews/CmsPreview");
 const { default: BlogContent } = await import("@/app/blog/content");
 const { safeLink } = await import("@/lib/site/content");
+const { ProjectFeed } = await import("./ProjectFeed");
+const { ProjectRoute } = await import("./ProjectRoute");
 
 const id = "12345678-1234-4234-8234-123456789abc";
 const secondId = "22345678-1234-4234-8234-123456789abc";
@@ -171,6 +173,46 @@ test("project lists retain the 100-item feed and explicitly curated older live v
   assert.doesNotMatch(JSON.stringify(projects), new RegExp(secret));
   fixture.expansion = false;
   assert.deepEqual(await getPublicProjects("video"), []);
+  assert.deepEqual(await getPublicProjects("video", [], "video-0"), []);
+  assert.deepEqual(fixture.reads, [["videos", "live", undefined]]);
+});
+
+test("Hide details and direct links keep a published film outside the 100 newest in programme order", async () => {
+  const fixture = host.__arnaudPublicReaders;
+  const fullNotes = "Details only for the selected older film";
+  fixture.live.videos = Array.from({ length: 105 }, (_, index) => post({
+    id: `video-${String(index).padStart(3, "0")}`, slug: `video-${index}`, title: `Film ${index}`,
+  }));
+  Object.assign(fixture.live.videos[2], {
+    cover: id,
+    body: body([{ type: "paragraph", children: [{ type: "text", text: fullNotes, version: 1 }] }, upload(secondId)]),
+  });
+  fixture.live.videos.push(post({ id: "draft", _status: "draft", slug: "draft", title: secret }));
+  fixture.live["site-settings"] = [{
+    _status: "published", videoPage: { featuredVideo: "video-001", orderedVideos: [{ video: "video-003" }, { video: "draft" }] },
+  }];
+  fixture.media = [media(), media({ id: secondId, filename: "body-only.jpg" })];
+  fixture.permitted = new Set([id, secondId]);
+  const { videoPage } = await getPublicSiteSettings();
+  const detail = renderToStaticMarkup(await ProjectRoute({ kind: "video", slug: "video-2" }));
+  assert.match(detail, /href="\/video\?film=video-2"[^>]*>Hide details/);
+  assert.ok(detail.includes(fullNotes));
+
+  fixture.reads.length = 0;
+  fixture.mediaReads.length = 0;
+  const landing = renderToStaticMarkup(await ProjectFeed({ kind: "video", videoPage, initialSlug: "video-2" }));
+  assert.equal(landing.match(/<h2>(.*?)<\/h2>/)?.[1], "Film 2");
+  const programme = (html: string) => Array.from(html.matchAll(/class="project-programme-item"[^>]*href="\/video\/([^"]+)"/g), match => match[1]);
+  const expected = ["video-1", "video-3", ...Array.from({ length: 100 }, (_, index) => `video-${104 - index}`), "video-2"];
+  assert.deepEqual(programme(detail), expected);
+  assert.deepEqual(programme(landing), expected);
+  assert.ok(!landing.includes(fullNotes));
+  assert.deepEqual(fixture.reads, [["videos", "live", undefined]]);
+  assert.deepEqual(fixture.mediaReads, [[[id], "live"]]);
+
+  const draftLink = renderToStaticMarkup(await ProjectFeed({ kind: "video", videoPage, initialSlug: "draft" }));
+  assert.equal(draftLink.match(/<h2>(.*?)<\/h2>/)?.[1], "Film 1");
+  assert.ok(!draftLink.includes(secret));
 });
 
 test("settings hydrate only authorized homepage/audio media and keep an intro-only outage fallback", async () => {

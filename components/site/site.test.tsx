@@ -15,7 +15,8 @@ function photo(id: string): PublicPhotograph {
 
 test("empty entrance provides all real routes without inventing a featured image", () => {
   const html = renderToStaticMarkup(<HomeEntrance photographs={[]} settings={defaultSiteSettings} />);
-  for (const route of ["/photos", "/blog", "/video", "/fashion", "/contact"]) assert.ok(html.includes(`href="${route}"`));
+  for (const route of ["/", "/blog", "/video", "/fashion", "/contact"]) assert.ok(html.includes(`href="${route}"`));
+  assert.doesNotMatch(html, /href="\/photos/);
   assert.ok(!html.includes("<img"));
   assert.ok(!html.includes("test-image"));
 });
@@ -56,7 +57,7 @@ test("films use native controls with no autoplay and no nested project link", ()
 
 test("unsupported media has a working original-file fallback", () => {
   const html = renderToStaticMarkup(<ProjectMedia media={{ ...media, mimeType: "application/octet-stream" }} />);
-  assert.ok(html.includes("This media could not be displayed."));
+  assert.ok(html.includes("Preview unavailable."));
   assert.ok(html.includes(`href="${media.url}"`));
   assert.ok(html.includes('role="status"'));
 });

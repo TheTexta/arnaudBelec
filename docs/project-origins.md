@@ -1,14 +1,14 @@
 # Project origins and early time notes
 
-These are the original consultation's ideas and time notes, not current launch
-status or approved implementation work. Current capabilities are summarized in
-[the root README](../readme.md); detailed product/design direction is in
+These consultation notes record ideas and time estimates. They carry no
+approval for new work. For the current site, see the
+[README](../readme.md),
 [`PRODUCT.md`](../PRODUCT.md) and [`DESIGN.md`](../DESIGN.md).
 
 ## Original brief
 
-- A portfolio/social presence with Photography, multimedia Journal, Video and
-  Fashion, plus an author-facing administration interface.
+- A portfolio for photography, multimedia Journal entries, video and fashion,
+  with a private editor for Arnaud.
 - Colourful and near-monochrome photography views, floating palette gradients,
   bloom/halation and seven colour-associated chords.
 - Site-wide music; P22 Cezanne Pro as the initial font choice.

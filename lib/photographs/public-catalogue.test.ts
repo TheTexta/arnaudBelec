@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadPublicPhotographs } from "../supabase-public";
+import PhotoPage from "../../app/(website)/photos/[filename]/page";
 
 test("mixed and pre-migration catalogues preserve page identities and resolve the correct originals", async () => {
   const originalFetch = globalThis.fetch;
@@ -21,6 +22,13 @@ test("mixed and pre-migration catalogues preserve page identities and resolve th
       assert.equal(photo.filename, base.filename);
       assert.equal(photo.backgroundHex, base.background_hex);
       assert.equal(photo.src, provider === "r2" ? `https://media.dextery.dev/arnaudbelec/${base.storage_path}` : `https://supabase.example.test/storage/v1/object/public/arnaudbelec/${base.storage_path}`);
+    }
+    const filename = "étude 100% #1.jpg";
+    globalThis.fetch = async () => Response.json([{ ...base, filename }]);
+    const visit = (segment: string) => PhotoPage({ params: Promise.resolve({ filename: segment }) });
+    await assert.rejects(visit(encodeURIComponent(filename)), { digest: `NEXT_REDIRECT;replace;/?photo=${id}&mode=all;307;` });
+    for (const missing of ["missing.jpg", "bad%.jpg", encodeURIComponent(encodeURIComponent(filename))]) {
+      await assert.rejects(visit(missing), { digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
     }
   } finally {
     globalThis.fetch = originalFetch;

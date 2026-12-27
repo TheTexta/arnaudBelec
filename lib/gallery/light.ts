@@ -1,7 +1,48 @@
 import { clamp, smooth, mix, surface, type Frame } from "./layout";
 import { palette, type Tone } from "./colour";
 import type { PublicPhotograph as Photo } from "../supabase-public";
-// A pyramid of increasingly diffuse edge samples carries the horizon into the light.
+
+export type LightPalette = { field: string; glow: string; flare: string; light: string; dark: string };
+type Brush = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+function layer(w: number, h: number) {
+  return typeof document === "undefined" ? new OffscreenCanvas(w, h) : surface(w, h);
+}
+
+function rgb(hex: string) {
+  return [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+}
+
+function tint(base: string, swatch: string, amount: number) {
+  const target = rgb(swatch);
+  return "#" + rgb(base).map((channel, i) =>
+    Math.round(mix(channel, target[i], amount)).toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+export function tintLight(theme: LightPalette, photo: Pick<Photo, "palette">): LightPalette {
+  const [dominant, second = dominant, third = second] = photo.palette.toSorted(
+    (a, b) => b.weight - a.weight || a.hex.localeCompare(b.hex),
+  );
+  if (!dominant) return theme;
+  return {
+    ...theme,
+    field: tint(theme.field, dominant.hex, 0.26),
+    glow: tint(theme.glow, second.hex, 0.46),
+    flare: tint(theme.flare, third.hex, 0.56),
+  };
+}
+
+// Precompute the colour for each brightness level before processing pixels.
+export function leakRamp({ dark, glow, flare, light }: LightPalette) {
+  const stops = [dark, glow, flare, light].map(rgb);
+  const ramp = new Uint8ClampedArray(256 * 3);
+  for (let i = 0; i <= 255; i++) {
+    const at = Math.min(2, Math.floor(i / 85));
+    for (let c = 0; c < 3; c++) ramp[3 * i + c] = mix(stops[at][c], stops[at + 1][c], i / 85 - at);
+  }
+  return ramp;
+}
+
 function seed(k: number) {
   let n = (k * 17894 + 74577) >>> 0;
   return () => {
@@ -11,18 +52,22 @@ function seed(k: number) {
 }
 const lut = Float32Array.from({ length: 1025 }, (_, i) => Math.exp(-i * 0.009765625));
 const bell = (x: number) => lut[Math.min(1024, (x * x * 102.4) | 0)];
-function stretched(image: HTMLImageElement, b: Frame, id: number, main: Tone, mono: boolean) {
-  const { w, h, compact } = b;
-  const base = surface(260, 260),
-    bc = base.getContext("2d", { willReadFrequently: true })!;
-  const scales = [224, 84, 33, 13, 5].map((n) => {
-    bc.imageSmoothingQuality = "high";
+export function lightSamples(image: HTMLImageElement) {
+  const bc = surface(224, 224).getContext("2d", { willReadFrequently: true })!;
+  bc.imageSmoothingQuality = "high";
+  return [224, 84, 33, 13, 5].map((n) => {
     bc.drawImage(image, 0, 0, n, n);
     return { data: bc.getImageData(0, 0, n, n).data, n };
   });
+}
+type Samples = ReturnType<typeof lightSamples>;
+
+// Blur the print edges more as the light spreads away from the photograph.
+function stretched(scales: Samples, b: Frame, id: number, theme: LightPalette, pinned: boolean) {
+  const { w, h, compact } = b;
   const sw = Math.round((w * 348) / Math.max(w, h)),
     sh = Math.round((h * 348) / Math.max(w, h)),
-    out = surface(sw, sh),
+    out = layer(sw, sh),
     g = out.getContext("2d")!,
     p = g.createImageData(sw, sh);
   const random = seed(id),
@@ -46,113 +91,138 @@ function stretched(image: HTMLImageElement, b: Frame, id: number, main: Tone, mo
     for (let c = 0; c < 3; c++)
       paint[c] += amp * mix(mix(a[e + c], a[e + c + 4], fx), mix(a[r + c], a[r + c + 4], fx), fy);
   }
-  const [tr, tg, tb] = main.rgb,
-    mean = (tr + tg + tb) / 3;
-  let hot = [tr, tg, tb];
-  hot = hot.map((n) => Math.max(0, mean + 1.7 * (n - mean)));
-  const m = Math.max(...hot);
-  hot = hot.map((n, i) => mix(n / (m || 1), [1, 0.2, 0.06][i], 0.31));
+  const colours = leakRamp(theme);
+  const paper = layer(sw, sh);
+  const wash = g.createImageData(sw, sh);
+  // A nearly uniform edge carries little detail. Let the palette show through it.
+  const { n, data } = scales[2];
+  const ink = [0, n - 1].map(row => {
+    if (pinned) return 0;
+    let range = 0;
+    for (let c = 0; c < 3; c++) {
+      let min = 255, max = 0;
+      for (let i = 0; i < n; i++) {
+        const value = data[4 * (row * n + i) + c];
+        min = Math.min(min, value);
+        max = Math.max(max, value);
+      }
+      range = Math.max(range, max - min);
+    }
+    return smooth(range / 90);
+  });
+  const spread = compact ? 0.7 : 1;
+  function leakBand(Y: number, dir: number) {
+    const primary = dir === side;
+    const offset = Y - (primary ? ay : by);
+    return {
+      strength: primary ? 1 : 0.62,
+      inset: (compact ? 0.045 : primary ? 0.083 : 0.041) * spread,
+      curve: spread * (0.056 * Math.sin(4.85 * Y + seed0 * 2 + dir) + 0.025 * Math.sin(8 * Y + seed0)),
+      shift: 0.02 * Math.sin(7 * Y + dir),
+      light: bell(offset / 0.29),
+      burn: bell(offset / 0.245),
+      halation: 0.2 + 0.8 * bell(offset / 0.26),
+      bleach: bell(offset / 0.185),
+      beam: bell(offset / 0.21),
+      ember: bell(offset / 0.3),
+      fringe: 0.26 + bell((offset - 0.012) / 0.2),
+      upperStrip: 0.22 * Math.sin(seed0 + dir),
+      lowerStrip: 0.24 * Math.sin(seed0 * 2 + dir),
+    };
+  }
   for (let j = 0; j < sh; j++) {
     const Y = (j + 0.5) / sh,
       yy = (Y * h - b.y) / b.H;
+    const bleed = ink[Y < 0.5 ? 0 : 1];
+    const dy = Math.max(0, Math.abs(Y - 0.5) - (b.H / h) * 0.5);
+    const sy = dy / (b.y / h);
+    const rowY = dy > 0
+      ? (Y > 0.5 ? 1 : 0) - (Y > 0.5 ? 1 : -1) * (0.014 + dy * 0.38)
+      : clamp(yy, 0.006, 0.994);
+    const rowShade = 1 - 0.46 * smooth((Math.abs(Y - 0.5) - 0.29) / 0.21);
+    const left = leakBand(Y, -1), right = leakBand(Y, 1);
+    const shoulderOffset = (0.014 + Math.sin(Y * 7 + seed0) * 0.005) * spread;
     for (let i = 0; i < sw; i++) {
       const X = (i + 0.5) / sw,
         xx = (X * w - b.x) / b.W,
         t = (j * sw + i) * 4;
       const dir = X > 0.5 ? 1 : -1;
-      const dx = (Math.max(0, Math.abs(X - 0.5) - (b.W / w) * 0.5) * w) / h,
-        dy = Math.max(0, Math.abs(Y - 0.5) - (b.H / h) * 0.5);
+      const dx = (Math.max(0, Math.abs(X - 0.5) - (b.W / w) * 0.5) * w) / h;
+      const corner = dx > 0 && dy > 0;
       const sx = dx / (b.x / h),
-        sy = dy / (b.y / h),
-        outside = Math.hypot(sx, sy),
-        dist = Math.hypot(dx, dy);
+        outside = corner ? Math.hypot(sx, sy) : sx + sy,
+        dist = corner ? Math.hypot(dx, dy) : dx + dy;
       const edge = clamp((Math.abs(X - 0.5) * w - b.W / 2) / h, -0.5, 0.8);
-      let nx = clamp(xx, 0.006, 0.994),
-        ny = clamp(yy, 0.006, 0.994);
-      const skew =
-        dx *
-        (0.116 * Math.sin(6.8 * Y + seed0 + dx * 3.8 + dir * 1.9) +
-          0.046 * Math.sin(13 * Y - 4 * dx + dir) +
-          0.043 * dir);
-      if (dx > 0) nx = (dir < 0 ? 0 : 1) - dir * (0.009 + 0.22 * dx + 0.023 * Math.sin(10 * dx + 8 * Y));
-      if (dy > 0) ny = (Y > 0.5 ? 1 : 0) - (Y > 0.5 ? 1 : -1) * (0.014 + dy * 0.38);
-      ny += skew + dist * 0.019 * Math.sin(27 * Y + seed0 + dx * 4);
-      nx += dist * 0.041 * Math.sin(9 * Y + X * 4 + seed0) + dy * 0.22 * Math.sin(X * 12 + dy * 7);
-      const blur = clamp(0.55 + 3.3 * Math.pow(Math.min(1, outside), 0.72), 0.1, 3.99),
+      let nx = clamp(xx, 0.006, 0.994), ny = rowY, skew = 0;
+      if (dx > 0) {
+        skew = dx * (0.116 * Math.sin(6.8 * Y + seed0 + dx * 3.8 + dir * 1.9) +
+          0.046 * Math.sin(13 * Y - 4 * dx + dir) + 0.043 * dir);
+        nx = (dir < 0 ? 0 : 1) - dir * (0.009 + 0.22 * dx + 0.023 * Math.sin(10 * dx + 8 * Y));
+      }
+      if (dist > 0) {
+        ny += skew + dist * 0.019 * Math.sin(27 * Y + seed0 + dx * 4);
+        nx += dist * 0.041 * Math.sin(9 * Y + X * 4 + seed0) + dy * 0.22 * Math.sin(X * 12 + dy * 7);
+      }
+      const blur = 0.55 + 3.3 * (outside === 0 ? 0 : Math.pow(Math.min(1, outside), 0.72)),
         lo = Math.floor(blur);
-      paint.fill(0);
+      paint[0] = paint[1] = paint[2] = 0;
       level(lo, nx, ny, 1 - blur + lo);
       level(lo + 1, nx, ny, blur - lo);
       const avg = 0.26 * paint[0] + 0.65 * paint[1] + 0.09 * paint[2];
       const fall = 1 - 0.43 * smooth(outside * 0.9);
-      const drk =
-        (1 - 0.46 * smooth((Math.abs(Y - 0.5) - 0.29) / 0.21)) * (1 - 0.5 * smooth((Math.abs(X - 0.5) - 0.31) / 0.19));
-      const leakY = dir === side ? ay : by,
-        strong = dir === side ? 1 : 0.62;
-      const spread = compact ? 0.7 : 1;
-      const leakdx = edge - (compact ? 0.045 : dir === side ? 0.083 : 0.041) * spread;
-      const curve = leakdx + spread * (0.056 * Math.sin(4.85 * Y + seed0 * 2 + dir) + 0.025 * Math.sin(8 * Y + seed0));
+      const drk = rowShade * (1 - 0.5 * smooth((Math.abs(X - 0.5) - 0.31) / 0.19));
+      const band = dir < 0 ? left : right;
+      const curve = edge - band.inset + band.curve;
       let light =
-        bell((Y - leakY) / 0.29) * (0.64 * bell(curve / (0.175 * spread)) + 0.38 * bell(curve / (0.055 * spread)));
-      const burn = bell((Y - leakY) / 0.245) * bell((curve - 0.02 * Math.sin(7 * Y + dir)) / (0.094 * spread));
-      const halation = bell((edge - 0.004) / 0.033) * (0.2 + 0.8 * bell((Y - leakY) / 0.26));
-      const bleach = bell((Y - leakY) / 0.185) * bell(curve / (0.031 * spread));
-      const shoulder = curve + (0.014 + Math.sin(Y * 7 + seed0) * 0.005) * spread;
+        band.light * (0.64 * bell(curve / (0.175 * spread)) + 0.38 * bell(curve / (0.055 * spread)));
+      const burn = band.burn * bell((curve - band.shift) / (0.094 * spread));
+      const halation = bell((edge - 0.004) / 0.033) * band.halation;
+      const bleach = band.bleach * bell(curve / (0.031 * spread));
+      const shoulder = curve + shoulderOffset;
       let beam =
-        bell((Y - leakY) / 0.29) * bell(shoulder / (0.011 * spread)) * 0.44 +
-        bell((Y - leakY) / 0.21) * bell(shoulder / (0.0038 * spread)) * 0.39;
-      let ember = bell((Y - leakY) / 0.3) * bell((curve + 0.041) / (0.069 * spread));
-      const fringe = bell((edge - 0.012) / 0.07) * (0.26 + bell((Y - leakY - 0.012) / 0.2));
+        band.light * bell(shoulder / (0.011 * spread)) * 0.44 +
+        band.beam * bell(shoulder / (0.0038 * spread)) * 0.39;
+      let ember = band.ember * bell((curve + 0.041) / (0.069 * spread));
+      const fringe = bell((edge - 0.012) / 0.07) * band.fringe;
       if (compact) {
         beam *= 0.75;
         ember *= 0.67;
-        const lane = dy - 0.127 - 0.07 * Math.sin(X * 4 + seed0);
-        const f = bell((X - (Y > 0.5 ? 0.28 : 0.76)) / 0.34);
         if (dy > 0) {
+          const lane = dy - 0.127 - 0.07 * Math.sin(X * 4 + seed0);
+          const f = bell((X - (Y > 0.5 ? 0.28 : 0.76)) / 0.34);
           light += 0.5 * f * bell(lane / 0.078);
           beam += f * bell(lane / 0.011) * 0.22;
           ember += f * bell((lane + 0.03) / 0.08);
         }
       }
-      const strength = clamp(1.22 - avg * 0.001, 0.76, 1.2) * strong;
+      const strength = clamp(1.22 - avg * 0.001, 0.76, 1.2) * band.strength;
       const strip =
-        bell((ny - 0.27 - 0.22 * Math.sin(seed0 + dir)) / 0.055) * 0.19 +
-        bell((ny - 0.62 - 0.24 * Math.sin(seed0 * 2 + dir)) / 0.124) * 0.2;
+        bell((ny - 0.27 - band.upperStrip) / 0.055) * 0.19 +
+        bell((ny - 0.62 - band.lowerStrip) / 0.124) * 0.2;
       const streak = strip * (0.4 + 0.6 * clamp(outside * 1.4));
 
+      const exposure = strength * (light * .54 + burn * .32 + halation * (.15 + avg / 950) +
+        bleach * .67 + beam * 1.3 + ember * .32 + fringe * .23) + streak * .6;
+      const leak = 1 - Math.exp(-exposure);
+      const intensity = mix(avg / 340 * fall, 1, leak) * drk;
+      const index = 3 * Math.round(255 * clamp(intensity));
+      // Keep edge detail in shadows and use the palette highlight at peak brightness.
+      const reflection = (.48 - .38 * leak) * fall * drk;
       for (let c = 0; c < 3; c++) {
-        const value = avg + 1.53 * (paint[c] - avg);
-        let n = Math.max(0, ((value - 34) * 1.126 + 9) * fall * (1 - 0.25 * smooth(outside * 2)));
-        let source =
-          (light * (107 * hot[c] + [115, 18, 10][c]) +
-            burn * [175, 41, 11][c] +
-            halation * (0.46 + avg / 300) * [124, 55, 19][c] +
-            bleach * [200, 136, 65][c]) *
-          strength;
-        let tint = streak * (hot[c] + 0.15) * 95;
-        if (mono) {
-          n = Math.max(0, (avg - 26) * 1.09) * fall;
-          source = (light * 84 + halation * 63 + burn * 68 + bleach * 63) * strong;
-          tint = streak * 65;
-        }
-        if (!mono) {
-          source *= 0.78;
-          source += strength * (beam * [288, 151, 45][c] + ember * [143, 14, 1][c] + fringe * [111, 21, 4][c]);
-          n *= 1 - strength * ember * [0.02, 0.47, 0.48][c];
-        }
-        const leak = source + tint;
-        n += mono ? 7 : [17, 8, 8][c];
-        n = (255 - (255 - Math.min(n, 250)) * Math.exp(-leak / 181) + bleach * strong * 32) * drk;
-        p.data[t + c] = n;
+        const channel = mix(colours[index + c], paint[c] * fall * drk, reflection);
+        const pigment = Math.max(0, avg + 1.58 * (paint[c] - avg) - 18) * fall * drk;
+        p.data[t + c] = channel;
+        wash.data[t + c] = mix(channel, pigment, bleed * 0.91);
       }
-      p.data[t + 3] = 255;
+      p.data[t + 3] = wash.data[t + 3] = 255;
     }
   }
   g.putImageData(p, 0, 0);
-  return out;
+  paper.getContext("2d")!.putImageData(wash, 0, 0);
+  return { blur: out, paper, ink };
 }
 function ramp(
-  c: CanvasRenderingContext2D,
+  c: Brush,
   x: number,
   y: number,
   W: number,
@@ -186,7 +256,6 @@ function dyes(p: Photo, mono: boolean) {
   const second = others[0] ?? tone,
     third = others[1] ?? second;
   return {
-    tone,
     inks: mono
       ? ["#0d0e0e", "#aaa9a5", "#efeeeb", "#999b9d", "#d4d3cf", "#333333", "#5d5a5b", "#151515"]
       : [
@@ -202,8 +271,7 @@ function dyes(p: Photo, mono: boolean) {
   };
 }
 export type Print = { photo: Photo; image?: HTMLImageElement };
-// Project the original into the window at every size, never enlarge a
-// cropped side preview from the flattened sheet.
+// Resize from the original to avoid magnifying a cropped side preview.
 export function drawPrint(c: CanvasRenderingContext2D, image: HTMLImageElement,
   x: number, y: number, width: number, height: number) {
   const iw = image.naturalWidth, ih = image.naturalHeight;
@@ -212,19 +280,59 @@ export function drawPrint(c: CanvasRenderingContext2D, image: HTMLImageElement,
   c.drawImage(image, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, width, height);
 }
 
-export function compose(b: Frame, print: Print, mono: boolean, leftPrint?: Print, rightPrint?: Print) {
-  const { x, y, W, H, w, h, hybrid, compact, barPx } = b;
-  const sheet = surface(w, h),
+function inkBands(sheet: CanvasImageSource, b: Frame) {
+  const height = Math.floor(b.y - b.line);
+  const bands = layer(b.w, height * 2);
+  const ctx = bands.getContext("2d")!;
+  ctx.drawImage(sheet, 0, 0, b.w, height, 0, 0, b.w, height);
+  ctx.drawImage(sheet, 0, b.h - height, b.w, height, 0, height, b.w, height);
+  return bands;
+}
+
+function flowingInk(bands: CanvasImageSource, b: Frame, shade: boolean[]) {
+  const height = Math.floor(b.y - b.line);
+  return (target: CanvasRenderingContext2D, elapsed: number) => {
+    target.save();
+    for (const [j, cells] of b.strips.entries()) {
+      const y = j ? b.h - height : 0;
+      for (const { x, width, i } of cells) {
+        const phase = elapsed / (1700 + 280 * ((i + j * 2) % 4));
+        const lift = (1 - Math.cos(phase)) * Math.min(0.086 * height, 17 * b.unit);
+        target.drawImage(bands, x, j ? height : lift, width, height - lift, x, y, width, height);
+      }
+      shadeEdge(target, b, j, shade[j]);
+      target.fillStyle = grain(target);
+      target.fillRect(0, y, b.w, height);
+    }
+    target.restore();
+  };
+}
+
+function shadeEdge(ctx: Brush, b: Frame, j: number, strong: boolean) {
+  const height = Math.min(Math.floor(b.y - b.line), b.barPx * 1.2);
+  const stops = strong ? ["#000000a6", "#00000091", "#00000000"] : ["#0000008c", "#00000000"];
+  ramp(ctx, 0, j ? b.h - height : 0, b.w, height, stops, 0, j ? -1 : 1);
+}
+
+export type LightRequest = {
+  b: Frame; photo: Photo; mono: boolean; theme: LightPalette; pinned: boolean; previous?: Photo; next?: Photo;
+};
+export type Light<T extends CanvasImageSource = CanvasImageSource> = {
+  sheet: T; bands?: T; shade: boolean[]; bk: string;
+};
+
+export function lighting({ b, photo, mono, theme, pinned, previous, next }: LightRequest, image?: HTMLImageElement | Samples) {
+  const { x, y, H, w, h, hybrid, compact } = b;
+  const id = Array.from(photo.id).reduce((s, v) => (31 * s + v.charCodeAt(0)) >>> 0, 0);
+  const wash = hybrid && image && !mono ? stretched(Array.isArray(image) ? image : lightSamples(image), b, id, theme, pinned) : undefined;
+  const sheet = layer(w, h),
     c = sheet.getContext("2d", { willReadFrequently: true })!;
   c.imageSmoothingQuality = "high";
-  const { photo, image } = print;
-  const id = Array.from(photo.id).reduce((s, v) => (31 * s + v.charCodeAt(0)) >>> 0, 0);
   const {
-    tone,
     inks: [bk, hot, lt, mid, accent, wine, tea, earth],
   } = dyes(photo, mono);
-  const left = [wine, hot, lt],
-    right = [lt, mid, bk];
+  const left = mono ? [wine, hot, lt] : [theme.dark, theme.glow, theme.flare],
+    right = mono ? [lt, mid, bk] : [theme.flare, theme.glow, theme.dark];
   ramp(c, 0, y, x, H, left, 0.24, 0.94);
   ramp(c, w - x, y, x, H, right, -0.45, 0.96);
   ramp(c, 0, y, x, H, [bk, "transparent"], 0.87, 0.27, 0.42);
@@ -232,8 +340,8 @@ export function compose(b: Frame, print: Print, mono: boolean, leftPrint?: Print
   // The neighbouring row is visible as a narrow band of its own colour on the outside.
   if (!compact && !hybrid) {
     const strip = Math.round(Math.min(w * 0.019, x * 0.09)),
-      lp = dyes(leftPrint?.photo ?? photo, mono).inks,
-      rp = dyes(rightPrint?.photo ?? photo, mono).inks;
+      lp = dyes(previous ?? photo, mono).inks,
+      rp = dyes(next ?? photo, mono).inks;
     ramp(c, 0, y, strip, H, [lp[3], lp[6], lp[4]], 0.08, 1);
     ramp(c, w - strip, y, strip, H, [rp[6], rp[1], rp[4]], 0.13, 1);
   }
@@ -262,11 +370,12 @@ export function compose(b: Frame, print: Print, mono: boolean, leftPrint?: Print
     }
     ramp(c, 0, Y, w, y, ["rgba(5,2,3," + (j ? 0.56 : 0.53) + ")", "rgba(5,2,3,.06)"], 0, j ? -1 : 1);
   }
-  if (hybrid && image) {
-    const blur = stretched(image, b, id, tone, mono);
+  if (wash) {
+    const { blur, paper } = wash;
     c.save();
     c.beginPath();
-    c.rect(0, y, w, H);
+    c.rect(0, y, x, H);
+    c.rect(w - x, y, x, H);
     c.clip();
     c.globalAlpha = 0.97;
     c.drawImage(blur, 0, 0, w, h);
@@ -278,31 +387,42 @@ export function compose(b: Frame, print: Print, mono: boolean, leftPrint?: Print
       c.rect(0, Y, w, y);
       c.clip();
       c.globalAlpha = compact ? 0.72 : 0.49;
-      c.drawImage(blur, 0, 0, w, h);
+      c.drawImage(paper, 0, 0, w, h);
       c.globalCompositeOperation = "screen";
       c.globalAlpha = 0.26;
-      c.drawImage(blur, 0, 0, w, h);
+      c.drawImage(paper, 0, 0, w, h);
       c.restore();
     }
   }
 
-  for (const [d, side] of [
-    [-1, leftPrint],
-    [1, rightPrint],
-  ] as const) {
-    const peek = d < 0 ? b.peek : b.east,
-      im = side?.image;
-    if (!im || !peek) continue;
-    drawPrint(c, im, d < 0 ? 0 : w - peek, y, peek, H);
-  }
-  // Protect the small controls on high-key images without tinting the photograph.
   for (const j of [0, 1]) {
-    const H = Math.max(1, Math.min(y, Math.round(barPx * 1.48)));
-    ramp(c, 0, j ? h - H : 0, w, H, ["rgba(7,3,5,.27)", "rgba(7,3,5,.14)", "rgba(8,4,4,0)"], 0, j ? -1 : 1);
+    const Y = j ? h - y : 0;
+    if (mono) {
+      ramp(c, 0, Y, w, y, ["#121214", "#454549", "#17171a"], 1, 0);
+      continue;
+    }
+    const { field, glow, flare } = theme;
+    const strength = wash?.ink[j] ?? 0;
+    ramp(c, 0, Y, w, y, [field + "f7", glow + "d6", flare + "9e"], 0, j ? -1 : 1, 1 - 0.91 * strength);
   }
+  // Neutral black can only darken the ink, even on Lemon and Ice.
+  const ink = wash?.ink;
+  const [red, green, blue] = rgb(theme.field);
+  const lightField = !mono && 0.26 * red + 0.64 * green + 0.1 * blue > 128;
+  const shade = [0, 1].map(j => lightField || !!ink?.[j]);
+  const bands = ink?.some(Boolean) && y - b.line >= 1 ? inkBands(sheet, b) : undefined;
+  shadeEdge(c, b, 0, shade[0]);
+  shadeEdge(c, b, 1, shade[1]);
+  c.fillStyle = grain(c);
+  c.fillRect(0, 0, w, h);
+  return { sheet, bands, shade, bk };
+}
 
+let texture: CanvasPattern | undefined;
+function grain(c: Brush) {
+  if (texture) return texture;
   const noise = seed(543),
-    dust = surface(240, 240),
+    dust = layer(240, 240),
     og = dust.getContext("2d")!,
     bits = og.createImageData(240, 240);
   for (let j = 0; j < bits.data.length; j += 4) {
@@ -312,14 +432,43 @@ export function compose(b: Frame, print: Print, mono: boolean, leftPrint?: Print
     bits.data[j + 3] = Math.round(Math.abs(n) * 1.75);
   }
   og.putImageData(bits, 0, 0);
-  c.fillStyle = c.createPattern(dust, "repeat")!;
-  c.fillRect(0, 0, w, h);
-  if (image) c.drawImage(image, x, y, W, H);
-  else {
-    c.fillStyle = photo.backgroundHex ?? bk;
-    c.fillRect(x, y, W, H);
+  return texture = c.createPattern(dust, "repeat")!;
+}
+
+export function compose(b: Frame, print: Print, mono: boolean, light: Light, leftPrint?: Print, rightPrint?: Print) {
+  let settled: CanvasRenderingContext2D | undefined;
+  let pixels: ImageData | undefined;
+  let words: Uint32Array | undefined;
+  function finish() {
+    if (settled) return settled;
+    const { sheet, bk } = light;
+    const c = surface(b.w, b.h).getContext("2d", { willReadFrequently: true })!;
+    c.drawImage(sheet, 0, 0);
+    c.imageSmoothingQuality = "high";
+    function side(neighbour: Print | undefined, x: number, width: number) {
+      if (!neighbour?.image || !width) return;
+      drawPrint(c, neighbour.image, x, b.y, width, b.H);
+      c.fillStyle = grain(c);
+      c.fillRect(x, b.y, width, b.H);
+    }
+    side(leftPrint, 0, mono ? b.x : b.peek);
+    const east = mono ? b.x : b.east;
+    side(rightPrint, b.w - east, east);
+    if (print.image) c.drawImage(print.image, b.x, b.y, b.W, b.H);
+    else {
+      c.fillStyle = print.photo.backgroundHex ?? bk;
+      c.fillRect(b.x, b.y, b.W, b.H);
+    }
+    return settled = c;
   }
-  const data = c.getImageData(0, 0, w, h);
-  return { b, sheet, data, buf: new Uint32Array(data.data.buffer), print, mono, leftPrint, rightPrint };
+  return {
+    b, print, mono, leftPrint, rightPrint,
+    background: light.sheet,
+    flow: light.bands && flowingInk(light.bands, b, light.shade),
+    get sheet() { return finish().canvas; },
+    get sampleSource() { return pixels ?? finish(); },
+    get data() { return pixels ??= finish().getImageData(0, 0, b.w, b.h); },
+    get buf() { return words ??= new Uint32Array(this.data.data.buffer); },
+  };
 }
 export type Plate = ReturnType<typeof compose>;

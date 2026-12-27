@@ -1,3 +1,4 @@
+import { localPreview } from "../site/local-preview";
 import { cache } from "react";
 import { cmsEnabled } from "../cms/session";
 import type { RichTextBody } from "../site/content-types";
@@ -43,6 +44,8 @@ export function toPublicPost(value: unknown, scope: ContentScope = "live"): Publ
 // Request-only memoization: no stale publication or populated media survives
 // into another request, including after a database failure.
 export const publishedPosts = cache(async (page: number): Promise<{ posts: PostSummary[]; more: boolean }> => {
+  const preview = await localPreview();
+  if (preview) return { posts: page > 1 ? [] : preview.posts.map(summary), more: false };
   if (!cmsEnabled()) return { posts: [], more: false };
   const { readDocuments } = await import("../cms/store");
   const posts = sortPublished(await readDocuments("posts", "live"));
@@ -53,6 +56,8 @@ export const publishedPosts = cache(async (page: number): Promise<{ posts: PostS
 
 /** Separate projection preserves the established lightweight summary reader. */
 export const publishedJournalPosts = cache(async (page: number): Promise<{ posts: JournalSummary[]; more: boolean }> => {
+  const preview = await localPreview();
+  if (preview) return { posts: page > 1 ? [] : preview.posts.map(post => ({ ...summary(post), cover: journalCover(post.body) })), more: false };
   if (!cmsEnabled()) return { posts: [], more: false };
   const { readDocuments } = await import("../cms/store");
   const posts = sortPublished(await readDocuments("posts", "live"));
@@ -64,6 +69,11 @@ export const publishedJournalPosts = cache(async (page: number): Promise<{ posts
 });
 
 export const nextPublishedPost = cache(async (id: string): Promise<PostSummary | null> => {
+  const preview = await localPreview();
+  if (preview) {
+    const index = preview.posts.findIndex(post => post.id === id);
+    return index >= 0 && preview.posts[index + 1] ? summary(preview.posts[index + 1]) : null;
+  }
   if (!cmsEnabled()) return null;
   const { readDocuments } = await import("../cms/store");
   const posts = sortPublished(await readDocuments("posts", "live"));
@@ -72,6 +82,8 @@ export const nextPublishedPost = cache(async (id: string): Promise<PostSummary |
 });
 
 export const publishedPost = cache(async (slug: string): Promise<PublishedPost | null> => {
+  const preview = await localPreview();
+  if (preview) return preview.posts.find(post => post.slug === slug) ?? null;
   if (!cmsEnabled() || !validSlug(slug)) return null;
   const { readDocuments } = await import("../cms/store");
   const raw = (await readDocuments("posts", "live")).find(doc => doc.slug === slug && doc._status === "published");

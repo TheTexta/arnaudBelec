@@ -1,8 +1,9 @@
 # Photography: setup, imports and rendering
 
-The public archive is `/photos`; each photograph has a stable
-`/photos/<filename>` page. An unconfigured or empty catalogue shows an explicit
-empty state, not `public/test-image.jpg` as published work.
+The gallery opens at `/`. `/photos` redirects there. `/photos/<filename>`
+opens the published photograph or returns 404 for an unknown filename.
+An empty or unconfigured catalogue shows no photographs.
+`public/test-image.jpg` is for tests only.
 
 ## Configuration and storage
 
@@ -118,16 +119,57 @@ work awaiting preparation. Recovery tickets/objects remain. A publication alread
 accepted by the server may still complete; leaving does not roll it back. Never
 delete retained objects by age alone or treat abandoned uploads as disposable.
 
-## Portfolio gallery — December 2026
+## Portfolio gallery, December 2026
 
 The photographic entrance at `/` uses `lib/gallery/` and
-`components/site/gallery/`. The archive links into that stage by published
-ID; the title opens the full original at its existing filename route.
-Selection compares sampled sRGB and published weighted sRGB swatches in
-OKLab, independently of stored CIELAB data. The stable plate is sampled
-before water and controls. The active print has a subpixel ripple and fixed
-edges; the outer dividers bend more as distance from the print increases.
-Row navigation projects the original images into continuously resizing windows.
+`components/site/gallery/`. Links with a published `photo` ID open the
+selected print with its own sharing metadata. The gallery and its desktop
+Index share one count and one pair of arrows for the active sequence. The
+main contact sheet contains the full catalogue; B&W uses the curated subset.
+
+### Sampling and light
+
+The gallery samples the print before drawing water and controls. To find
+the next photograph, it compares the sampled sRGB colour with published,
+weighted sRGB swatches in OKLab. To choose the site palette,
+`lib/gallery/song.ts` uses CIELAB instead.
+
+In Colour, the photograph's
+edges supply the texture and intensity of each leak. `lib/gallery/light.ts`
+maps that exposure through the active palette's Dark, Glow, Flare and Light
+colours. The upper and lower bands run from Field at the outside through
+Glow to Flare at the print. Drag previews use the incoming print's palette.
+B&W retains neutral bands. Water affects the surrounding light while the
+4 CSS pixel dividers stay fixed.
+
+### Index and pointer
+
+The Index moves the middle row while the bands stay in place and water keeps moving.
+When a preview slides in or out, the central photograph travels with it.
+Only the moving pane uses a temporary copy of the visible crop. Once the
+photograph returns, the underlying live row shows through again.
+The gallery hint and B&W/Colour tile stay in place during Index navigation.
+The tile stays inert until dismissal. Three 1px arcs rotate around the 14px
+colour sample every three seconds. Pressing closes the gaps over 135 ms and
+holds the ring for 230 ms after release. The rim fills inward to form a 16px
+dot over links and exposed neighbours. Touch uses the same selection
+coordinates without a custom cursor.
+
+The swatch follows the pointer immediately. Each header character finishes
+its slide, then shows the latest character. This also applies when the hint
+returns. Reduced motion updates the label immediately and keeps the arcs still.
+To find the selected colour or neighbour, subtract the distance the Index
+moved the row sideways on desktop or up on mobile.
+
+### Photograph changes
+
+Adjacent prints glide through
+resizing windows over 810 ms, shortened by the distance already dragged.
+Colour picks and B&W/Colour changes slide each tile independently, starting
+nearest the sampled point or corner control. Backspace and thumbnail jumps
+use the same slides with a varied stagger. Tiles start up to 180 ms apart
+and land by 910 ms, then the dividers settle over 350 ms. Switching treatments
+of the same print dissolves over 520 ms. Reduced motion skips these transitions.
 A blocked canvas read falls back to the HTML print and available palette.
 
 See [current controls and curation](../readme.md#reviewing-and-editing-the-portfolio).
@@ -149,14 +191,14 @@ Selecting a swatch ranks the gallery by CIELAB similarity; it does not replace t
 central photograph. Matching uses the colour-distance threshold, filling with the
 closest eligible photographs to reach five when available. Detail pages also rank
 by full-palette similarity. See [extraction and representation](palette-extraction.md#extraction-and-representation)
-for genuine 1–7-colour palettes, background exclusion, weights and CIELAB/OKLab boundaries.
+for palettes of one to seven colours, background exclusion, weights and the
+uses of CIELAB and OKLab.
 
 `app/palette-scene.tsx` shares photo measurement, observer cleanup, mutable orb
 positions and hover/wiring across archive/detail pages. Animation positions stay
 in refs, not per-frame React state. Orbs start outside the photograph, spaced
 across the hero's free area; resizing updates collision bounds. Palette weights
-set diameters around a 100vw equal-share baseline, bounded at 75–125vw; a single
-colour stays at 100vw.
+set diameters between 75vw and 125vw. Equal shares and single colours use 100vw.
 
 Each orb has a local pointer/drag target at least 44 CSS pixels wide. Mouse, pen
 and touch can drag it inside the hero and outside the photo; drift pauses while

@@ -13,7 +13,8 @@ function stopExternalMedia() {
   for (const stop of [...players.values()]) stop();
 }
 function nativePlay(event: Event) {
-  if (event.target instanceof HTMLMediaElement) stopExternalMedia();
+  // A queued native play event can arrive after an external player has paused it.
+  if (event.target instanceof HTMLMediaElement && !event.target.paused) stopExternalMedia();
 }
 
 export function registerExternalMedia(stop: () => void) {

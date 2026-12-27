@@ -5,15 +5,13 @@
 
 ## Status
 
-**Scoped category follow-up (2026-11-06):** production now runs
-`dpl_BPRvSrJzRqsBgFEFP47s2QY33hyn`, built from the exact native release below plus
-Video/Fashion only. Both existing Journal posts, their four versions and original
-Media item are unchanged. The category-only migration is applied; 19 new verified
-private images and three private project drafts were added, with no project
-publication or master-video upload. Full homepage/settings/newsletter/font/palette
-changes remain separate. See [`portfolio-intake-20261106.md`](portfolio-intake-20261106.md)
-for the backup, migration, source and verification receipts. The following native
-Journal release history remains valid as its preserved baseline.
+On 2026-11-06 deployment `dpl_BPRvSrJzRqsBgFEFP47s2QY33hyn` added Video
+and Fashion to the Journal release below. It preserved both posts, their
+four versions and the original Media item. The category migration and import
+added 19 verified private images and three private project drafts. No project
+went public and no video master was uploaded. The homepage, settings,
+newsletter, font and palette changes shipped separately. See the
+[import record](portfolio-intake-20261106.md) for backups and checks.
 
 **Deployed on 2026-11-03** at `https://arnaud-belec.vercel.app` as
 `dpl_6C3noecjyNv85wrB3LxoSC6Z6vkP`. Payload 3.92.1 owns native Lexical documents,
@@ -32,7 +30,7 @@ imported posts. The last read-only inventory was three posts, 21 legacy revision
 The execution-time inventory matched these counts; the approved reset removed them.
 Photographs, palettes, Auth users and unrelated local work are out of scope.
 
-## Production cutover record — 2026-11-03
+## Production cutover, 2026-11-03
 
 - A reviewed source snapshot excluded both local photograph placeholder edits,
   their new helpers/tests, `.impeccable` work and the unrelated README paragraph.
@@ -93,11 +91,11 @@ purged. Empty legacy tables/RPCs remain fenced pending separate retirement appro
 No production acceptance content or Auth session was created during that initial
 cutover. The subsequently approved live acceptance is recorded separately below.
 
-## Live production acceptance and cleanup — 2026-11-03
+## Production checks and cleanup, 2026-11-03
 
 The owner separately approved a temporary session for the existing Arnaud admin,
 synthetic uploads including the 100 MiB boundary, brief publication of
-**“CMS acceptance test — temporary”**, unpublication and removal of only those
+`CMS acceptance test — temporary`, unpublication and removal of only those
 fixtures. One real user draft and one real Media item already existed at the
 acceptance baseline; neither was a test fixture. No password, account, allowlist,
 shared-service configuration or application deployment changed for these tests.
@@ -159,7 +157,7 @@ remain under ignored `.local/native-live-acceptance-20261103/`. Do not blindly r
 its one-shot cleanup after commit or use it for user content. Empty legacy-table
 retirement and historical local-export/backup purging were not authorized or run.
 
-## Admin appearance — source update, 2026-11-04
+## Admin appearance, 2026-11-04
 
 The native admin uses black/white/neutral-grey surfaces and square controls,
 following the Dexter/Elliot admin direction rather than the public journal's tan

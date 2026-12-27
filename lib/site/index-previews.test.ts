@@ -40,7 +40,7 @@ test("all five Index destinations use the published imagery for their section", 
     [project("fashion", "fashion", { gallery: [media("clip.mp4", "video/mp4"), fashionStill] })],
     [post(null), post(journalCover)]);
   assert.deepEqual(previews, {
-    "/photos": ["/opening.jpg", contactPortrait],
+    "/": ["/opening.jpg", contactPortrait],
     "/video": [filmCover.url, "/opening.jpg", contactPortrait],
     "/fashion": [fashionStill.url, "/opening.jpg", contactPortrait],
     "/blog": [journalCover.url, "/opening.jpg", contactPortrait],
@@ -60,7 +60,7 @@ test("author overrides take precedence only when present in the public inputs an
   } };
   const previews = indexPreviews(settings, [photo("opening"), photo("chosen")], [project("film", "video", { gallery: [still] })], [], []);
   assert.deepEqual(previews["/video"], [override.url, still.url, "/opening.jpg", contactPortrait]);
-  assert.deepEqual(previews["/photos"], ["/opening.jpg", contactPortrait]);
+  assert.deepEqual(previews["/"], ["/opening.jpg", contactPortrait]);
   assert.deepEqual(previews["/blog"], ["/opening.jpg", contactPortrait]);
   assert.deepEqual(previews["/fashion"], ["/chosen.jpg", "/opening.jpg", contactPortrait]);
 });

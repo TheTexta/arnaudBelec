@@ -9,7 +9,7 @@ const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier.endsWith(".css")) return { url: "data:text/javascript,export default new Proxy({}, {get:(_, key)=>key});", shortCircuit: true };
     if (specifier === "next/link") return {
-      url: `data:text/javascript,${encodeURIComponent(`import { createElement } from ${JSON.stringify(import.meta.resolve("react"))}; export default function Link({children, ...props}) { return createElement("a", props, children); }`)}`,
+      url: `data:text/javascript,${encodeURIComponent(`import { createElement } from ${JSON.stringify(import.meta.resolve("react"))}; export default function Link({children, ...props}) { delete props.prefetch; delete props.transitionTypes; delete props.onNavigate; return createElement("a", props, children); }`)}`,
       shortCircuit: true,
     };
     return nextResolve(specifier, context);
@@ -42,6 +42,8 @@ test("Fashion introduction appears once, before its first photograph", () => {
 
 test("Fashion keeps all ten photographs in order with dimensions, alt text and lazy gallery loading", () => {
   const html = renderToStaticMarkup(<ProjectDetail project={project} />);
+  assert.match(html, /data-view="grid"/);
+  assert.equal((html.match(/class="runway-tile"/g) || []).length, 10);
   assert.equal((html.match(/<img /g) || []).length, 10);
   assert.equal((html.match(/loading="eager"/g) || []).length, 1);
   assert.equal((html.match(/loading="lazy"/g) || []).length, 9);
@@ -69,8 +71,21 @@ test("Video preserves native playback and its introduction after the film", () =
   assert.ok(html.indexOf("<video") < html.indexOf(project.excerpt));
   assert.equal(html.split(project.excerpt).length - 1, 1);
   assert.match(html, /controls=""/);
-  assert.match(html, /href="\/video"/);
+  assert.match(html, /href="\/video\?film=synthetic-fashion-study"[^>]*>Hide details/);
   assert.ok(!html.includes("site-project-detail--fashion"));
+});
+
+test("Cover-only films show their poster in the screening without playback controls", () => {
+  const video: PublicProject = { ...project, kind: "video", gallery: [] };
+  for (const html of [
+    renderToStaticMarkup(<ProjectDetail project={video} />),
+    renderToStaticMarkup(<ProjectIndex kind="video" projects={[video]} />),
+    renderToStaticMarkup(<ProjectDetail project={video} preview />),
+  ]) {
+    const screening = html.match(/data-tile="film-screen"[^>]*>(.*?)<\/div>/)?.[1] ?? "";
+    assert.ok(screening.includes(`src="${images[0].url}"`), `Screening is missing its poster: ${screening}`);
+    assert.doesNotMatch(screening, /<video|<iframe|Watch film/);
+  }
 });
 
 test("both film routes defer YouTube until Watch and omit inactive native films", () => {

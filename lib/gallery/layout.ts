@@ -7,22 +7,24 @@ export function surface(w: number, h: number) {
   c.height = h;
   return c;
 }
-export function framing(width: number, height: number, aspect: number, hybrid: boolean, dpr = 1) {
-  const compact = (width <= 740 || width / height <= 0.8) && !(height < 520 && width > height);
+export function framing(width: number, height: number, aspect: number, hybrid: boolean, dpr = 1, sheet = false) {
+  const compact = (width <= 740 && height >= 520) || width / height <= 0.8;
   const unit = Math.min(dpr, 2, Math.sqrt(1590000 / (width * height)));
   const w = Math.round(width * unit),
     h = Math.round(height * unit);
-  const barPx = Math.round(compact ? clamp(0.105 * height, 68, 124) : clamp(0.1115 * height, 62, 164)) * unit;
-  const hh = compact ? Math.min(h * 0.653, h - 2 * barPx) : Math.max(h * 0.45, h - 2 * barPx);
-  const fit = Math.min(hh * aspect, w * (compact ? 0.858 : 0.688));
+  // The fit is calculated in CSS pixels before the canvas resolution cap.
+  const line = 4 * unit;
+  const barPx = (compact ? clamp(0.10545 * height, 60, 124) : clamp(0.13 * height, 48, 164)) * unit;
+  const strip = sheet ? Math.round(Math.min(height * 0.18, compact ? 80 : width / 15 + 1.6) * unit) : 0;
+  const available = Math.max(1, h - 2 * (barPx + line) - strip);
+  const fit = Math.min(available * aspect, w * (compact ? 11 / 13 : 0.688));
   const x = Math.round((w - fit) / 2),
-    y = Math.round((h - fit / aspect) / 2);
+    y = Math.round((h - strip - fit / aspect) / 2);
   const W = Math.max(1, w - 2 * x),
-    H = Math.max(1, h - 2 * y);
-  const peek = compact || !hybrid ? 0 : Math.round(Math.min(0.155 * w, x * 0.43));
-  const east = compact || !hybrid ? 0 : Math.round(Math.min(0.19 * w, x * 0.52));
+    H = Math.max(1, h - 2 * y - strip);
+  const peek = compact || !hybrid ? 0 : Math.round(x * 0.43);
+  const east = compact || !hybrid ? 0 : Math.round(x * 0.52);
   const wide = compact ? w / 2.62 : Math.max(w / 3.88, Math.min(H * 0.74, w * 0.414));
-  const line = Math.max(1, Math.round(Math.max(2 * unit, w / 370)));
   const split = peek ? [peek, x - line, w - x, w - east - line] : [x - line, w - x];
   let left = 0;
   const mid = [...split, w].map((right, i) => {
@@ -48,6 +50,7 @@ export function framing(width: number, height: number, aspect: number, hybrid: b
     h,
     unit,
     barPx,
+    strip,
     compact,
     hybrid,
     x,
@@ -65,17 +68,22 @@ export function framing(width: number, height: number, aspect: number, hybrid: b
 }
 export type Frame = ReturnType<typeof framing>;
 
-// Between adjacent views the middle row has two extra windows. Collapse
-// the departing pair into the left edge and open the new pair on the right.
-export function rowBounds(left: Frame, right: Frame, progress: number) {
+// Colour has a band of light between prints. In the B&W triptych
+// the neighbouring print goes straight into the centre.
+export function rowBounds(left: Frame, right: Frame, progress: number, mono = false) {
   const { w, h, line } = left;
   const y = Math.round(mix(left.y, right.y, progress));
-  const from = [-line, ...left.split, w, w, w];
-  const to = [-line, -line, -line, ...right.split, w];
+  const strip = Math.round(mix(left.strip, right.strip, progress));
+  const from = [-line, ...left.split, w, w];
+  const to = [-line, -line, ...right.split, w];
+  if (!mono) {
+    from.push(w);
+    to.unshift(-line);
+  }
   const edges = from.map((at, i) => Math.round(mix(at, to[i], progress)));
   return edges.slice(1).map((end, i) => {
     const x = edges[i] + line;
-    return { x, y, width: Math.max(0, end - x), height: h - 2 * y };
+    return { x, y, width: Math.max(0, end - x), height: h - 2 * y - strip };
   });
 }
 

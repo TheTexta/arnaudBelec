@@ -39,6 +39,7 @@ async function run(mode) {
   let args;
   if (mode === "test" || mode === "coverage") {
     const files = (await Promise.all(["lib", "components", "scripts"].map(testFiles))).flat();
+    files.push("scripts/validation/check-index-preview.mjs");
     // PGlite/native-media fixtures can be memory-heavy; keep them serial.
     const coverage = mode === "coverage" ? [
       "--experimental-test-coverage",

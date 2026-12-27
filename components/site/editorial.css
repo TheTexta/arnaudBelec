@@ -1,0 +1,76 @@
+/* Size the art from its published dimensions, giving the spare width to the text.
+   On near-square screens the reflected bands absorb the remaining height. */
+.editorial-page {
+  --edge: 4px;
+  --band: var(--folio-band, 13dvh);
+  --join: var(--folio-dark, #10111d);
+  --surface: var(--page-background, var(--folio-paper, #191b29));
+  --type: var(--page-ink, var(--folio-ink, #f4f5ff));
+  --art-height: min(
+    100dvh - var(--band) * 2 - var(--edge) * 2,
+    (100vw - min(36vw, 420px) - var(--edge)) / var(--art-ratio)
+  );
+  --light-height: calc((100dvh - var(--art-height)) / 2 - var(--edge));
+  --art-width: calc(var(--art-height) * var(--art-ratio));
+  min-height: 100dvh;
+  font: 400 17px/1.4 var(--font-ui, "Hanken Grotesk"), sans-serif;
+  color: var(--type);
+  background: var(--join);
+  overflow-wrap: anywhere;
+}
+.editorial-band {
+  background: var(--folio-field, #10111d);
+  color: var(--folio-on-field, #f4f5ff);
+  position: relative;
+  overflow: clip;
+  isolation: isolate;
+  height: var(--light-height);
+}
+.editorial-band > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  object-fit: cover;
+  object-position: center 15%;
+  opacity: .28;
+  filter: blur(clamp(15px, 1.67vw, 36px));
+  transform: scale(1.05);
+  mask-image: linear-gradient(transparent, #000 65%);
+}
+footer.editorial-band > img {
+  object-position: center 85%;
+  mask-image: linear-gradient(#000 35%, transparent);
+}
+.editorial-spread {
+  display: grid;
+  grid-template-columns: var(--art-width) minmax(0, 1fr);
+  grid-template-rows: var(--art-height);
+  background: var(--join);
+  border-block: var(--edge) solid var(--join);
+  gap: var(--edge);
+}
+.editorial-paper {
+  min-width: 0;
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--type);
+  container-type: inline-size;
+  scrollbar-width: thin;
+}
+.editorial-page a:hover { text-decoration: underline; text-underline-offset: .2em; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .editorial-page {
+    --band: var(--folio-band, 10.55dvh);
+    --light-height: var(--band);
+    --art-height: calc(100vw / var(--art-ratio));
+    --art-width: 100%;
+  }
+  .editorial-spread {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--art-height) minmax(min-content, 1fr);
+    min-height: calc(100dvh - 2 * var(--band));
+  }
+  .editorial-paper { overflow: visible; }
+}

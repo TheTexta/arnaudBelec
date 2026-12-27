@@ -1,10 +1,10 @@
-# Native workspace integration — local, 2026-12-12
+# Payload workspace integration, 2026-12-12
 
 > Historical integration notes. See [Custom CMS](custom-cms.md) for the
 > replacement editor, routes and verification procedure.
 
-No deployment, membership migration, production read, real film selection,
-processing or playback enablement is included.
+The team tested locally. It did not deploy, migrate memberships, read
+production data, select or process a film, or enable playback.
 
 ## Authoring
 

@@ -21,6 +21,7 @@ if (publicSupabaseUrl) {
 }
 
 const nextConfig: NextConfig = {
+  ...(process.env.PORTFOLIO_PREVIEW === "1" && { devIndicators: false }),
   images: { remotePatterns },
 };
 

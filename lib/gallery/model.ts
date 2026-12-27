@@ -15,6 +15,12 @@ export function edits(photos: Photo[], groups?: PhotoGroups): Edits {
     monochrome: ordered("monochrome", groups?.monochromePhotoIds),
   };
 }
+// Browsing crosses edit boundaries; colour matching stays within the current edit.
+export function gallerySequence(sets: Edits) {
+  const curated = [...sets.colour, ...sets.monochrome];
+  const assigned = new Set(curated.map((photo) => photo.id));
+  return [...curated, ...sets.all.filter((photo) => !assigned.has(photo.id))];
+}
 export function select(sets: Edits, id: string, mode?: string): Selection {
   for (const key of ["colour", "monochrome"] as const) {
     if (mode !== "all" && sets[key].some((p) => p.id === id)) return { id, mode: key };
@@ -32,13 +38,19 @@ export function first(sets: Edits, settings: SiteSettings) {
   return opening ? select(sets, opening.id) : null;
 }
 export const title = (p: Photo) => p.title?.trim() || p.filename;
-export const detail = (p: Photo) => `/photos/${encodeURIComponent(p.filename)}`;
 // Use the existing allowlisted Next resize endpoint for cross-origin originals.
 export function imageURL(p: Pick<Photo, "src">, width = 1920) {
   return p.src.startsWith("https://") ? `/_next/image?url=${encodeURIComponent(p.src)}&w=${width}&q=75` : p.src;
 }
 export function galleryLink({ id, mode }: Selection, variant = "B") {
   return `/?${new URLSearchParams({ photo: id, mode, ...(variant === "A" ? { variant } : {}) })}`;
+}
+export function printMetadata(photo: Photo) {
+  return {
+    title: `${title(photo)} — Arnaud Belec`,
+    description: photo.altText?.trim() || "Photograph by Arnaud Belec",
+    canonical: galleryLink({ id: photo.id, mode: "all" }),
+  };
 }
 export function swipe(dx: number, dy: number, width: number, elapsed: number) {
   return (

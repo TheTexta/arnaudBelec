@@ -1,5 +1,4 @@
-// Real Chrome DOM/component checks, MOCK YouTube and native media transport.
-// No third-party request is allowed. This is NOT real YouTube playback acceptance.
+// Chrome uses mock players and blocks third-party requests. Check live playback separately.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -142,7 +141,7 @@ try {
     await page.waitForTimeout(800);
     assert.equal(await page.evaluate(() => window.players[0].muted), true);
   });
-  for (const state of [0, 2]) await scenario(`state ${state} releases ambient lock without automatic resume`, async page => {
+  for (const state of [0, 2]) await scenario(`YouTube state ${state} leaves music off if it was off before playback`, async page => {
     await ready(page); await unmute(page).click(); await page.evaluate(state => window.players[0].emit(state), state);
     assert.equal(await page.locator("audio").evaluate(e => e.paused), true);
     await page.getByRole("button", { name: "Ambient play" }).click(); assert.equal(await page.locator("audio").evaluate(e => e.paused), false);
@@ -200,13 +199,38 @@ try {
     await ready(page); await page.getByRole("status").filter({hasText:/Autoplay was blocked/}).waitFor();
     await unmute(page).click(); await page.waitForFunction(() => !window.players[0].muted && window.players[0].state===1);
   }, {mode:"blocked"});
-  await scenario("native YouTube volume controls acquire and release sound coordination", async page => {
+  await scenario("unmuting YouTube pauses music and muting it resumes the interrupted track", async page => {
     await ready(page); await page.getByRole("button", {name:"Ambient play"}).click();
+    const music = page.locator("audio");
+    assert.equal(await music.evaluate(e => e.paused), false);
     await page.evaluate(() => window.players[0].unMute());
     await page.waitForFunction(() => document.querySelector('audio').paused);
     await page.evaluate(() => window.players[0].mute()); await unmute(page).waitFor();
+    assert.equal(await music.evaluate(e => e.paused), false);
     await page.getByRole("button", {name:"Ambient play"}).click();
-    assert.equal(await page.locator("audio").evaluate(e=>e.paused), false);
+    assert.equal(await music.evaluate(e => e.paused), true);
+    await page.getByRole("button", {name:"Ambient play"}).click();
+    assert.equal(await music.evaluate(e => e.paused), false);
+  });
+  await scenario("manual YouTube resume keeps the chosen sound after music restarts", async page => {
+    await ready(page);
+    const music = page.locator("audio");
+    const pause = page.getByRole("button", { name: "Pause video: First film" });
+    const play = page.getByRole("button", { name: "Play video: First film" });
+    await page.getByRole("button", { name: "Ambient play" }).click();
+    await unmute(page).click();
+    await pause.click();
+    assert.equal(await music.evaluate(e => e.paused), false);
+    await play.click();
+    assert.equal(await page.evaluate(() => window.players[0].muted), false, "Resume lost film sound");
+    assert.equal(await music.evaluate(e => e.paused), true);
+    await music.dispatchEvent("play");
+    assert.equal(await page.evaluate(() => window.players[0].muted), false, "A queued play event muted the film");
+    await page.getByRole("button", { name: "Mute video: First film", exact: true }).click();
+    await pause.click();
+    await play.click();
+    assert.equal(await page.evaluate(() => window.players[0].muted), true);
+    assert.equal(await music.evaluate(e => e.paused), false);
   });
   await scenario("hidden tabs pause and mute; returning never restores sound", async page => {
     await ready(page); await unmute(page).click();

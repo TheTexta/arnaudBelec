@@ -2,20 +2,21 @@
 
 ## Status and scope
 
-**Deployed and backfilled (2026-11-06 local; verified 2026-11-07 UTC).** Fresh backups cover all
-16 photographs (eight R2 and eight Supabase originals). The exact newer production
-baseline `dpl_BPRvSrJzRqsBgFEFP47s2QY33hyn` was reconstructed and its 173 files
-verified against Vercel source SHA-1; the earlier release is not the current base.
-The compatibility migration has committed under the existing `supabase_admin`
-role, with all 16 legacy palettes validated and photograph/palette/reservation
-rows unchanged. Helper execution is denied to `anon`/`authenticated` and allowed
-to `service_role`. The palette application is deployed/promoted as
+The backfill ran on 2026-11-06 local time. Verification finished on 2026-11-07
+UTC. Backups covered all 16 photographs, eight in R2 and eight in Supabase.
+All 173 files in the reconstructed release `dpl_BPRvSrJzRqsBgFEFP47s2QY33hyn`
+matched Vercel's source SHA-1 hashes.
+
+The compatibility migration ran as `supabase_admin`. It validated all 16
+legacy palettes without changing photograph, palette or reservation rows.
+Only `service_role` among the three app roles could run the helper.
+`anon` and `authenticated` could not. The team promoted
 `dpl_C6pjaSz3JYLw8c56hGsno7uweHZe`; all 188 deployed source files matched the frozen
 release, protected smoke checks passed, and 19 live desktop/mobile page checks
 passed both before and after the backfill. The pinned run reports `after`.
 Independent PostgreSQL comparison through destination column types exactly matches
 all 16 new analyses and 112 colours: model `mmcq64-vibrant-oklab-background-v1`,
-two phases, 256px, seven genuine colours for each current photograph. The model
+two phases, 256px, seven colours for each of the 16 photographs. The model
 still supports shorter palettes for simpler future images. Every full photograph
 row, timestamp, saved background and reservation is unchanged.
 
@@ -112,8 +113,8 @@ changes. This procedure has been rehearsed locally, not executed in production.
 
 ### Paused rollout checkpoint
 
-The following records the earlier pause, superseded only by the resumed rollout
-status above. Preserve its stale artifacts as historical evidence.
+The rollout paused here before resuming as described above. Keep the files
+from this attempt for comparison.
 
 At the initial pause, the owner-selected up-to-seven/background-aware rollout
 aborted at its migration guard because eight photos had been added after the
@@ -212,17 +213,17 @@ validation/snapshot/backfill functions; browser `anon`/`authenticated` roles can
 execute them. Existing background replacement avoids even a same-value photograph
 UPDATE, so unchanged backgrounds do not fire `updated_at` triggers.
 
-Archive/detail views render only actual swatches; missing palettes get no invented
-colours. Single-colour gradient sizing has an explicit finite 100vw baseline.
-The fixed seven-slot shader capacity and seven rank-to-chord mappings remain;
-shorter palettes use only their available ranks. Existing orb movement, drag,
-selection stacking, sound opt-in, WebGL/CSS fallback and reduced motion are kept.
+The current public gallery is at `/`. `/photos` redirects there, and
+`/photos/<filename>` redirects to the requested print in the gallery. The gallery
+uses the saved swatches to tint its lighting and match sampled colours to other
+prints. The keyboard control uses the first ranked swatch, or the saved
+background when the print has no palette. A print without either remains
+browsable with the arrow keys. Colour matches emit a chord event based on the
+selected hue or shade.
 
-Full-palette matching extends the current optimal assignment to unequal sizes:
-every colour in both palettes participates, with reuse only on the smaller side.
-Equal sizes retain one-to-one assignment. Distances remain unweighted CIELAB RMS;
-single-swatch nearest matching, threshold 20, monochrome separation and minimum
-five eligible matches remain. Curated Colour/Black & white membership is unchanged.
+At the November rollout, the archive and detail pages exposed palette orbs.
+Their full-palette matching used unweighted CIELAB RMS and reused colours on the
+smaller side when palette sizes differed.
 
 ## Guarded original-file comparison and backfill
 
@@ -334,19 +335,30 @@ node scripts/verify-palette-browser.mjs --build
 node scripts/verify-palette-browser.mjs
 ```
 
-The browser runner needs local Chrome and Playwright; `PLAYWRIGHT_MODULE` may point
-to an installed module. It owns/stops its loopback fixture and child Next process,
-uses separate ignored build/dev output, blocks external sockets/requests and
-protects tracked/generated configuration. Its Webpack build intentionally skips
-Next's config-writing TypeScript setup; the separate `typecheck` is required.
+Run the build command first, then run the browser command against that build.
+The runner needs local Chrome and Playwright. You can set `PLAYWRIGHT_MODULE` to
+an installed module. The runner starts and stops the loopback fixture and
+`next start`, blocks external requests, and writes logs and evidence to
+`.local/palette-validation/`. The Webpack build skips Next's config-writing
+TypeScript setup. Run `npm run typecheck` separately.
 
-Local checks passed: palette **21**, admin **14**, photograph/storage **32**, site
-**35**, CMS **42**, blog **3**, lint and TypeScript. The isolated synthetic production
-Webpack build passed. **48** browser cases passed for zero/one/two/seven swatches,
+The browser run covers 0, 1, 2, and 7 swatches at 390px and 1440px. It checks both
+legacy redirects and the selected print, arrow-key browsing with no palette,
+and keyboard colour matching for nonempty palettes. Synthetic clicks and taps
+verify that matches use swatches at ranks 2 and 7. The canvas, reduced-motion
+canvas, and forced HTML image fallback each have their own cases. Results are
+in `.local/palette-validation/browser-checks.json`. The runner also checks
+both arrows with JavaScript off and selects the fallback image in the Index.
+
+At the November rollout, local checks passed: palette **21**, admin **14**,
+photograph/storage **32**, site **35**, CMS **42**, blog **3**, lint and TypeScript.
+The isolated synthetic production Webpack build passed. **48** browser cases
+passed for zero/one/two/seven swatches,
 archive/detail, 390/1440px, WebGL/CSS fallback/reduced motion, keyboard selection,
 rank-zero chord events, nonempty matching and no overflow/runtime errors. Evidence
-is under `.local/palette-validation/`; synthetic images are not real-catalogue
-palette acceptance. An independent read-only source review found no material issue.
+was written to `.local/palette-validation/`. Those cases covered the gallery before
+the route and renderer changes. An independent read-only source review found no
+material issue.
 
 These earlier checks cover the main working tree, not the isolated production
 baseline. For the isolated release, lint, typecheck, palette **21**, admin **14**,

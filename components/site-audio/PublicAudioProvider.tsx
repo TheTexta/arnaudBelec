@@ -15,6 +15,10 @@ type AudioControls = {
 };
 const AudioState = createContext<AudioControls | null>(null);
 
+function isPlayingMedia(media: HTMLMediaElement) {
+  return media.isConnected && !media.paused && !media.ended;
+}
+
 export function usePublicAudio() {
   const audio = useContext(AudioState);
   if (!audio) throw new Error("usePublicAudio requires PublicAudioProvider in the public shell.");
@@ -27,6 +31,8 @@ export function PublicAudioProvider({ track, children }: { track: PublicMedia | 
   const otherMedia = useRef(new Set<HTMLMediaElement>());
   const mounted = useRef(false);
   const playRequest = useRef(0);
+  const requested = useRef(false);
+  const interrupted = useRef<HTMLAudioElement | null>(null);
   const enablingColour = useRef(false);
   const [status, setStatus] = useState<Status>("off");
   const [message, setMessage] = useState("");
@@ -43,6 +49,10 @@ export function PublicAudioProvider({ track, children }: { track: PublicMedia | 
   const current = useRef({ muted, volume, colourSound });
   const attachPlayer = useCallback((node: HTMLAudioElement | null) => {
     if (player.current && player.current !== node) player.current.pause();
+    if (node !== player.current) {
+      requested.current = false;
+      interrupted.current = null;
+    }
     player.current = node;
     if (node) { node.volume = current.current.volume; node.muted = current.current.muted; }
   }, []);
@@ -52,37 +62,53 @@ export function PublicAudioProvider({ track, children }: { track: PublicMedia | 
     mounted.current = true;
     const ambient = player.current;
     const mediaSet = otherMedia.current;
-    const unsubscribeExternal = subscribeExternalMedia(() => {
-      if (hasActiveExternalMedia()) {
+    const pauseForMedia = () => {
+      const music = player.current;
+      if (music && requested.current && interrupted.current !== music) {
+        // External media can pause the element before notifying us.
+        interrupted.current = music;
         playRequest.current++;
-        player.current?.pause();
-        if (player.current) setStatus("paused");
-        setMessage("Music paused for other media. Play music again when you’re ready.");
-        instrument.current?.setVolume(0);
-      } else if (!hasOtherMedia()) {
-        const state = current.current;
-        instrument.current?.setVolume(state.muted || !state.colourSound ? 0 : state.volume);
+        music.pause();
+        setStatus("paused");
+        setMessage("Music paused for other media.");
       }
-    });
-    const play = (event: Event) => {
-      const media = event.target;
-      if (!(media instanceof HTMLMediaElement) || media === player.current) return;
-      mediaSet.add(media);
-      const ownPlayer = player.current;
-      playRequest.current++;
-      if (ownPlayer && !ownPlayer.paused) {
-        setMessage("Music paused for other media. Play music again when you’re ready.");
-      }
-      ownPlayer?.pause();
-      if (ownPlayer) setStatus("paused");
       instrument.current?.setVolume(0);
     };
-    const finish = (event: Event) => {
-      if (event.target instanceof HTMLMediaElement) otherMedia.current.delete(event.target);
-      if (!hasOtherMedia()) {
-        const state = current.current;
-        instrument.current?.setVolume(state.muted || !state.colourSound ? 0 : state.volume);
+    const resumeWhenClear = () => {
+      const state = current.current;
+      instrument.current?.setVolume(state.muted || !state.colourSound ? 0 : state.volume);
+      const music = interrupted.current;
+      interrupted.current = null;
+      if (music && music === player.current && requested.current) void startMusic(music);
+    };
+    const syncOtherMedia = () => {
+      if (hasOtherMedia()) pauseForMedia();
+      else resumeWhenClear();
+    };
+    const unsubscribeExternal = subscribeExternalMedia(syncOtherMedia);
+    // An unmounted player can disappear without sending a final pause event.
+    const removed = new MutationObserver(() => {
+      let detached = false;
+      for (const media of mediaSet) {
+        if (!media.isConnected) {
+          mediaSet.delete(media);
+          detached = true;
+        }
       }
+      if (!mediaSet.size) removed.disconnect();
+      if (detached) syncOtherMedia();
+    });
+    const nativeMediaChanged = (event: Event) => {
+      const media = event.target;
+      if (!(media instanceof HTMLMediaElement) || media === player.current) return;
+      if (isPlayingMedia(media)) {
+        if (!mediaSet.size) removed.observe(document.body, { childList: true, subtree: true });
+        mediaSet.add(media);
+      } else {
+        mediaSet.delete(media);
+        if (!mediaSet.size) removed.disconnect();
+      }
+      syncOtherMedia();
     };
     const chord = (event: Event) => {
       const state = current.current;
@@ -91,16 +117,19 @@ export function PublicAudioProvider({ track, children }: { track: PublicMedia | 
         instrument.current?.play((event as CustomEvent<number>).detail);
       }
     };
-    document.addEventListener("play", play, true);
-    document.addEventListener("pause", finish, true);
-    document.addEventListener("ended", finish, true);
+    const nativeMediaEvents = ["play", "pause", "ended", "emptied", "volumechange"];
+    for (const event of nativeMediaEvents) document.addEventListener(event, nativeMediaChanged, true);
+    for (const media of document.querySelectorAll("audio, video")) {
+      if (media instanceof HTMLMediaElement && media !== ambient && isPlayingMedia(media)) mediaSet.add(media);
+    }
+    if (mediaSet.size) removed.observe(document.body, { childList: true, subtree: true });
+    syncOtherMedia();
     window.addEventListener(COLOUR_CHORD_EVENT, chord);
     return () => {
       mounted.current = false;
       unsubscribeExternal();
-      document.removeEventListener("play", play, true);
-      document.removeEventListener("pause", finish, true);
-      document.removeEventListener("ended", finish, true);
+      removed.disconnect();
+      for (const event of nativeMediaEvents) document.removeEventListener(event, nativeMediaChanged, true);
       window.removeEventListener(COLOUR_CHORD_EVENT, chord);
       ambient?.pause();
       instrument.current?.dispose();
@@ -110,12 +139,15 @@ export function PublicAudioProvider({ track, children }: { track: PublicMedia | 
   }, []);
 
   function hasOtherMedia() {
+    if (hasActiveExternalMedia()) return true;
+    const isAudible = (media: HTMLMediaElement) =>
+      media !== player.current && isPlayingMedia(media) && !media.muted && media.volume > 0;
     for (const media of otherMedia.current) {
-      if (!media.isConnected || media.paused || media.ended) otherMedia.current.delete(media);
+      if (isAudible(media)) return true;
     }
-    // Also catch media already playing when the provider mounted.
-    return hasActiveExternalMedia() || otherMedia.current.size > 0 || Array.from(document.querySelectorAll("audio, video"))
-      .some((media) => media instanceof HTMLMediaElement && media !== player.current && !media.paused && !media.ended);
+    // A native play event can still be queued when the music control is used.
+    return Array.from(document.querySelectorAll("audio, video"))
+      .some((media) => media instanceof HTMLMediaElement && isAudible(media));
   }
 
   useEffect(() => {
@@ -123,11 +155,24 @@ export function PublicAudioProvider({ track, children }: { track: PublicMedia | 
     instrument.current?.setVolume(muted || !colourSound || hasOtherMedia() ? 0 : volume);
   }, [volume, muted, colourSound]);
 
-  async function togglePlayback() {
+  function togglePlayback() {
     const audio = player.current;
     if (!audio || !available) return;
-    if (!audio.paused || status === "loading") { playRequest.current++; audio.pause(); setStatus("paused"); return; }
+    if (!audio.paused || status === "loading") {
+      interrupted.current = null;
+      requested.current = false;
+      playRequest.current++;
+      audio.pause();
+      setStatus("paused");
+      return;
+    }
     if (hasOtherMedia()) { setStatus("blocked"); setMessage("Pause the other audio or video before playing music."); return; }
+    interrupted.current = null;
+    void startMusic(audio);
+  }
+
+  async function startMusic(audio: HTMLAudioElement) {
+    requested.current = true;
     setMessage("");
     setStatus("loading");
     const request = ++playRequest.current;
@@ -137,6 +182,7 @@ export function PublicAudioProvider({ track, children }: { track: PublicMedia | 
       await audio.play();
     } catch {
       if (mounted.current && request === playRequest.current && audio === player.current) {
+        requested.current = false;
         audio.pause(); setStatus("error"); setMessage("Music could not play. Select Play music to retry.");
       }
     }
@@ -151,18 +197,22 @@ export function PublicAudioProvider({ track, children }: { track: PublicMedia | 
       await instrument.current.resume();
       if (mounted.current) { setColourSound(true); setMessage("Colour sound enabled. Select a photo colour to hear a chord."); }
     } catch {
-      if (mounted.current) setMessage("Colour sound is unavailable in this browser. Music controls still work independently.");
+      if (mounted.current) setMessage("This browser can't play chords. You can still control music separately.");
     } finally { enablingColour.current = false; }
   }
 
   return <AudioState.Provider value={{ available, status, message, muted, volume, colourSound,
-    togglePlayback: () => { void togglePlayback(); }, toggleMute: () => setMuted((value) => !value),
+    togglePlayback, toggleMute: () => setMuted((value) => !value),
     setVolume: (value) => setVolume(safeVolume(value)), toggleColourSound: () => { void toggleColourSound(); } }}>
     {children}
-    {available ? <audio key={track!.url} ref={attachPlayer} src={track!.url} preload="none"
+    {available ? <audio key={track!.url} ref={attachPlayer} src={track!.url} preload="none" loop
       onPlaying={() => { setStatus("playing"); setMessage(""); }}
-      onPause={() => setStatus("paused")} onEnded={() => setStatus("ended")}
+      onPause={event => {
+        if (!event.currentTarget.paused) return;
+        if (!hasOtherMedia() && !interrupted.current) requested.current = false;
+        setStatus("paused");
+      }} onEnded={() => { requested.current = false; setStatus("ended"); }}
       onWaiting={() => { if (!player.current?.paused) setStatus("loading"); }}
-      onError={() => { setStatus("error"); setMessage("Music is unavailable. Select Play music to retry."); }} /> : null}
+      onError={() => { requested.current = false; setStatus("error"); setMessage("Music is unavailable. Select Play music to retry."); }} /> : null}
   </AudioState.Provider>;
 }

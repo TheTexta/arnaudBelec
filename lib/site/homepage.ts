@@ -3,7 +3,7 @@ import type { PublicMedia } from "./types";
 
 export const contactPortrait = "/portfolio/contact-flowers.jpg";
 export const HOME_SECTIONS = [
-  { key: "photography", label: "Photography", href: "/photos" },
+  { key: "photography", label: "Photography", href: "/" },
   { key: "journal", label: "Journal", href: "/blog" },
   { key: "video", label: "Video", href: "/video" },
   { key: "fashion", label: "Fashion", href: "/fashion" },

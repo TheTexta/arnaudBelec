@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { nonPhotoFonts } from "@/app/non-photo-fonts";
 import { SiteAudioRoot } from "@/components/site/SiteAudioRoot";
 import { getPublicSiteSettings } from "@/lib/site/public";
 import "@/app/globals.css";
@@ -19,7 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const settings = await getPublicSiteSettings();
   return (
-    <html lang="en" className={`scroll-smooth motion-reduce:scroll-auto ${nonPhotoFonts}`}>
+    <html lang="en" data-scroll-behavior="smooth" className="scroll-smooth motion-reduce:scroll-auto">
       <body className="min-h-full min-w-80"><SiteAudioRoot track={settings.ambientAudio}>{children}</SiteAudioRoot></body>
     </html>
   );
