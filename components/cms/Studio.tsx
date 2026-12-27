@@ -43,7 +43,7 @@ function Collection({ kind }: { kind: Exclude<Kind, "site-settings"> }) {
 
 function Overview({ expansion }: { expansion: boolean }) {
   const items = [
-    ["/cms/photographs", "Photographs", "Upload originals and manage photograph descriptions, palettes and catalogue order."],
+    ["/cms/photographs", "Photographs", expansion ? "Upload photographs and search the published gallery." : "Upload and publish photographs."],
     ["/cms/collections/posts", "Journal", "Write, preview and publish posts. Recover earlier work from private version history."],
     ["/cms/collections/media", "Media", "Upload images, films and audio. Check where each file appears."],
     ...(expansion ? [
@@ -73,7 +73,7 @@ export default function Studio({ segments, expansion, sharedMedia = false, email
       {route.view === "overview" ? <Overview expansion={expansion} />
         : route.view === "account" ? <section className="cms-studio-section"><h1 className="cms-title">Account</h1><p>Signed in as <strong>{email}</strong>.</p><p className="cms-note">Access is limited to this workspace. Your sign-in is managed by the shared Supabase identity service.</p>
           <Field label="Appearance"><ThemeSelect /></Field><div className="cms-actions"><a className="cms-action" href="/" target="_blank" rel="noopener noreferrer">View site</a><a className="cms-action" href="/cms/logout">Sign out</a></div></section>
-          : route.view === "photographs" ? <PhotographsClient userId={userId} email={email} />
+          : route.view === "photographs" ? <PhotographsClient userId={userId} email={email} expansion={expansion} />
             : route.view === "media" ? <section>{route.id ? <h1 className="cms-title">Media</h1> : null}<MediaLibrary key={route.id || "library"} id={route.id} /></section>
               : route.view === "list" ? <Collection key={route.kind} kind={route.kind} />
                 : route.view === "editor" ? <DocumentEditor key={`${route.kind}/${route.id || "new"}/${route.history ? route.versionId || "history" : "edit"}`} {...route} expansion={expansion} sharedMedia={sharedMedia} />

@@ -151,7 +151,16 @@ and version history as you work. Publish when ready. See the
 [editor guide](docs/custom-cms-editor.md) for previews, conflicts and restores.
 To delete a published Journal post, unpublish it first and confirm its exact
 title. Deletion removes the post and its versions. Media and newsletter
-receipts remain. You can inspect uploaded files but cannot delete them.
+receipts remain.
+
+With `ARNAUD_SITE_EXPANSION_ENABLED=true`, **Photographs** lists published
+prints below the upload queue. Search by title or ID. Select a thumbnail
+to open the print on the public site. If the catalogue fails to load, select
+**Retry photographs**. Your upload queue stays in place.
+
+Use **Media** to inspect images, films and audio or edit descriptions and
+captions. Each page shows up to 12 files with their full filenames.
+Browsing files never publishes them. File deletion is disabled.
 
 Set the opening print under **Site settings → Homepage gallery → Featured photograph**.
 If you leave it blank, the site checks the homepage Photography slot, the first Colour

@@ -2,10 +2,11 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Action, Field, Notice, Select } from "@/lib/shared-cms/react";
+import { Action, Field, ImageGallery, Notice, Select, galleryItem } from "@/lib/shared-cms/react";
 import { MEDIA_FORMATS, validateMedia } from "@/lib/blog/media";
 import { cmsRequest } from "./request";
 import { MediaUsageField } from "./MediaUsage";
+import { mediaSource, PreviewImage } from "./PreviewImage";
 import "./media-library.css";
 
 type Kind = "image" | "video" | "audio";
@@ -18,7 +19,20 @@ type Prepared = { receipt: string; upload: { url: string; headers: Record<string
 type Props = { id?: string; kind?: Kind; onSelect?: (id: string) => void };
 const bytes = (size: number) => size >= 1024 ** 3 ? `${(size / 1024 ** 3).toFixed(2)} GiB`
   : size >= 1024 ** 2 ? `${(size / 1024 ** 2).toFixed(1)} MiB` : `${Math.ceil(size / 1024)} KiB`;
-const source = (item: MediaItem) => `/blog/media/${encodeURIComponent(item.id)}`;
+
+function MediaGallery({ items, inspect, picker }: { items: MediaItem[]; inspect: (id: string) => void; picker: boolean }) {
+  return <ImageGallery label="Media files">{items.map(item =>
+    <div key={item.id} {...galleryItem(item.width, item.height)}>
+      <button type="button" className="cms-thumbnail" onClick={() => inspect(item.id)}>
+        <span className="sr-only">{picker ? "Inspect / select" : "Inspect file"} {item.filename} {item.alt}</span>
+        {item.verified && item.mimeType.startsWith("image/") ? <PreviewImage src={mediaSource(item.id)} alt="" />
+          : <span>{item.mimeType.startsWith("video/") ? "Video" : item.mimeType.startsWith("audio/") ? "Audio" : "Image"}
+            {!item.verified ? <><br />Not verified</> : null}</span>}
+      </button>
+      <span className="cms-gallery-caption" title={item.filename}>{item.filename}</span>
+    </div>
+  )}</ImageGallery>;
+}
 
 function MediaDetail({ item, onBack, onSaved, onSelect }: {
   item: MediaItem; onBack?: () => void; onSaved: (item: MediaItem) => void; onSelect?: Props["onSelect"];
@@ -59,10 +73,9 @@ function MediaDetail({ item, onBack, onSaved, onSelect }: {
     <div className="cms-media-library__inspection">
       <div className="cms-media-library__preview">
         {!item.verified ? <Notice>The original is not verified. Preview is unavailable.</Notice>
-          : item.mimeType.startsWith("image/") ? /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={source(item)} alt={item.alt ?? ""} width={item.width ?? undefined} height={item.height ?? undefined} />
-            : item.mimeType.startsWith("video/") ? <video src={source(item)} controls preload="metadata" aria-label={item.filename} />
-              : <audio src={source(item)} controls preload="none" aria-label={item.filename} />}
+          : item.mimeType.startsWith("image/") ? <PreviewImage src={mediaSource(item.id)} alt={item.alt ?? ""} width={item.width} height={item.height} loading="eager" />
+            : item.mimeType.startsWith("video/") ? <video src={mediaSource(item.id)} controls preload="metadata" aria-label={item.filename} />
+              : <audio src={mediaSource(item.id)} controls preload="none" aria-label={item.filename} />}
       </div>
       <dl className="cms-media-library__metadata">
         <div><dt>Original</dt><dd>{item.verified ? "Verified" : "Not verified"} · {bytes(item.filesize)}</dd></div>
@@ -108,10 +121,9 @@ function Library({ id, kind, onSelect }: Props) {
   const [uploadError, setUploadError] = useState("");
   const busy = useRef(false);
   const input = useRef<HTMLInputElement>(null);
-  const limit = onSelect ? "12" : "40";
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams({ q: search, page: String(page), limit });
+    const params = new URLSearchParams({ q: search, page: String(page), limit: "12" });
     if (kind || filter) params.set("kind", kind || filter);
     const path = selectedId ? `/api/cms/media/${encodeURIComponent(selectedId)}` : `/api/cms/media?${params}`;
     cmsRequest(path, { signal: controller.signal }).then(data => {
@@ -121,7 +133,7 @@ function Library({ id, kind, onSelect }: Props) {
       setUploadsEnabled(data.uploadsEnabled === true); setLoading(false);
     }).catch(failure => { if (!controller.signal.aborted) { setError((failure as Error).message); setLoading(false); } });
     return () => controller.abort();
-  }, [selectedId, search, filter, kind, page, revision, limit]);
+  }, [selectedId, search, filter, kind, page, revision]);
   const refresh = () => { setError(""); setLoading(true); setRevision(value => value + 1); };
   const inspect = (value: string) => { setSelectedId(value); setItem(null); setError(""); setLoading(true); };
   const back = () => { setSelectedId(undefined); setItem(null); setError(""); setLoading(true); setRevision(value => value + 1); };
@@ -174,14 +186,8 @@ function Library({ id, kind, onSelect }: Props) {
       : selectedId && item ? <MediaDetail key={item.id} item={item} onBack={id ? undefined : back} onSaved={setItem}
         onSelect={onSelect && (!kind || item.mimeType.startsWith(`${kind}/`)) ? onSelect : undefined} />
         : !selectedId ? <>
-          {items.length ? <ul className="cms-media-library__files">{items.map(value => <li key={value.id}>
-            <button type="button" className="cms-media-library__file" onClick={() => inspect(value.id)}>
-              <span className="cms-media-library__thumbnail">{value.verified && value.mimeType.startsWith("image/") ? /* eslint-disable-next-line @next/next/no-img-element */
-                <img src={source(value)} loading="lazy" alt="" /> : <span>{value.mimeType.startsWith("video/") ? "Video" : value.mimeType.startsWith("audio/") ? "Audio" : "File"}</span>}</span>
-              <span><strong>{value.filename}</strong><span>{bytes(value.filesize)} · {value.verified ? "Verified original" : "Not verified"}</span>{value.alt ? <span>{value.alt}</span> : null}</span>
-              <span>{onSelect ? "Inspect / select" : "Inspect file"}</span>
-            </button>
-          </li>)}</ul> : <Notice>{search || filter || kind ? "No matching files. Change the search or filters, or upload a new original." : "No media yet. Upload an original to begin."}</Notice>}
+          {items.length ? <MediaGallery items={items} inspect={inspect} picker={Boolean(onSelect)} />
+            : <Notice>{search || filter || kind ? "No matching files. Change the search or filters, or upload a new original." : "No media yet. Upload an original to begin."}</Notice>}
           <nav className="cms-actions" aria-label="Media pages">
             <Action disabled={page === 1} onClick={() => { setPage(value => value - 1); setLoading(true); }}>Previous</Action>
             <span>Page {page}</span>

@@ -26,11 +26,19 @@ const report = {
   coverage: [{ source: "posts", area: "main", state: "complete" }, { source: "posts", area: "versions", state: "complete" }],
 };
 async function setup(t: TestContext) {
-  const window = new Window();
-  const previous = { window: globalThis.window, document: globalThis.document, fetch: globalThis.fetch, self: globalThis.self };
+  const window = new Window({ url: "http://localhost/cms/collections/media" });
+  const previous = {
+    window: globalThis.window, document: globalThis.document, fetch: globalThis.fetch, self: globalThis.self,
+    Element: globalThis.Element, HTMLImageElement: globalThis.HTMLImageElement,
+    ResizeObserver: globalThis.ResizeObserver, MutationObserver: globalThis.MutationObserver,
+  };
   const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const oldAct = environment.IS_REACT_ACT_ENVIRONMENT;
-  Object.assign(globalThis, { window, document: window.document, self: window });
+  Object.assign(globalThis, {
+    window, document: window.document, self: window,
+    Element: window.Element, HTMLImageElement: window.HTMLImageElement,
+    ResizeObserver: window.ResizeObserver, MutationObserver: window.MutationObserver,
+  });
   environment.IS_REACT_ACT_ENVIRONMENT = true;
   const { createRoot } = await import("react-dom/client");
   const target = window.document.createElement("div");
@@ -83,6 +91,25 @@ test("custom Media library uses private previews, on-demand usage and no file re
   assert.match(f.target.textContent!, /Usage could not be checked/);
   assert.doesNotMatch(f.target.textContent!, /private diagnostic|Private <script>/);
   assert.ok(![...f.target.querySelectorAll("button")].some(button => /delete|remove/i.test(button.textContent ?? "")));
+});
+test("a failed thumbnail and detail preview leave a verified file available for inspection and selection", async t => {
+  const f = await setup(t);
+  let selected = "";
+  await act(async () => { f.root.render(<MediaLibrary kind="image" onSelect={value => { selected = value; }} />); });
+  const failPreview = async () => {
+    const image = f.target.querySelector("img");
+    assert.ok(image);
+    assert.equal(image.getAttribute("src"), `/blog/media/${id}`);
+    await act(async () => { image.dispatchEvent(new f.window.Event("error")); });
+    assert.match(f.target.textContent ?? "", /Preview unavailable/);
+    assert.ok(f.target.textContent?.includes(item.filename));
+  };
+  await failPreview();
+  await f.click(/Inspect \/ select/);
+  await failPreview();
+  assert.equal(f.target.querySelector("textarea")?.value, item.caption);
+  await f.click(/Use this file/);
+  assert.equal(selected, id);
 });
 test("compact picker filters on kind, selects only saved verified files and resets on an external identity change", async t => {
   const f = await setup(t);

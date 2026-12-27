@@ -73,10 +73,8 @@ Local draft downloads contain private authored data; keep them out of Git.
 
 ## Media and site settings
 
-`RichEditor` takes `value`, `onChange` and optional `disabled`. It is keyed by the
-record (or historical version), never by edit revision. `MediaLibrary` takes
-optional `id`, `kind: image|video|audio`, and `onSelect(id)`. Relationship pickers
-mount it only when opened. Private selected-image previews use `/blog/media/:id`.
+Key `RichEditor` by record or historical version so saving a revision keeps
+the editor's selection. Private image previews require an editor session.
 
 Site settings opens with **Homepage gallery**. Featured photograph sets the
 opening. Expand **Arrange colour photographs** or **Arrange monochrome
@@ -87,9 +85,8 @@ homepage slots. Previous homepage colours remain editable for compatibility.
 **Films programme** uses the existing video page fields. Saving a draft does
 not change the live selections.
 
-Settings photograph choices and selected thumbnails share one per-editor
-`GET /api/cms/photographs` lookup returning `{docs: [{id,title,url}]}`.
-The form retains IDs if the lookup fails. Video choices use the video document list and offer
+Settings keeps selected photograph IDs if the catalogue fails to load.
+Video choices use the video document list and offer
 only live IDs. Ordered selections have keyboard-operable Move up/down controls.
 Source switching retains the unused original selection. The server validates
 all selected media, photographs and live video references before publication.

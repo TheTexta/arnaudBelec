@@ -191,20 +191,20 @@ async function loadBucketPhotographs(storageRoot: string, anonKey: string): Prom
 }
 
 /** Reads the public catalogue with the publishable/anon key; no privileged key is needed. */
-export async function loadPublicPhotographs(): Promise<PublicPhotograph[]> {
+export async function readPhotographCatalogue(): Promise<PublicPhotograph[] | null> {
   const preview = await localPreview();
   if (preview) return preview.photos;
   const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
-  if (!rawUrl || !anonKey) return [];
+  if (!rawUrl || !anonKey) return null;
 
   let storageRoot: string;
   try {
     const url = new URL(rawUrl);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return [];
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
     storageRoot = url.href.replace(/\/$/, "");
   } catch {
-    return [];
+    return null;
   }
 
   try {
@@ -212,6 +212,10 @@ export async function loadPublicPhotographs(): Promise<PublicPhotograph[]> {
     return photographs.length > 0 ? photographs : await loadBucketPhotographs(storageRoot, anonKey);
   } catch (error) {
     console.error("Unable to load the public Arnaud photograph catalogue:", error);
-    return [];
+    return null;
   }
+}
+
+export async function loadPublicPhotographs(): Promise<PublicPhotograph[]> {
+  return (await readPhotographCatalogue()) ?? [];
 }
