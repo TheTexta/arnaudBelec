@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { verifyGalleryColour } from "./check-gallery-colour.mjs";
 import { verifyGallery } from "./verify-gallery-browser.mjs";
+import { verifyGalleryControls } from "./verify-gallery-controls.mjs";
 import { verifySpreads } from "./verify-spreads-browser.mjs";
 
 export async function verifyIndex(origin) {
@@ -15,6 +16,7 @@ export async function verifyIndex(origin) {
   });
   try {
     await verifyGallery(browser);
+    await verifyGalleryControls(browser);
     await verifyGalleryColour(browser);
     await verifySpreads(browser);
     const context = await browser.newContext({

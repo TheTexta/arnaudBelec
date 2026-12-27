@@ -153,6 +153,79 @@ async function checkSheetRecovery(page) {
   assert.ok(result.strip > 0, `Failed selection collapsed the sheet on resize: ${result.strip}px`);
 }
 
+async function checkInterruptedFade(page, action) {
+  await page.evaluate(async action => {
+    const canvas = document.querySelector("canvas");
+    const stage = window.gallery.stage(canvas, () => {});
+    const pick = { x: 400, y: 250, tone: {} };
+    const scene = { variant: action === "skip" ? "B" : "A", mono: false, song: "midnight" };
+    const photo = (id, colour) => ({
+      id, width: 10, height: 10, palette: [{hex: "#0000ff", weight: .6}, {hex: "#0000ff", weight: .4}],
+      src: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="${colour}"/></svg>`),
+    });
+    const second = photo("second", "lime"), third = photo("third", "red");
+    const fourth = photo("fourth", "red");
+    await stage.show({ ...scene, photo: photo("first", "red") });
+    const release = Promise.withResolvers();
+    const decode = HTMLImageElement.prototype.decode;
+    const ready = [];
+    HTMLImageElement.prototype.decode = function () {
+      const loaded = decode.call(this);
+      ready.push(loaded);
+      return Promise.all([loaded, release.promise]);
+    };
+    try {
+      await stage.show({ ...scene, photo: second, next: action === "pick" ? undefined : third }, pick);
+      await Promise.all(ready);
+    } finally {
+      HTMLImageElement.prototype.decode = decode;
+    }
+    const next = transition => stage.show({ ...scene, photo: third, previous: second }, transition);
+    window.interrupt = {
+      release: release.resolve, dispose: stage.dispose,
+      // Start in the corner so the centre pixel stays put for the exact comparison.
+      pick: () => next({ ...pick, x: 25, y: 25 }), step: () => next({ step: 1 }),
+      skip: () => stage.show({ ...scene, photo: fourth, previous: third }, { step: 1 }),
+      drag: dx => stage.drag(dx, "midnight"), commit: () => next({ step: 1, drag: -240 }), cancel: stage.settle,
+      pixel: (x = 400) => Array.from(canvas.getContext("2d").getImageData(x, 250, 1, 1).data),
+    };
+  }, action);
+  await page.clock.runFor(1400);
+  await page.evaluate(() => window.interrupt.release());
+  await page.clock.runFor(112);
+  const during = await page.evaluate(() => window.interrupt.pixel());
+  assert.ok(during[1] > 0 && during[2] > 120, `Expected a blue to green fade, got ${during}`);
+  const dragging = action === "commit" || action === "cancel";
+  if (dragging) await page.evaluate(() => window.interrupt.drag(-30));
+  else await page.evaluate(key => window.interrupt[key](), action);
+  await page.clock.runFor(32);
+  const outgoing = await page.evaluate(() => window.interrupt.pixel());
+  // WebKit can round a channel by one when resampling the moving print.
+  const checkBlend = pixel => assert.ok(pixel.every((value, i) => Math.abs(value - during[i]) <= 1),
+    `${action} changed the outgoing blend from ${during} to ${pixel}`);
+  if (action === "skip") {
+    assert.ok(outgoing[0] > 0 && outgoing[1] <= during[1] && outgoing[2] > 120,
+      `Skipping a neighbour lost the outgoing blend: ${during} to ${outgoing}`);
+  } else if (action === "pick") assert.deepEqual(outgoing, during, "A new pick flashed the incoming print at full opacity");
+  else checkBlend(outgoing);
+  if (dragging) {
+    await page.evaluate(() => window.interrupt.drag(-240));
+    checkBlend(await page.evaluate(() => window.interrupt.pixel(180)));
+    await page.evaluate(key => window.interrupt[key](), action);
+    await page.clock.runFor(32);
+    checkBlend(await page.evaluate(() => window.interrupt.pixel(270)));
+    if (action === "cancel") {
+      await page.clock.runFor(240);
+      const settling = await page.evaluate(() => window.interrupt.pixel());
+      assert.ok(settling[1] > during[1] && settling[2] > 0, `Cancelled drag did not resume the fade: ${settling}`);
+    }
+  }
+  await page.clock.runFor(1400);
+  const final = await page.evaluate(() => window.interrupt.pixel());
+  assert.deepEqual(final, action === "cancel" ? [0, 255, 0, 255] : [255, 0, 0, 255], `${action} left the wrong print`);
+  await page.evaluate(() => window.interrupt.dispose());
+}
+
 async function checkStalledWorker(page) {
   const committed = await page.evaluate(async () => {
     const sent = Promise.withResolvers();
@@ -309,7 +382,10 @@ export async function verifyGallery(browser) {
       await checkSheetRecovery(page);
       await page.clock.install({ time: new Date("2026-01-01T00:00:00Z") });
       await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
-      if (reducedMotion === "no-preference") await checkOpening(page);
+      if (reducedMotion === "no-preference") {
+        await checkOpening(page);
+        for (const action of ["pick", "step", "skip", "commit", "cancel"]) await checkInterruptedFade(page, action);
+      }
       await page.evaluate(() => {
         const canvas = document.querySelector("canvas");
         const stage = window.gallery.stage(canvas, () => {});
