@@ -1,111 +1,200 @@
 import type { PublicPhotograph as Photo } from "../supabase-public";
-import { animate, cubicBezier } from "motion";
-import { compose, drawPrint, type Plate, type Print } from "./light";
-import { clamp, framing, mix, rowBounds, seamStrength, smooth, type Frame } from "./layout";
-import { water, type Blend } from "./water";
+import { cubicBezier } from "motion";
+import { photoSlide, resizeSheet } from "./sheet";
+import { duration, lock, progress } from "./motion";
+import { compose, drawPrint, lighting, tintLight, type Light, type LightPalette, type LightRequest, type Plate, type Print } from "./light";
+import { lightClient } from "./light-client";
+import { clamp, framing, mix, rowBounds, type Frame } from "./layout";
+import { water } from "./water";
 import { sample, type Tone } from "./colour";
 import { imageURL } from "./model";
+import { songFor, type Song } from "./song";
 
-export type Transition = { step: 1 | -1; drag?: number } | { flip: boolean; x: number; y: number; tone: Tone };
-export type Scene = { photo: Photo; previous?: Photo; next?: Photo; opposite?: Photo; mono: boolean; variant: string };
+export type Transition = { step: 1 | -1; drag?: number } | { x: number; y: number; tone?: Tone };
+export type Scene = { photo: Photo; previous?: Photo; next?: Photo; mono: boolean; variant: string; song: Song };
+type RowMotion = {
+  start: number; duration: number; path: Plate[]; step: number;
+  position: number; velocity: number; at: (t: number) => number;
+};
 type Motion =
-  | { start: number; duration: number; from: Plate; step: number; drag: number; returning?: Plate }
-  | { start: number; duration: number; from: Plate; blend?: Blend };
+  | RowMotion
+  | { start: number; duration: number; from: Plate; resizeOnly?: boolean; slide?: ReturnType<typeof photoSlide> };
 const glide = cubicBezier(0.22, 0.73, 0.18, 1);
 const develop = cubicBezier(0.36, 0.04, 0.18, 1);
 
-function seams(ctx: CanvasRenderingContext2D, b: Frame, from = b, v = 1) {
-  const { line, w, h } = b;
-  const y = Math.round(mix(from.y, b.y, v));
-  ctx.fillStyle = "#040404";
+function visiblePair(row: RowMotion, target: Plate) {
+  const index = Math.min(Math.floor(row.position), row.path.length - 1);
+  return { index, from: row.path[index], to: row.path[index + 1] ?? target, progress: row.position - index };
+}
+
+function moveRow(start: number, path: Plate[], step: number, origin: number, speed?: number): RowMotion {
+  const end = path.length;
+  const distance = end - origin;
+  const duration = 810 * clamp(distance, 0.22, 1);
+  const slope = speed === undefined || !distance ? undefined : speed * duration / distance;
+  const ease = slope === undefined ? glide : cubicBezier(0.15, clamp(0.15 * slope, -0.12, 0.8), 0.24, 1);
+  return {
+    start, duration, path, step, position: origin, velocity: speed ?? 0,
+    at: t => clamp(mix(origin, end, ease(t)), 0, end),
+  };
+}
+
+function redirect(row: RowMotion, current: Plate, target: Plate, step: number, start: number) {
+  const { index, from, to, progress } = visiblePair(row, current);
+  const id = target.print.photo.id;
+  const remaining = [...row.path.slice(index), current];
+  // After a wrap the outgoing print can also be the next one in this direction.
+  const stop = remaining.findIndex((plate, i) => (i > 0 || step !== row.step) && plate.print.photo.id === id);
+  if (stop === 0 || (stop < 0 && step !== row.step)) {
+    return moveRow(start, stop === 0 ? [to] : [to, from], -row.step, 1 - progress, -row.velocity);
+  }
+  const path = stop < 0 ? remaining : remaining.slice(0, stop);
+  return moveRow(start, path, row.step, progress, row.velocity);
+}
+
+function seams(ctx: CanvasRenderingContext2D, b: Frame, dark: string, from = b, v = 1) {
+  const { line, w } = b;
+  const y = mix(from.y, b.y, v);
+  const H = mix(from.H, b.H, v);
+  const strip = mix(from.strip, b.strip, v);
+  ctx.fillStyle = dark;
   ctx.fillRect(0, y - line, w, line);
-  ctx.fillRect(0, h - y, w, line);
-  b.split.forEach((x, i) => ctx.fillRect(Math.round(mix(from.split[i] ?? x, x, v)), y, line, h - y * 2));
+  ctx.fillRect(0, y + H, w, line + strip);
+  // Keep the central pair aligned when the two outer seams leave for B&W.
+  const edges = (frame: Frame) => frame.split.length === 2 && from.split.length !== b.split.length
+    ? [-line, ...frame.split, w] : frame.split;
+  const start = edges(from);
+  edges(b).forEach((x, i) => ctx.fillRect(mix(start[i], x, v), y, line, H));
 }
 
-// The inner frame is anchored. Allow progressively more travel toward
-// the outer windows, and keep each junction connected.
-function wetSeams(ctx: CanvasRenderingContext2D, b: Frame, bend: ReturnType<typeof water>["bend"]) {
-  const { line, w, h, y, split, unit } = b;
-  const top = y - line / 2, bottom = h - top;
-  const joints = split.map((at) => at + line / 2);
-  ctx.beginPath();
-  for (const edge of [top, bottom]) {
-    ctx.moveTo(0, edge);
-    for (let u = 0; u <= w; u += 2) {
-      let distance = Infinity;
-      for (const joint of joints) distance = Math.min(distance, Math.abs(joint - u));
-      const shift = bend(u, edge, false) * smooth(distance / (18 * unit));
-      ctx.lineTo(u, edge + shift * seamStrength(b, u));
-    }
-    ctx.lineTo(w, edge);
-  }
-  for (const edge of joints) {
-    const strength = seamStrength(b, edge);
-    ctx.moveTo(edge, top);
-    for (let v = top; v < bottom; v += 2) {
-      const shift = bend(edge, v, true) * smooth(Math.min(v - top, bottom - v) / (18 * unit));
-      ctx.lineTo(edge + strength * shift, v);
-    }
-    ctx.lineTo(edge, bottom);
-  }
-  ctx.strokeStyle = "#040404";
-  ctx.lineWidth = line;
-  ctx.lineJoin = "round";
-  ctx.stroke();
-}
-
-function drawRow(ctx: CanvasRenderingContext2D, from: Plate, to: Plate, offset: number, direction: number) {
+function drawRow(ctx: CanvasRenderingContext2D, from: Plate, to: Plate, offset: number, direction: number, dark: string) {
   const [left, right] = direction > 0 ? [from, to] : [to, from];
   const { w, h, line } = left.b;
   const t = clamp(direction > 0 ? -offset / w : 1 - offset / w);
-  const windows = rowBounds(left.b, right.b, t);
+  const windows = rowBounds(left.b, right.b, t, left.mono);
   const { y } = windows[0];
   const centre = Math.floor(left.b.mid.length / 2);
-  ctx.fillStyle = "#040404";
+  const incoming = centre + (left.mono ? 1 : 2);
+  ctx.fillStyle = dark;
   ctx.fillRect(0, 0, w, h);
   for (const plate of [left, right]) {
-    const { b, sheet } = plate;
+    const { b, background } = plate;
     ctx.globalAlpha = plate === left ? 1 : t;
-    ctx.drawImage(sheet, 0, 0, w, b.y - line, 0, 0, w, y - line);
-    ctx.drawImage(sheet, 0, h - b.y + line, w, b.y - line, 0, h - y + line, w, y - line);
+    ctx.drawImage(background, 0, 0, w, b.y - line, 0, 0, w, y - line);
+    ctx.drawImage(background, 0, h - b.y + line, w, b.y - line, 0, h - y + line, w, y - line);
   }
   ctx.globalAlpha = 1;
   windows.forEach(({ x, y, width, height }, i) => {
     if (!width) return;
-    const image = i === centre ? left.print.image : i === centre + 2 ? right.print.image
-      : left.b.peek && i === 0 ? left.leftPrint?.image
-      : right.b.east && i === windows.length - 1 ? right.rightPrint?.image : undefined;
-    if (image) {
+    const image = i === centre ? left.print.image : i === incoming ? right.print.image
+      : (left.mono || left.b.peek) && i === 0 ? left.leftPrint?.image
+      : (right.mono || right.b.east) && i === windows.length - 1 ? right.rightPrint?.image : undefined;
+    // If a pending step was superseded, the outgoing print and the new
+    // neighbour differ. Blend their panes as the row moves.
+    const neighbour = i === centre && (right.mono || right.b.peek) ? right.leftPrint
+      : i === incoming && (left.mono || left.b.east) ? left.rightPrint : undefined;
+    if (image && (!neighbour || neighbour.photo.id === (i === centre ? left : right).print.photo.id)) {
       drawPrint(ctx, image, x, y, width, height);
       return;
     }
-    const a = left.b.mid[i], b = right.b.mid[i - 2];
-    if (a) ctx.drawImage(left.sheet, a.x, a.y, a.width, a.height, x, y, width, height);
+    const a = left.b.mid[i], b = right.b.mid[i - (incoming - centre)];
+    if (a) ctx.drawImage(neighbour ? left.sheet : left.background, a.x, a.y, a.width, a.height, x, y, width, height);
     if (b) {
       ctx.globalAlpha = a ? t : 1;
-      ctx.drawImage(right.sheet, b.x, b.y, b.width, b.height, x, y, width, height);
+      ctx.drawImage(neighbour ? right.sheet : right.background, b.x, b.y, b.width, b.height, x, y, width, height);
       ctx.globalAlpha = 1;
     }
   });
 }
 
+export function fitIndex(dialog: HTMLDialogElement | null, frame: Frame, crop: Pick<Frame, "x" | "y" | "H"> = frame) {
+  // The print can change aspect while the rail is still sliding away.
+  if (!dialog || (!dialog.open && !dialog.hasAttribute("data-dismissing"))) return;
+  const { unit, compact } = frame;
+  const { x, y, H } = crop;
+  dialog.style.setProperty("--frame-x", x / unit + "px");
+  dialog.style.setProperty("--frame-y", y / unit + "px");
+  dialog.style.setProperty("--frame-h", H / unit + "px");
+  const header = dialog.querySelector<HTMLCanvasElement>(".index-top canvas");
+  if (header?.width && !compact) header.width = 0;
+}
+
 // All drawing, decode ownership and pointer sampling are local to this mount.
-export function stage(canvas: HTMLCanvasElement, layout: (b: Frame) => void) {
+export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: boolean) => void, refreshSample?: () => void) {
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) return;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const cache = new Map<string, Promise<Print>>();
-  let scene: Scene | undefined, current: Plate | undefined, back: Plate | undefined;
-  let leftVisible = false,
-    rightVisible = false;
+  const painter = lightClient();
+  const lights = new Map<Print, { key: string; light?: Light; pending?: Promise<void> }>();
+  let scene: Scene | undefined, current: Plate | undefined;
+  let requested: Scene | undefined;
+  let renderCurrent: (() => Plate) | undefined;
+  let refreshSides = false;
+  let pinned: Song | undefined;
   let motion: Motion | undefined, field: ReturnType<typeof water> | undefined;
   let serial = 0,
     raf = 0,
-    last = 0, remainder = 0,
-    held = false;
-  const bounds = (photo: Photo, variant: string) =>
-    framing(canvas.clientWidth, canvas.clientHeight, photo.width / photo.height, variant === "B", devicePixelRatio);
+    flowTimer = 0, flowStart = 0,
+    last = 0, remainder = 0, lastSample = 0;
+  const dialog = document.querySelector<HTMLDialogElement>(".folio-index");
+  const row = canvas.parentElement?.querySelector<HTMLCanvasElement>(".index-plate");
+  let crop = { x: 0, y: 0, H: 0 };
+  let dark = "#10111d";
+  // Resolve the incoming song without changing the visible page. Drag
+  // previews, committed frames and late neighbour decodes use the same ink.
+  function palette({ song, photo, mono }: Scene): LightPalette {
+    const probe = document.createElement("div");
+    probe.className = "portfolio";
+    probe.dataset.palette = pinned ?? song;
+    probe.hidden = true;
+    canvas.after(probe);
+    const style = getComputedStyle(probe);
+    const value = (key: keyof LightPalette) => style.getPropertyValue(`--folio-${key}`).trim();
+    const colours = {
+      field: value("field"), glow: value("glow"), flare: value("flare"),
+      light: value("light"), dark: value("dark"),
+    };
+    probe.remove();
+    return mono || pinned ? colours : tintLight(colours, photo);
+  }
+  const bounds = (photo: Photo, variant: string, mono: boolean, expanded = false) =>
+    framing(canvas.clientWidth, canvas.clientHeight, photo.width / photo.height, variant === "B" && !mono, devicePixelRatio, expanded);
+  function prepare(print: Print, request: LightRequest, background: boolean) {
+    const { b, mono, theme, previous, next } = request;
+    const key = JSON.stringify([b.w, b.h, b.unit, b.compact, b.strip, b.barPx, b.hybrid, mono, theme,
+      !b.hybrid && previous?.id, !b.hybrid && next?.id]);
+    const cached = lights.get(print);
+    const entry = cached?.key === key ? cached : { key, light: undefined, pending: undefined };
+    if (print.image) {
+      lights.delete(print);
+      lights.set(print, entry);
+      const oldest = lights.keys().next().value;
+      // Keep four recent centres and room for both neighbouring lights.
+      if (lights.size > 6 && oldest) lights.delete(oldest);
+      if (background && b.hybrid && !entry.light && !entry.pending) {
+        const job = painter.prepare(request, print.image, () => {
+          if (!requested || entry.light || lights.get(print) !== entry) return false;
+          return [requested.photo, requested.previous, requested.next].some(p => p?.id === print.photo.id);
+        });
+        entry.pending = job?.then(light => {
+          entry.light ??= light;
+          entry.pending = undefined;
+        });
+      }
+    }
+    return entry;
+  }
+  function place(b: Frame, from?: Frame, t = 1) {
+    const at = (key: "x" | "y" | "H" | "strip") => mix((from ?? b)[key], b[key], t);
+    crop = { x: at("x"), y: at("y"), H: at("H") };
+    const style = canvas.parentElement!.style;
+    style.setProperty("--print-x", crop.x / b.unit + "px");
+    style.setProperty("--print-y", crop.y / b.unit + "px");
+    style.setProperty("--print-height", crop.H / b.unit + "px");
+    style.setProperty("--strip-height", at("strip") / b.unit + "px");
+    fitIndex(dialog, b, crop);
+  }
   function load(photo: Photo) {
     const known = cache.get(photo.id);
     if (known) return known;
@@ -122,111 +211,160 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame) => void) {
     })();
     if (cache.size >= 7) cache.delete(cache.keys().next().value!);
     cache.set(photo.id, task);
+    void task.then(print => {
+      if (!print.image && cache.get(photo.id) === task) cache.delete(photo.id);
+    });
     return task;
   }
   function tick(now: number) {
     raf = 0;
-    // The Index owns the canvas until the print has slid back to centre.
-    if (!current || !field || document.hidden || held || shift) return;
+    if (!current || !field || document.hidden) return;
+    const keepFlow = refreshSides && !motion && !field.active;
+    const repaint = refreshSides || !!motion;
+    if (refreshSides && renderCurrent) {
+      current = renderCurrent();
+      refreshSides = false;
+    }
     remainder += Math.max(0, Math.min(48, now - last)) * 0.15;
     const steps = Math.floor(remainder);
     remainder -= steps;
     last = now;
     const t = motion ? Math.max(0, Math.min(1, (now - motion.start) / motion.duration)) : 1;
-    const v = motion && !reduced.matches ? ("step" in motion ? glide(t) : motion.blend?.flip ? smooth(t) : develop(t)) : 1;
-    if (v === 1) motion = undefined;
+    if (motion && (t === 1 || reduced.matches)) {
+      place(current.b);
+      motion = undefined;
+    }
     if (motion && "step" in motion) {
-      const end = motion.returning ? 0 : -motion.step * current.b.w;
-      drawRow(ctx!, motion.from, motion.returning ?? current, mix(motion.drag, end, v), motion.step);
-    } else if (motion && !motion.blend) {
-      // Comparing variants keeps the print in register. Each set of seams
-      // dissolves with its own sheet, even when A and B have different counts.
+      motion.position = motion.at(t);
+      motion.velocity = motion.position - motion.at(Math.max(0, t - 1 / motion.duration));
+      const { from, to, progress } = visiblePair(motion, current);
+      place(to.b, from.b, progress);
+      drawRow(ctx!, from, to, -motion.step * progress * to.b.w, motion.step, dark);
+    } else if (motion?.slide) {
+      const elapsed = t * duration;
+      const shift = progress((elapsed - lock) / (duration - lock));
+      place(current.b, motion.from.b, shift);
+      if (elapsed < lock) motion.slide(ctx!, elapsed);
+      else resizeSheet(ctx!, motion.from.b, current, shift, dark);
+      seams(ctx!, current.b, dark, motion.from.b, shift);
+    } else if (motion?.resizeOnly) {
+      const v = progress(t);
+      place(current.b, motion.from.b, v);
+      resizeSheet(ctx!, motion.from.b, current, v, dark);
+    } else if (motion) {
+      const v = develop(t);
+      place(current.b, motion.from.b, v);
+      // Comparing two treatments of the same photograph still dissolves.
       ctx!.drawImage(motion.from.sheet, 0, 0);
-      seams(ctx!, motion.from.b);
+      seams(ctx!, motion.from.b, dark);
       ctx!.globalAlpha = v;
       ctx!.drawImage(current.sheet, 0, 0);
-      seams(ctx!, current.b);
+      seams(ctx!, current.b, dark);
       ctx!.globalAlpha = 1;
     } else {
-      field.paint(current, back, steps, v, motion?.from, motion?.blend);
-      if (field.active && !motion) wetSeams(ctx!, current.b, field.bend);
-      else seams(ctx!, current.b, motion?.from.b, v);
+      if (field.active) field.paint(current, steps);
+      else ctx!.drawImage(current.sheet, 0, 0);
+      seams(ctx!, current.b, dark);
     }
-    if (field.active || motion) wake();
+    paintIndex();
+    if (repaint && (!motion || now - lastSample >= 50)) {
+      lastSample = now;
+      refreshSample?.();
+    }
+    schedule(keepFlow);
+  }
+  function schedule(keepFlow = false) {
+    if (field?.active || motion) return wake();
+    clearTimeout(flowTimer);
+    if (!keepFlow) flowStart = performance.now() + 1000;
+    flow();
+  }
+  function flow() {
+    if (!current?.flow || raf || dragPlate || current.b.strip || reduced.matches || document.hidden) return;
+    if (current.b.compact && dialog?.open) return;
+    const elapsed = performance.now() - flowStart;
+    if (elapsed > 0) current.flow(ctx!, elapsed);
+    flowTimer = window.setTimeout(flow, 50 + Math.max(0, -elapsed));
   }
   function wake() {
-    if (!raf && !document.hidden && !held) {
+    clearTimeout(flowTimer);
+    if (!raf && !document.hidden) {
       if (performance.now() - last > 100) last = performance.now();
       raf = requestAnimationFrame(tick);
     }
   }
-  let indexSlide: ReturnType<typeof animate> | undefined;
-  let shift = 0;
-  function cancelIndexSlide() {
-    indexSlide?.stop();
-    shift = 0;
+  // Draw only the moving crop into a second layer.
+  function paintIndex() {
+    if (!current || !dialog) return;
+    // A selection starts moving before the rail has finished sliding away.
+    if (!dialog.open && !dialog.hasAttribute("data-dismissing")) return;
+    const { compact, barPx } = current.b;
+    const target = compact ? dialog.querySelector<HTMLCanvasElement>(".index-top canvas") : row;
+    if (!target) return;
+    const height = Math.round(compact ? barPx : crop.H);
+    if (target.width !== canvas.width) target.width = canvas.width;
+    if (target.height !== height) target.height = height;
+    target.getContext("2d")?.drawImage(canvas, 0, compact ? 0 : -Math.round(crop.y));
   }
-  function positionIndex(dialog: HTMLDialogElement | null) {
-    if (!current) return;
-    const { b, sheet } = current;
-    const { x, y, w, H, unit, line, east } = b;
-    indexSlide?.stop();
-    let target = 0;
-    if (dialog) {
-      dialog.style.setProperty("--frame-x", `${x / unit}px`);
-      dialog.style.setProperty("--frame-y", `${y / unit}px`);
-      dialog.style.setProperty("--frame-line", `${line / unit}px`);
-      const width = dialog.querySelector("nav")!.getBoundingClientRect().width;
-      target = Math.round(Math.min(w * 0.044, Math.max(0, width * unit - x) * 0.38));
-      dialog.style.setProperty("--index-shift", `${target / unit}px`);
-      motion = undefined;
-      field?.reset();
-      field?.paint(current, back, 0);
-      seams(ctx!, b);
-    }
-    function place(value: number) {
-      shift = Math.round(value);
-      // Widen only the light between the two prints, never a photograph.
-      const right = w - x, end = east ? w - east - line : w;
-      ctx!.drawImage(sheet, 0, y, right, H, -shift, y, right, H);
-      ctx!.drawImage(sheet, right, y, end - right, H, right - shift, y, end - right + shift, H);
-      ctx!.fillStyle = "#040404";
-      for (const at of b.split) {
-        if (at < end) ctx!.fillRect(at - shift, y, line, H);
-      }
-    }
-    if (target === shift || reduced.matches) {
-      if (shift || target) place(target);
-      if (!dialog) wake();
-    } else {
-      indexSlide = animate(shift, target, {
-        duration: dialog ? 0.5 : 0.32, ease: glide, onUpdate: place,
-        onComplete: () => { if (!dialog) wake(); },
-      });
-    }
+  function traceIndex(event: PointerEvent) {
+    if (reduced.matches || !field || motion || !current || !dialog?.open) return;
+    const { compact, barPx, unit } = current.b;
+    const { clientX: x, clientY: y } = event;
+    const area = compact ? canvas : row;
+    const bounds = area?.getBoundingClientRect();
+    const inRow = bounds && y >= bounds.top && y < bounds.bottom;
+    if (inRow && x < bounds.left) return field.lift();
+    field.trace(inRow ? x - bounds.left : x, compact && bounds && y > barPx / unit ? y - bounds.top : y, event.timeStamp);
+    if (field.active) wake();
   }
-  function pause() {
-    const dialog = document.querySelector<HTMLDialogElement>(".folio-index[open]");
-    held = !!dialog;
-    positionIndex(dialog);
+  const observer = new MutationObserver(() => {
+    if (current) fitIndex(dialog, current.b, crop);
+    paintIndex();
+    if (current?.b.compact) {
+      if (dialog?.open) clearTimeout(flowTimer);
+      else schedule();
+    }
+  });
+  if (dialog) {
+    observer.observe(dialog, { attributes: true, attributeFilter: ["open"] });
+    dialog.addEventListener("pointermove", traceIndex);
   }
-  const observer = new MutationObserver(pause);
-  observer.observe(document.body, { attributes: true, attributeFilter: ["open"], subtree: true });
   function reset() {
     field?.reset();
-    if (held || (shift && reduced.matches)) pause();
-    else wake();
+    wake();
   }
   reduced.addEventListener("change", reset);
   document.addEventListener("visibilitychange", reset);
-  async function show(next: Scene, transition?: Transition) {
+  async function show(next: Scene, transition?: Transition, expanded = !!current?.b.strip) {
+    requested = next;
     const version = ++serial;
-    const { photo, previous, next: after, opposite, variant, mono } = next;
+    const { photo, previous, next: after, variant, mono } = next;
+    const step = transition && "step" in transition ? transition.step : undefined;
     if (!canvas.clientWidth || !canvas.clientHeight) return false;
-    const b = bounds(photo, variant);
-    const primary = await load(photo);
+    const b = bounds(photo, variant, mono, expanded);
+    const centre = load(photo);
+    const sides: (Print | undefined)[] = [];
+    // A late neighbour belongs to this frame, even if a drag was cancelled.
+    for (const [i, neighbour] of [previous, after].entries()) {
+      if (!neighbour) continue;
+      sides[i] = { photo: neighbour };
+      void load(neighbour).then(print => {
+        sides[i] = print;
+        if (version === serial && print.image && b.hybrid && (!step || step === (i ? 1 : -1))) {
+          const theme = palette({ ...next, photo: neighbour, song: songFor(neighbour) });
+          prepare(print, { b: bounds(neighbour, variant, mono, expanded), photo: neighbour, mono, theme, pinned: !!pinned }, true);
+        }
+        if (!print.image || current?.b !== b || !current.print.image) return;
+        if (!mono && !b.peek && !b.east) return;
+        refreshSides = true;
+        if (!dragPlate) wake();
+      });
+    }
+    const primary = await centre;
     if (version !== serial) return false;
-    if (!primary.image && current && photo.id !== scene?.photo.id) {
+    // Sequential browsing must be able to pass a broken print. Let the HTML
+    // image try the original and report a failure without locking the arrows.
+    if (!primary.image && current && photo.id !== scene?.photo.id && !(transition && "step" in transition)) {
       // A blocked canvas read is different from an unavailable original.
       const check = new Image();
       check.src = photo.src;
@@ -236,89 +374,70 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame) => void) {
         return false;
       }
     }
-    // A slow peripheral request must not hold the central print hostage.
-    const sides: (Print | undefined)[] = [];
-    const pending = Promise.all(
-      [previous, after, opposite].map(async (p, i) => {
-        if (p) sides[i] = await load(p);
-      }),
-    );
-    let timeout: number | undefined;
-    await Promise.race([
-      pending,
-      new Promise<void>((resolve) => {
-        timeout = window.setTimeout(resolve, 240);
-      }),
-    ]);
-    clearTimeout(timeout);
     if (version !== serial) return false;
-    const [left, right, other] = sides;
-    const plate = compose(b, primary, mono, left, right);
-    leftVisible = !!left?.image;
-    rightVisible = !!right?.image;
+    const request = () => ({ b, photo, mono, theme: palette(next), pinned: !!pinned, previous, next: after });
+    let input = request(), pin = pinned;
+    // Only neighbours wait for the worker. A decoded centre uses whatever is ready.
+    let entry = prepare(primary, input, false);
+    const render = () => {
+      if (pin !== pinned) {
+        pin = pinned;
+        input = request();
+        entry = prepare(primary, input, false);
+      }
+      dark = input.theme.dark;
+      entry.light ??= lighting(input, primary.image);
+      return compose(b, primary, mono, entry.light, sides[0], sides[1]);
+    };
+    const plate = render();
     const resized = canvas.width !== b.w || canvas.height !== b.h;
-    if (!other?.image) back = undefined;
-    else if (resized || scene?.variant !== variant || back?.print.photo.id !== other.photo.id) {
-      back = compose(bounds(other.photo, variant), other, !mono);
-    }
     if (resized || !field) {
       canvas.width = b.w;
       canvas.height = b.h;
       field?.dispose();
       field = water(ctx!, b);
     }
+    const moving = motion && "step" in motion ? motion : undefined;
     motion = undefined;
     field.reset();
     if (current && !resized && !reduced.matches && primary.image) {
       const start = performance.now(),
         from = current;
-      if (!transition) {
-        if (scene?.variant !== variant || scene.photo.id !== photo.id) motion = { start, from, duration: 520 };
-      } else if ("step" in transition) {
-        const drag = transition.drag && dragPlate && dragDirection === transition.step ? dragOffset : 0;
-        motion = {
-          start,
-          from,
-          drag,
-          step: transition.step,
-          duration: 810 * (1 - Math.min(0.78, Math.abs(drag) / b.w)),
-        };
-      } else {
-        const { flip, tone } = transition,
-          x = transition.x * b.unit,
-          y = transition.y * b.unit;
-        const D = Math.hypot(Math.max(x, b.w - x), Math.max(y, b.h - y));
-        motion = { start, from, duration: flip ? 1570 : 1040, blend: { x, y, D, flip, tone } };
+      if (transition && "step" in transition) {
+        // After superseded steps the last key can point away from the destination.
+        const left = scene?.previous?.id === photo.id, right = scene?.next?.id === photo.id;
+        const direction = left === right ? transition.step : left ? -1 : 1;
+        const drag = transition.drag && dragPlate && dragDirection === direction ? dragOffset : 0;
+        if (moving) motion = redirect(moving, from, plate, direction, start);
+        else if (scene?.photo.id !== photo.id) motion = moveRow(start, [from], direction, Math.abs(drag) / b.w);
+      } else if (scene?.photo.id !== photo.id || scene.mono !== mono) {
+        const origin = transition && { x: transition.x * b.unit, y: transition.y * b.unit };
+        const slide = photoSlide(from, plate, dark, origin);
+        motion = { start: performance.now(), from, duration, slide };
+      } else if (scene.variant !== variant) {
+        motion = { start, from, duration: 520 };
+      } else if (from.b.strip !== b.strip) {
+        motion = { start, from, duration: duration - lock, resizeOnly: true };
       }
     }
     dragPlate = undefined;
     scene = next;
     current = plate;
-    cancelIndexSlide();
-    void pending.then(() => {
-      if (version !== serial || !primary.image) return;
-      if (sides[0]?.image !== left?.image || sides[1]?.image !== right?.image) {
-        current = compose(b, primary, mono, sides[0], sides[1]);
-        leftVisible = !!sides[0]?.image;
-        rightVisible = !!sides[1]?.image;
-        wake();
-      }
-      const late = sides[2];
-      if (late?.image && !other) {
-        back = compose(bounds(late.photo, variant), late, !mono);
-        wake();
-      }
-    });
+    renderCurrent = render;
+    refreshSides = false;
     canvas.style.visibility = primary.image ? "visible" : "hidden";
-    layout(b);
-    if (held) pause();
-    else wake();
+    if (!motion || !("step" in motion)) place(motion?.from.b ?? b);
+    layout(b, !primary.image);
+    if (!motion) { ctx!.drawImage(plate.sheet, 0, 0); seams(ctx!, b, dark); }
+    paintIndex();
+    wake();
     return true;
   }
   let dragPlate: Plate | undefined,
     dragDirection = 0, dragOffset = 0;
-  async function drag(dx: number, far?: Photo) {
-    if (!current || !scene || reduced.matches || held) return;
+  async function drag(dx: number, song: Song, far?: Photo) {
+    if (!current || !scene || reduced.matches || dialog?.open || current.b.strip) return;
+    if (!dx) return settle();
     const dir = dx < 0 ? 1 : -1,
       p = dir === 1 ? scene.next : scene.previous;
     if (!p) return;
@@ -326,61 +445,91 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame) => void) {
       source = current;
     dragOffset = dx * source.b.unit;
     const print = await load(p);
-    if (serial !== version || !print.image || held || dragOffset !== dx * source.b.unit) return;
-    if (shift) cancelIndexSlide();
+    if (serial !== version || current.b !== source.b || !print.image || dialog?.open || dragOffset !== dx * source.b.unit) return;
+
     if (!dragPlate || dragDirection !== dir) {
-      dragPlate = compose(bounds(p, scene.variant), print, scene.mono);
+      const theme = palette({ ...scene, photo: p, song });
+      const b = bounds(p, scene.variant, scene.mono);
+      const request = { b, photo: p, mono: scene.mono, theme, pinned: !!pinned };
+      const entry = prepare(print, request, false);
+      entry.light ??= lighting(request, print.image);
+      dragPlate = compose(b, print, scene.mono, entry.light);
       dragDirection = dir;
-      if (far && dragPlate.b.peek) {
+      if (far && (scene.mono || dragPlate.b.peek)) {
         const pending = dragPlate;
         void load(far).then((side) => {
-          if (!side.image || pending !== dragPlate || version !== serial || held) return;
+          if (!side.image || pending !== dragPlate || version !== serial || dialog?.open) return;
           if (dir < 0) pending.leftPrint = side;
           else pending.rightPrint = side;
-          drawRow(ctx!, source, dragPlate, dragOffset, dir);
+          drawRow(ctx!, source, dragPlate, dragOffset, dir, dark);
         });
       }
     }
     motion = undefined;
+    clearTimeout(flowTimer);
     cancelAnimationFrame(raf);
     raf = 0;
-    drawRow(ctx!, source, dragPlate, dragOffset, dir);
+    drawRow(ctx!, source, dragPlate, dragOffset, dir, dark);
   }
   function settle() {
-    ++serial;
-    motion = dragPlate && current && !reduced.matches
-      ? { start: performance.now(), from: current, returning: dragPlate, step: dragDirection, drag: dragOffset, duration: 360 }
+    const drag = dragOffset;
+    dragOffset = 0;
+    if (!dragPlate) return;
+    motion = current && !reduced.matches
+      ? { ...moveRow(performance.now(), [dragPlate], -dragDirection, 1 - Math.abs(drag) / current.b.w), duration: 360 }
       : undefined;
     dragPlate = undefined;
     wake();
   }
   return {
     show,
+    pin(song?: Song) {
+      if (pinned === song) return;
+      pinned = song;
+      dragOffset = 0;
+      lights.clear();
+      if (!renderCurrent) return;
+      current = renderCurrent();
+      refreshSides = false;
+      motion = dragPlate = undefined;
+      place(current.b);
+      ctx.drawImage(current.sheet, 0, 0);
+      seams(ctx, current.b, dark);
+      paintIndex();
+      schedule();
+    },
     exposed(direction: -1 | 1) {
-      return canvas.style.visibility === "visible" && (direction === -1 ? leftVisible : rightVisible);
+      const print = direction === -1 ? current?.leftPrint : current?.rightPrint;
+      return canvas.style.visibility === "visible" && !!print?.image;
     },
     drag,
     settle,
     sample(x: number, y: number) {
       return current && scene && canvas.style.visibility === "visible"
-        ? sample(current.data, x, y, current.b.unit, scene.mono)
+        ? sample(motion || dragPlate ? ctx : current.sampleSource, x, y, current.b.unit, scene.mono)
         : undefined;
     },
     lift() { field?.lift(); },
     ripple(x: number, y: number, time?: number) {
-      if (!reduced.matches && field && !motion && !held && !dragPlate) {
+      if (!reduced.matches && field && !motion && !dragPlate) {
         if (time === undefined) field.ripple(x, y);
         else field.trace(x, y, time);
-        wake();
+        if (field.active) wake();
       }
     },
     dispose() {
       ++serial;
-      indexSlide?.stop();
+      requested = undefined;
+      current = undefined;
+      renderCurrent = undefined;
+      clearTimeout(flowTimer);
       cancelAnimationFrame(raf);
       field?.dispose();
       observer.disconnect();
+      dialog?.removeEventListener("pointermove", traceIndex);
       cache.clear();
+      lights.clear();
+      painter.dispose();
       document.removeEventListener("visibilitychange", reset);
       reduced.removeEventListener("change", reset);
     },

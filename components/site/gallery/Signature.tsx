@@ -20,7 +20,7 @@ export function Signature({ frame, plate, finish }: {
       e.preventDefault();
       e.stopImmediatePropagation();
       finish();
-      if (e.key === "Tab") requestAnimationFrame(() => shell.querySelector<HTMLButtonElement>(".waveform")?.focus());
+      if (e.key === "Tab") requestAnimationFrame(() => shell.querySelector<HTMLButtonElement>(".open-index")?.focus());
     }
     if (motion.matches) finish();
     const timeout = setTimeout(finish, 6500);

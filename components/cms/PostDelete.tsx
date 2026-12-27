@@ -19,7 +19,7 @@ export function PostDelete({ title, revision, isLive, dirty, busy, blocked, onDe
     <Action tone="danger" disabled={!enabled} onClick={() => { setReview({ title, revision }); setConfirmation(""); setFailed(false); }}>Delete post permanently…</Action>
     {review ? <ReviewDialog title="Permanently delete this Journal post?" confirm="Permanently delete post" destructive busy={busy} disabled={!valid}
       onCancel={() => setReview(null)} onConfirm={() => { if (valid) void onDelete(review.title).then(ok => { if (!ok) setFailed(true); }); }}>
-      <p>Delete <strong>“{review.title}”</strong> and all its saved drafts and versions? This cannot be undone.</p>
+      <p>Delete <strong>{review.title}</strong> and all its saved drafts and versions? You cannot undo this.</p>
       <p>Media originals and newsletter delivery records are kept.</p>
       <Field label="Type the post title to confirm"><input value={confirmation} disabled={busy} onChange={event => setConfirmation(event.target.value)} autoComplete="off" /></Field>
       {failed || blocked || review.revision !== revision || review.title !== title ? <Notice error>The confirmation is no longer valid. Cancel, check the latest saved post and review deletion again.</Notice> : null}

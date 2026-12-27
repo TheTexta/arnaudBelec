@@ -38,7 +38,7 @@ function Colour({ label, value, fallback = "#000000", onChange, disabled }: { la
 
 function Palette({ value, onChange, disabled }: { value: unknown; onChange: Change; disabled: boolean }) {
   const palette = object(value);
-  return <Section title="Page palette" hint="Inherit the section palette or choose custom colours. Publish separately to change the live page.">
+  return <Section title="Page palette" hint="Use the section colours or choose your own. Publish to update the live page.">
     <Field label="Palette">{binding => <Select {...binding} value={text(palette.mode) || "inherit"} disabled={disabled} onChange={event => onChange({ ...palette, mode: event.target.value })}>
       <option value="inherit">Section palette</option><option value="custom">Custom palette</option>
     </Select>}</Field>
@@ -212,11 +212,11 @@ function SiteSettingsFields({ doc, onChange, disabled }: { doc: Doc; onChange: (
   return <>
     <Section title="Homepage gallery" hint="The featured photograph opens the gallery. Publish Site settings to make your choices visible.">
       <PhotographField catalogue={catalogue} label="Featured photograph" value={doc.featuredPhotoId} disabled={disabled} onChange={next => set("featuredPhotoId", next)} />
-      <p className="cms-note">Arrange each collection in viewing order. Photographs in both lists or neither appear only in All frames.</p>
+      <p className="cms-note">The gallery shows colour photographs first, then monochrome, then photographs in both lists or neither.</p>
       <PhotographField catalogue={catalogue} label="Colour photographs" value={doc.colourPhotoIds} multiple disabled={disabled} onChange={next => set("colourPhotoIds", next)} />
       <PhotographField catalogue={catalogue} label="Monochrome photographs" value={doc.monochromePhotoIds} multiple disabled={disabled} onChange={next => set("monochromePhotoIds", next)} />
     </Section>
-    <Section title="Index previews" hint="The Index uses published images from each section by default. Choose an override here. A published photograph selected for Photography also opens the gallery when no featured photograph is set.">
+    <Section title="Index previews" hint="The Index picks a published image from each section unless you choose one here. If you leave Featured photograph blank, the gallery opens with your Photography selection.">
       {HOME_SECTIONS.map(({ key, label }) => {
         const choice = object(home[key]);
         return <fieldset className="cms-studio-group" key={key}><legend>{label}</legend>
@@ -228,7 +228,7 @@ function SiteSettingsFields({ doc, onChange, disabled }: { doc: Doc; onChange: (
         </fieldset>;
       })}
     </Section>
-    <Section title="Films programme" hint="The featured video appears first, followed by the videos in your chosen order, then any other published videos.">
+    <Section title="Films programme" hint="The featured video comes first. Arrange the rest below. Other published videos appear last.">
       <Text label="Video page heading" value={videoPage.heading} disabled={disabled} limit={200} onChange={next => videoSet("heading", next)} />
       <Text label="Video page introduction" value={videoPage.intro} disabled={disabled} multiline limit={5000} onChange={next => videoSet("intro", next)} />
       <VideoField label="Featured video" value={videoPage.featuredVideo} disabled={disabled} onChange={next => videoSet("featuredVideo", next)} />
@@ -249,7 +249,7 @@ function SiteSettingsFields({ doc, onChange, disabled }: { doc: Doc; onChange: (
       <fieldset className="cms-studio-newsletter"><legend>Newsletter</legend>
         <Checkbox label="Enable the newsletter on the site" aria-describedby={newsletterNote} disabled={disabled} checked={doc.newsletterEnabled === true} onChange={event => set("newsletterEnabled", event.target.checked)} />
       </fieldset>
-      <p className="cms-note" id={newsletterNote}>This setting does not enable sending or bypass the newsletter’s separate release gates.</p>
+      <p className="cms-note" id={newsletterNote}>This setting does not enable sending. The server must also allow newsletter delivery.</p>
     </Section>
     <details>
       <summary>Previous homepage colours</summary>
@@ -273,7 +273,7 @@ export function DocumentFields({ kind, doc, onChange, disabled, expansion, recor
     <Section title={project ? "Project details" : "Post details"}>
       <Text label="Title" value={doc.title} disabled={disabled} limit={200} onChange={next => set("title", next)} />
       <Text label="URL slug" value={doc.slug} disabled={disabled || Boolean(doc.firstPublishedAt)} limit={100}
-        hint={doc.firstPublishedAt ? "Fixed after first publication." : "Lowercase letters, numbers and hyphens. Generated for drafts when blank."} onChange={next => set("slug", next)} />
+        hint={doc.firstPublishedAt ? "Fixed after first publication." : "Use lowercase letters, numbers and hyphens. Leave blank to generate a draft slug."} onChange={next => set("slug", next)} />
       <Text label="Excerpt" value={doc.excerpt} disabled={disabled} multiline limit={500} onChange={next => set("excerpt", next)} />
       {project ? <><Text label="Year" value={doc.year} disabled={disabled} limit={20} onChange={next => set("year", next)} />
         <MediaField label="Project cover" value={doc.cover} kind="image" disabled={disabled} onChange={next => set("cover", next)} hint="Keep the list cover separate from the project gallery. Add alt text in Media." /></> : null}
@@ -297,7 +297,7 @@ export function DocumentFields({ kind, doc, onChange, disabled, expansion, recor
       <RichEditor key={recordKey} value={doc.body} disabled={disabled} sharedMedia={sharedMedia} onChange={(next: unknown) => set("body", next)} />
     </Section>
     {project ? <>
-      <Section title="Images" hint="Use the controls to arrange reading and playback order. Originals remain in Media when removed from a project.">
+      <Section title="Images" hint="Set the display and playback order here. Removing an image from this project keeps the original in Media.">
         <MediaField label="Gallery" kind="image" multiple value={doc.gallery} disabled={disabled} onChange={next => set("gallery", next)} />
         <MediaField label="Turntable frames" kind="image" multiple value={doc.turntableFrames} disabled={disabled} onChange={next => set("turntableFrames", next)} />
       </Section>

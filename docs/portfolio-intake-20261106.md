@@ -1,12 +1,11 @@
-# Portfolio intake — 2026-11-06
+# Portfolio intake, 2026-11-06
 
-This records the **initial image/category release**, not the latest production
-state. The owner subsequently approved original-video implementation/upload: all
-three masters are now verified private Media attached to their existing drafts.
-Current video release `dpl_9BCvNXNg1nmLSUyppiuJvUoQcoen` preserves the independent
-MMCQ release. See [`original-video-support-plan.md`](original-video-support-plan.md)
-for completed video checks, source provenance, cleanup and Safari/iOS limitations.
-Historical counts and the original deferral below describe this initial intake.
+The counts below describe the first image import and category release.
+The owner later approved original video uploads. Release
+`dpl_9BCvNXNg1nmLSUyppiuJvUoQcoen` preserved the MMCQ changes and attached
+three verified masters to existing private drafts. See the
+[video import record](original-video-support-plan.md) for sources, checks,
+cleanup and Safari and iOS limitations.
 
 ## Completed production scope
 
@@ -76,7 +75,7 @@ metadata injection. Existing native Media rose from one to 20 items.
   `d446e9c29d6d43e7bf597b2bfe254b69bd5e538525d55c9a3b70d0bc81ae691e`.
   Compared with baseline: 149 identical, nine modified, 16 added, no deletions.
 - Vercel dry run matched every deployable source hash: 173 files, with `.gitignore`
-  omitted by Vercel and an empty directory additionally listed.
+  omitted by Vercel and one extra empty directory listed.
 - Applied only `20261104_110000_portfolio_categories`: eight category/version/
   relation tables and two nullable shared-lock relationships. Migration TS SHA-256
   `5816268c847c104ea32b0cfedefa9fcf6c5f679bed4410516c9a8e3ab33c5613`.
@@ -147,7 +146,7 @@ Private operational receipts/backups/contact sheets are retained under the ignor
 required in this document. Source/release manifests remain in the isolated
 `arnaud-content-intake-release` worktree for reproducibility and review.
 
-## Originally deferred masters — subsequently completed
+## Later import of the three masters
 
 No MP4 was transferred by this initial image intake. Subsequent explicit owner
 approval enabled the operator-first original-quality path and all three uploads,

@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 export const siteLinks = [
-  { href: "/photos", label: "Photography" },
+  { href: "/", label: "Photography" },
   { href: "/video", label: "Films" },
   { href: "/fashion", label: "Fashion" },
   { href: "/blog", label: "Journal" },

@@ -1,13 +1,11 @@
 # Public portfolio expansion
 
-**Full-rollout follow-up:** the owner explicitly requested committing/deploying all
-local changes, confirmed P22 web-use licensing and approved both pending Arnaud-only
-migrations after backup/rehearsal. See
-[`full-site-rollout-20261107.md`](full-site-rollout-20261107.md) for production
-status. Both pending migrations are now applied and full deployment
-`dpl_56SgFgNQeU6qGcru4J9N37QjEVFv` is live; newsletter sending and new editorial
-publication remain separate gates. Existing Circle publication is preserved.
-The earlier scoped/local-only records below are historical.
+The [November rollout](full-site-rollout-20261107.md) applied both migrations
+and deployed `dpl_56SgFgNQeU6qGcru4J9N37QjEVFv`. The owner confirmed the
+P22 web licence and approved the full checkout after backup and rehearsal.
+Circle of Fashion stayed published. Sending newsletters and publishing new
+work still required separate approval. For today's layout and controls, see
+the [portfolio guide](../readme.md).
 
 **2026-11-06 production exception:** an independently approved category-only
 Video/Fashion release and image intake is complete. It excludes this document's
@@ -40,16 +38,15 @@ local work must be preserved. The monochrome CMS theme remains independent.
 
 ## Implementation stages
 
-Code readiness and external launch readiness are separate: absent real projects,
-music rights, email configuration or garment captures must not be represented as
-completed production acceptance. No expansion migration/deployment has been applied
-to production. The earlier native Journal release remains the live release.
+These notes predate the expansion migrations and deployment. At this stage
+production still ran the native Journal. Release checks required published
+projects, music rights, email configuration and garment photographs.
 
 ### 1. Public structure and homepage
 
 `components/site/HomeEntrance.tsx` uses the selected published photograph (or the
-first real catalogue photograph), a spare nameplate and route index. No available
-catalogue produces an honest empty state, not a fake project. `SiteShell.tsx`
+first catalogue photograph), a nameplate and section links. An empty catalogue
+shows a message in place of the photograph. `SiteShell.tsx`
 coordinates navigation, contact, route-specific atmosphere and public-only sound;
 native `/cms` has its own root and `/admin` bypasses the public shell. Public
 project indexes use Suspense/error recovery through `ProjectFeed`/`ProjectRoute`.
@@ -69,7 +66,7 @@ are forced to private drafts. Payload's stock **global** restore can replace the
 published main row even with `draft:true`, so Site settings overrides its restore
 endpoint with a private `updateGlobal` path and rejects direct stock restore.
 `components/cms/ProjectPreview.tsx` reads the latest draft only after authentication.
-`lib/site/public.ts` maps published snapshots to a deliberately small DTO: no
+`lib/site/public.ts` returns only the public fields of each published snapshot. No
 storage keys, original checksums or signed URLs are serialized.
 
 Video and fashion authoring and site settings use the existing Payload/Supabase
@@ -110,8 +107,8 @@ photograph records, palettes or storage objects.
 
 Colour and monochrome membership are editorial classifications, not another
 photograph-publication switch. Unknown photographs remain visible in All. The
-monochrome view uses genuine owner-classified monochrome originals, not CSS
-desaturation of colour work. No destructive palette reanalysis or original-object
+monochrome view shows the originals Arnaud selected for B&W. It never removes
+colour with CSS. No destructive palette reanalysis or original-object
 change is implied.
 
 ### 5. Shared pixel finish and sound
@@ -133,11 +130,10 @@ separate visual filter for each page. Do not stack full-screen renderers over th
 existing photo canvas. Keep bounded rendering, hidden-tab pause, disposal and
 reduced-motion/fallback behavior.
 
-Ambient music and the seven-colour chord instrument are opt-in. Browser gestures,
-mute/volume, playback rejection and competing film/audio playback must be handled
-honestly. No music is licensed or automatically sourced by linking the inspiration
-playlist. The owner must supply an authorized track before ambient playback can
-be enabled.
+The waveform toggles music directly. Check play and pause after a user gesture,
+playback failures and interruptions by films or audio.
+The playlist link supplies neither a recording nor a licence.
+The owner must supply an authorized track before enabling music.
 
 ### 6. Newsletter, domain and email operations
 
@@ -261,7 +257,7 @@ references still work. Already issued file URLs retain their short expiry and
 already accepted provider sends cannot be recalled. Do not run a destructive down
 migration or reset Journal/photography to roll back this source update.
 
-## Local verification record — 2026-11-04
+## Local checks, 2026-11-04
 
 - Integrated six isolated workstreams by exact owned-file patches after baseline
   SHA-256 checks: 64 files matched their worker outputs before parent wiring.
@@ -334,7 +330,7 @@ routes/SSR states have unit and disabled-production-route coverage, not this
 browser matrix's visual acceptance. No migration, deployment, email, domain/DNS
 change or commit/push was performed for this expansion.
 
-## Typography follow-up — 2026-11-05
+## Typography follow-up, 2026-11-05
 
 The owner supplied `CezannePro.ttf` and requested P22 Cezanne Pro site-wide.
 `app/site-font.ts` now defines one shared `next/font/local` Regular 400 face;

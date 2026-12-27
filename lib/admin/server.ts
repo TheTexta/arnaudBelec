@@ -62,7 +62,7 @@ export async function authorizeAdmin(request: Request): Promise<AdminContext> {
 export function adminErrorResponse(error: unknown): Response {
   if (!(error instanceof AdminRequestError) && !(error instanceof Error)) {
     console.error("Site admin request failed:", error);
-    return Response.json({ error: "The request failed. Please try again." }, { status: 500, headers: { "Cache-Control": "no-store" } });
+    return Response.json({ error: "The request failed. Try again." }, { status: 500, headers: { "Cache-Control": "no-store" } });
   }
   if (error instanceof AdminRequestError) {
     return Response.json({ error: error.message, ...(error.code ? { code: error.code } : {}) }, {
@@ -70,5 +70,5 @@ export function adminErrorResponse(error: unknown): Response {
     });
   }
   console.error("Site admin request failed:", error);
-  return Response.json({ error: "The request failed. Please try again." }, { status: 500, headers: { "Cache-Control": "no-store" } });
+  return Response.json({ error: "The request failed. Try again." }, { status: 500, headers: { "Cache-Control": "no-store" } });
 }

@@ -1,12 +1,11 @@
-# Authenticated Media usage and visibility
+# Check where a media file appears
 
 > Historical implementation. See [Custom CMS](custom-cms.md) for current access and testing.
 
-**Local source, 2026-12-12; not deployed.** Native Payload's Media editor now
-contains a read-only **Used in** section. The Media library's **Used in** column
-opens **Check visibility and usage** on demand; it does not scan each visible
-row when the library loads. Existing saved column preferences may require
-selecting the new column.
+The local Payload editor added a read-only **Used in** section on 2026-12-12.
+The change had not shipped. In the Media library, select **Used in** to open
+**Check visibility and usage**. If the column is missing, add it to your saved
+columns. The library checks a file only when you ask.
 
 The panel distinguishes:
 
@@ -22,8 +21,8 @@ The panel distinguishes:
 Sources are Journal posts, Video/Fashion projects and Site settings. Indexed
 references are the existing hook-computed `mediaReferences`: Lexical uploads,
 project covers/active films/galleries/turntable frames/body, and settings
-audio/active homepage images. Retained film/homepage choices are additionally
-inspected without treating them as authorization. Project curation/ordering
+audio/active homepage images. The check includes inactive film and homepage
+selections, which grant no access. Project curation/ordering
 does not grant independent Media access.
 
 ## Visibility means current file authorization, not storage exposure

@@ -1,12 +1,34 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { OriginalVideo } from "@/components/media/OriginalVideo";
+import { EditorialPage } from "@/components/site/EditorialPage";
 import type { PublishedPost, PostSummary } from "@/lib/blog/public";
-import { journalDate, journalSpreads, utcDay } from "@/lib/blog/presentation";
-import { useDevelop } from "@/components/site/useDevelop";
+import type { PublicMedia } from "@/lib/site/types";
+import { journalDate, utcDay } from "@/lib/blog/presentation";
+import { journalMedia } from "./journal-media";
+import { JournalAudio } from "./JournalAudio";
 import BlogContent from "./content";
+import "@/components/site/editorial.css";
 import "./journal.css";
+
+function ArtworkLink({ image, number, watch }: { image: PublicMedia; number: number; watch?: string }) {
+  return (
+    <a
+      href={watch || image.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={watch ? "Watch on YouTube" : `Open artwork ${number} at full size`}
+    >
+      {/* Published and authenticated preview media bypass the public optimizer. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={image.url} alt={image.alt || ""} width={image.width ?? undefined}
+        height={image.height ?? undefined} decoding="async" loading={number === 1 ? "eager" : "lazy"} />
+      {watch && <span className="ab-journal-watch">Watch on YouTube</span>}
+    </a>
+  );
+}
 
 export function JournalEntry({
   post,
@@ -21,103 +43,93 @@ export function JournalEntry({
   newsletter?: ReactNode;
   listPage?: number;
 }) {
-  const { images, body } = journalSpreads(post.body, preview);
-  const [position, setPosition] = useState(0);
-  const art = useDevelop<HTMLDivElement>(position, "figure");
-  const current = images[Math.min(position, Math.max(0, images.length - 1))];
+  const { images, media, body, channel } = journalMedia(post.body, post.title, preview);
+  const [{ position, previous, axis }, setPosition] = useState({ position: 0, previous: -1, axis: 0 });
+  const cover = useRef<HTMLDivElement>(null);
+  const current = images[position] || images[0];
   const date = post.firstPublishedAt || post.updatedAt;
-  const remainingArtwork = {
-    ...post.body,
-    root: {
-      ...post.body.root,
-      children: images.slice(1).map((image) => ({ type: "upload", version: 1, relationTo: "media", value: image })),
-    },
-  };
+  const query = listPage > 1 ? `?page=${listPage}` : "";
+  const extra = images.slice(1);
+  const hasMedia = extra.length > 0 || media.length > 0;
+  const hasAudio = media.some(({ kind }) => kind === "audio");
+  const hasVideo = media.some(({ kind }) => kind === "video") || (extra.length > 0 && channel);
+  const action = hasVideo && hasAudio ? "Watch and listen" : hasVideo ? "Watch" : hasAudio ? "Listen" : "More images";
+  function changeArtwork(index: number) {
+    setPosition({ position: index, previous: position, axis: Math.floor(Math.random() * 4) });
+    cover.current?.scrollIntoView({ block: "center" });
+  }
+
   return (
-    <main className={`ab-journal ab-journal-detail${images.length ? "" : " ab-journal-no-art"}`}>
-      <div className="ab-journal-spread">
-        {current ? (
-          <div ref={art} className="ab-journal-art">
-            <figure>
-              <a
-                href={current.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Open artwork ${position + 1} at full size`}
-              >
-                {/* Access-controlled media deliberately bypasses the public optimizer. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={current.url}
-                  alt={current.alt || ""}
-                  width={current.width ?? undefined}
-                  height={current.height ?? undefined}
-                  decoding="async"
-                />
-              </a>
-              {current.caption ? <figcaption>{current.caption}</figcaption> : null}
-            </figure>
-          </div>
-        ) : null}
-        <article className="ab-journal-paper">
-          {preview ? (
-            <p className="ab-journal-private" role="status">
-              Private preview. Unpublished changes are not visible on the public site.
-            </p>
-          ) : (
-            <Link className="ab-journal-all" href={listPage > 1 ? `/blog?page=${listPage}` : "/blog"} transitionTypes={["folio-back"]}>
-              ← &nbsp; All entries
-            </Link>
-          )}
+    <EditorialPage section="journal" image={current} className="ab-journal-detail" footer={
+      <>
+        {images.length > 1 && (
+          <nav className="ab-journal-turn" aria-label="Artwork spreads">
+            <button type="button" onClick={() => changeArtwork(position - 1)} disabled={position === 0} aria-label="Previous artwork">←</button>
+            <output aria-live="polite" aria-atomic="true">{position + 1} / {images.length}</output>
+            <button type="button" onClick={() => changeArtwork(position + 1)} disabled={position >= images.length - 1} aria-label="Next artwork">→</button>
+          </nav>
+        )}
+        {!preview && next && <Link className="ab-journal-next" href={`/blog/${next.slug}${query}`} aria-label={`Next entry, ${next.title}`}>Next entry&nbsp; →</Link>}
+      </>
+    }>
+      <div className="editorial-spread">
+        {current && (
+          <figure className="ab-journal-figure">
+            <div className="ab-journal-art" data-tile="artwork" data-shared={current.url} ref={cover}>
+              <div key={current.id + position} className="ab-journal-prints" data-axis={axis}>
+                {images[previous] && (
+                  <div className="ab-journal-outgoing" inert>
+                    <ArtworkLink image={images[previous]} number={previous + 1} />
+                  </div>
+                )}
+                <div className="ab-journal-incoming"><ArtworkLink image={current} number={position + 1} /></div>
+              </div>
+            </div>
+            {current.caption && <figcaption>{current.caption}</figcaption>}
+          </figure>
+        )}
+        <article className="editorial-paper" data-tile="article">
           <div className="ab-journal-narrative">
+            {preview ? (
+              <p className="ab-journal-private" role="status">Private preview. Unpublished changes are not visible on the public site.</p>
+            ) : (
+              <Link className="ab-journal-all" href={`/blog${query}`} transitionTypes={["folio-back"]}>← &nbsp; All entries</Link>
+            )}
             <header>
               <p className="ab-journal-marker">
                 <time dateTime={utcDay(date) || undefined}>{journalDate(date)}</time>
               </p>
               <h1>{post.title}</h1>
-              {post.excerpt ? <p className="ab-journal-deck">{post.excerpt}</p> : null}
+              {post.excerpt && <p className="ab-journal-deck">{post.excerpt}</p>}
             </header>
             <BlogContent body={body} preview={preview} />
-            {images.length > 1 ? (
-              <noscript>
-                <BlogContent body={remainingArtwork} preview={preview} />
-              </noscript>
-            ) : null}
-            {newsletter ? <div className="ab-journal-newsletter">{newsletter}</div> : null}
+            {hasMedia && <a className="ab-journal-more" href="#entry-media">{action} &nbsp; ↓</a>}
           </div>
-          {!preview && next ? (
-            <Link className="ab-journal-next" href={`/blog/${next.slug}${listPage > 1 ? `?page=${listPage}` : ""}`}>
-              Next &nbsp; / &nbsp; {next.title} &nbsp; →
-            </Link>
-          ) : null}
         </article>
       </div>
-      <footer className="ab-journal-band">
-        <span>Journal</span>
-        {images.length > 1 ? (
-          <nav className="ab-journal-turn" aria-label="Artwork spreads">
-            <button
-              type="button"
-              onClick={() => setPosition((index) => Math.max(0, index - 1))}
-              disabled={position === 0}
-              aria-label="Previous artwork"
-            >
-              ←
-            </button>
-            <output aria-live="polite" aria-atomic="true">
-              {position + 1} / {images.length}
-            </output>
-            <button
-              type="button"
-              onClick={() => setPosition((index) => Math.min(images.length - 1, index + 1))}
-              disabled={position >= images.length - 1}
-              aria-label="Next artwork"
-            >
-              →
-            </button>
-          </nav>
-        ) : null}
-      </footer>
-    </main>
+      {hasMedia && (
+        <section id="entry-media" className="ab-journal-media" aria-label="Entry media" tabIndex={-1}>
+          {extra.map((image, i) => (
+            <div key={`${image.id}-${i}`} data-tile={`artwork-${i + 2}`}>
+              <figure>
+                <ArtworkLink image={image} number={i + 2} watch={i === 0 ? channel : undefined} />
+                {image.caption && <figcaption>{image.caption}</figcaption>}
+              </figure>
+            </div>
+          ))}
+          {media.map(({ kind, url, title, caption }, i) => (
+            <div key={`${url}-${i}`} data-tile={`${kind}-${i}`}>
+              {kind === "audio" ? <JournalAudio url={url} title={title} /> : (
+                <figure>
+                  <OriginalVideo src={url} label={title} />
+                  {caption && <figcaption>{caption}</figcaption>}
+                </figure>
+              )}
+            </div>
+          ))}
+        </section>
+      )}
+      {newsletter}
+    </EditorialPage>
   );
 }

@@ -1,7 +1,6 @@
 import { createServer } from "node:http";
 
-// Deliberately separate from the application: a loopback-only synthetic auth
-// provider for browser acceptance. Never run/configure this in a deployment.
+// Browser tests use this loopback sign-in fixture. Never deploy it.
 const id = "32345678-1234-4234-8234-123456789abc";
 const user = { id, email: "fixture@example.test", aud: "authenticated", role: "authenticated", created_at: new Date().toISOString() };
 const token = () => `${Buffer.from('{"alg":"HS256"}').toString("base64url")}.${Buffer.from(JSON.stringify({ sub: id, exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.local-fixture-only`;

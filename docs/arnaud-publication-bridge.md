@@ -1,17 +1,16 @@
-# App-owned existing-source publication reader
+# Check whether a film is still published
 
-**Local source only, 2026-12-12. Real film expressly deferred.** This trusted
-server-only bridge is for the separately approved shared infrastructure
-existing-source operator. It is not an HTTP endpoint, browser entry point, media
-reader, encoding command or grant of processing/publication permission.
+The shared infrastructure operator loads this module on the server. It reads
+publication metadata only. It has no HTTP or browser entry point and cannot
+read or encode media. The 2026-12-12 work covered local code only. Using the
+operator, processing a film and publishing it each require separate approval.
 
-Entry point: `scripts/cms/arnaud-publication-bridge.ts`. It exports exactly the
-operator methods:
+`scripts/cms/arnaud-publication-bridge.ts` exports these methods:
 
 - `readCurrentPublication({ videoId, mediaId, signal? })`: exact
   `originals:review-adaptive` **input** schema, or `null`.
-- `parseAdaptiveReceipt`, `validateAdaptivePlaylist`: direct real exports from
-  `lib/media/adaptive-delivery.ts`, not permissive replacements.
+- `parseAdaptiveReceipt` and `validateAdaptivePlaylist` use the same checks as
+  `lib/media/adaptive-delivery.ts`.
 - `close()`: optional teardown of only the lazily initialized operator CMS pool.
 
 Import constructs no database/client and loads no `.env`. Disabled, malformed or
@@ -19,7 +18,7 @@ already-aborted reads never initialize CMS. On an enabled call it lazily invokes
 the existing `getCms()` and the actual app config/flags. Do not import this operator
 entry point into public/client modules. Its private output belongs outside Git.
 
-## Current permission, not a saved export
+## Check access on each call
 
 `lib/media/publication-authority.ts` implements the exact compatible reader
 contract from the shared `video/scripts/arnaud-existing-source.mjs`; it does not
@@ -113,7 +112,7 @@ Neither browser evidence nor this live reader approves those operations.
 `npm run test:adaptive:bridge` checks exact anonymous/protected query boundaries,
 real validator exports, timestamps, disabled/default behavior, source/layout
 denials, revision/publication changes, cancellation and inert real bridge import.
-`npm run test:cms` additionally exercises the reader against actual Payload with
+At the time, `npm run test:cms` also tested the reader against Payload with
 an isolated PGlite schema and synthetic native/imported metadata: published
 uploaded evidence survives a private YouTube draft and denies after unpublish.
 The existing adaptive-handler/receipt tests remain unchanged.

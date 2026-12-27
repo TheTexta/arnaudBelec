@@ -3,8 +3,8 @@
 import { animate, stagger } from "motion/react";
 import { useLayoutEffect, useRef } from "react";
 
-// Keep the real media nodes, scroll containers and focus in place. Only
-// expose the new selection; the initial page belongs to the route transition.
+// Animate selection changes in place to preserve playback, scroll and focus.
+// The route transition handles the first render.
 export function useDevelop<T extends HTMLElement>(selection: string | number, selector: string, kind: "type" | "print" = "print") {
   const scope = useRef<T>(null);
   const previous = useRef(selection);

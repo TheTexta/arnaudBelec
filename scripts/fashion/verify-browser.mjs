@@ -108,7 +108,7 @@ try {
       await page.getByRole("button", { name: "Colour sound off", exact: true }).click();
       await page.getByRole("button", { name: "Colour sound on", exact: true }).waitFor();
       await page.locator("main img").nth(1).evaluate(node => { node.src = `${node.getAttribute("src")}?fixture-failure=1`; });
-      await page.getByText("This media could not be displayed.", { exact: true }).waitFor();
+      await page.getByText("Preview unavailable.", { exact: true }).waitFor();
       assert.ok(failedImageRequests > 0);
       assert.equal(await page.getByRole("link", { name: "Open the original file" }).getAttribute("href"), expected[1]);
       checks.push({ width, check: "failed-image-retains-original-file-link" });

@@ -1,5 +1,4 @@
-// Deterministic real-browser component/state checks with MOCK media transport.
-// This does not establish codec, R2, byte-range or large-original acceptance.
+// The browser uses a mock player. Test codecs, R2, byte ranges and large files separately.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";

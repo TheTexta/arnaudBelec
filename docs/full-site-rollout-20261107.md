@@ -1,18 +1,19 @@
-# Full-site rollout — 2026-11-07 UTC
+# Full-site rollout, 2026-11-07 UTC
 
 ## Approval and boundaries
 
-The owner requested committing **all local changes and deploying**, explicitly
-confirmed P22 Cezanne Pro web-use licensing, and approved the pending Arnaud-only
-site-expansion/homepage migrations after fresh backup and populated-data rehearsal.
+The owner requested a commit and deployment of all local changes and confirmed
+the P22 Cezanne Pro web licence. Approval for the two Arnaud migrations required
+a fresh backup and a rehearsal with populated data.
 
-This rollout includes the homepage at `/`, photography at `/photos`, the full
-public shell, native Site settings, current font/readability, optional sound and
-garment-viewer code, and all completed palette/video/intake work. It does not
-publish private projects/settings, enable newsletter delivery, send email, purchase
-or configure a domain, change shared authorization, import additional prepared
-Adobe content, delete originals, or deploy repository infrastructure files.
-Ignored credentials and private `.local/` operational evidence are excluded.
+The release included the homepage at `/`, photography at `/photos`, public
+navigation, Site settings, typography fixes, optional sound, the garment
+viewer and completed palette, video and import work.
+
+Private projects and settings stayed private. The release excluded newsletter
+delivery, email sends, domain purchases or configuration, shared access changes,
+further Adobe imports, deleting originals and deploying infrastructure files.
+Ignored credentials and private `.local/` records stayed out of the release.
 
 ## Verification before release
 

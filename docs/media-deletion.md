@@ -1,11 +1,11 @@
-# Inspecting and deleting unused Media
+# Inspect unused media files
 
-> Historical review and gated acceptance plan. The [custom CMS](custom-cms.md)
-> supports inspection, not permanent file removal. Do not activate the old workflow.
+> The [custom CMS](custom-cms.md) lets you inspect files. Permanent file
+> deletion stays disabled pending separate storage checks. Do not activate
+> the old workflow described in this 2026-12-13 review.
 
-**Inspection only, 2026-12-13.** File deletion remains disabled pending separate
-storage acceptance. This is distinct from [post deletion](native-payload-journal.md#permanent-post-deletion)
-and the existing read-only [usage/visibility summary](media-usage.md).
+See [post deletion](native-payload-journal.md#permanent-post-deletion)
+and [media usage](media-usage.md) for the separate operations.
 
 ## Where to inspect uploads
 
@@ -139,7 +139,7 @@ For a partial/uncertain operation, leave the flag off and retain the intent,
 Media record, original metadata fingerprint and any remaining bytes. An operator
 must independently establish the exact object outcome, unchanged scope and absence
 of saved uses before proposing a specific recovery action. There is intentionally
-no generic retry, “force delete”, intent-reset button or automatic orphan cleanup.
+no generic retry, "force delete", intent-reset button or automatic orphan cleanup.
 Never remove history or a reservation just to make the panel say eligible.
 
 ## Synthetic verification

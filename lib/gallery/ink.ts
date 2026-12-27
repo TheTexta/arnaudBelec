@@ -47,25 +47,31 @@ export function signature(b: Frame) {
   c.drawImage(ink.paper, -ink.W / 2, -ink.H / 2, ink.W, ink.H);
   const panes = apertures(b, ink.n);
   return (ctx: CanvasRenderingContext2D, time: number, plate?: HTMLCanvasElement) => {
-    ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = "#000";
-    if (time <= 2300) ctx.fillRect(0, 0, w, h);
+    const revealing = time > 2300 && plate;
+    // Composite the dividers and covers together before the browser scales the canvas.
+    if (revealing) ctx.drawImage(plate, 0, 0);
+    else ctx.fillRect(0, 0, w, h);
     for (const pane of panes) {
-      const { x, y, width, height, dx, dy, slideX, slideY } = pane;
+      const { dx, dy, slideX, slideY } = pane;
       const { offset, dark, ink, remaining } = exposure(time, pane);
       if (!remaining && !ink) continue;
+      const x = Math.round(pane.x), y = Math.round(pane.y);
+      const width = Math.round(pane.x + pane.width) - x;
+      const height = Math.round(pane.y + pane.height) - y;
+      if (revealing) {
+        // Cover even the partial pixels where a photograph meets a divider.
+        const left = Math.floor(pane.x), top = Math.floor(pane.y);
+        ctx.fillRect(left, top, Math.ceil(pane.x + pane.width) - left, Math.ceil(pane.y + pane.height) - top);
+      }
       ctx.save();
       ctx.beginPath();
       ctx.rect(x, y, width, height);
       ctx.clip();
-      if (time > 2300 && plate) {
-        ctx.fillRect(x, y, width, height);
+      if (revealing) {
         ctx.globalAlpha = 1 - dark;
         ctx.drawImage(plate, x, y, width, height,
           x + Math.round(slideX * remaining), y + Math.round(slideY * remaining), width, height);
-      } else if (time > 2300 && dark) {
-        ctx.globalAlpha = dark;
-        ctx.fillRect(x, y, width, height);
       }
       if (ink) {
         ctx.globalAlpha = ink;

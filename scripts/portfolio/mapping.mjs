@@ -40,7 +40,7 @@ export const youtubeProjects = {
 };
 
 // Verify these actual local images before excluding their Adobe compositions.
-// Differently graded copies remain explicitly reviewable, not byte-identical claims.
+// Review colour grades separately because their files differ.
 export const existingImages = Object.fromEntries([
   ["cc0f7f99-9ead-426a-b26a-8a3d38878801", "DSC04669-Edit.jpg"],
   ["31e4123d-0aa3-479c-824e-48beb4346b39", "DSC04651-Edit-2.jpg"],

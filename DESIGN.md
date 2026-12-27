@@ -200,36 +200,56 @@ components:
     padding: "8px 12px"
 ---
 
-# Design System: Arnaud Belec — Journal and Administration
+# Arnaud Belec design guide
 
 ## Overview
 
-### Public portfolio precedence — 2026-12-14
+### Public portfolio, December 2026
 
-The December black-opening handoff supersedes the earlier homepage, P22,
-public extension and Journal layout rules below, including their public
-tokens. Keep the workspace and editor rules separate. The current public
-styles live in `components/site/{portfolio,projects}.css` and
-`app/blog/journal.css`, including corresponding preview content.
+Use this section for the public site and its previews. For `/cms`, see
+[Custom CMS](#custom-cms). The November layouts and public tokens below
+describe earlier releases. Current styles are in
+`components/site/{portfolio,projects}.css` and `app/blog/journal.css`.
 
 Use Hanken Grotesk for controls and the unnumbered five-link Index,
 Instrument Serif italic for artwork titles and La Belle Aurore only for
-the opening and Contact. Keep the full print at its original aspect, with
-fixed `#040404` seams and a faint subpixel ripple. The surrounding dividers
-bend progressively more toward the outside. Keep the typography dry.
-Step between images by resizing both prints and their windows together.
-The B&W control sends a circular desaturation front ahead of the next print.
-Use a small circular pointer that picks up the sampled colour. The waveform
-toggles music directly; keep colour sound and volume in Index. Film controls
-use the dark mat, fine ivory strokes, amber progress and DM Mono timecodes.
-Both treatments use the same print and geometry.
-One ivory signature is clipped across the finished panes on black, aligns at
-1.78 s and fades at 2.07–2.67 s. At 2.30 s the print starts sliding in,
-followed by the surrounding light and image panes on staggered horizontal
-or vertical paths, never diagonals.
-Hand off at 3.58 s. Reduced motion goes directly to the gallery. Index uses
-the actual left-hand panes and lets the print ease left under the menu when
-space is tight. Colour changes push the old letters up or down in clipped pairs.
+the opening and Contact. Film controls use fine ivory strokes on a dark mat,
+amber progress and DM Mono timecodes.
+
+The opening splits one ivory signature across the panes on black. The pieces
+align at 1.78 s and fade between 2.07 s and 2.67 s. The print slides in at
+2.30 s. The light and image panes follow, each moving horizontally or
+vertically. The gallery takes over at 3.58 s. Reduced motion skips the opening.
+
+Both treatments show the full print at its original aspect ratio. Keep the
+dividers 4 CSS pixels wide in the darkest colour of the active palette.
+Water moves the surrounding light. Adjacent prints glide sideways as their
+frames resize. Choosing a colour or switching edits moves the nearest tiles
+first. B&W shows Arnaud's curated photographs.
+
+The top and bottom gradients always darken towards the screen edges.
+Use transparent black over the underlying colour, including on Lemon and
+Ice. Keep the controls light and the shading fixed while the ink moves.
+
+In Light Leaks, the top and bottom bands must look like ink spreading on
+wet paper. Carry colours from the corresponding edge of the photograph
+across the divider. Keep the most detail at the seam and soften it towards
+the controls. Preserve the uneven panes and fine paper grain. At rest,
+let the ink slowly spread and recede at slightly different speeds in each
+pane. The paper, photographs and dividers stay still. Reduced motion keeps
+the full texture without the flow.
+
+The cursor shows one sampled colour. Three arcs surround it over a colour
+target. Close them into a single thin circle on press and over other
+clickable elements. Keep the colour visible inside the ring throughout.
+Links, controls and neighbouring photos retain their own actions. Never
+replace the sample with a solid white cursor.
+
+Each letter in the header finishes its slide
+before taking the latest change. Index and Close share the upper left corner.
+On desktop the Index pushes the middle row right at its original scale.
+On mobile the links rise below the media. The waveform at the upper right
+toggles music directly. Its five lines collapse to dots when music is off.
 
 Films pair a screening area with a programme, Fashion centres a contained
 look between light strips, Journal pairs a dark artwork mat with `#f6eedb`
@@ -242,33 +262,26 @@ from [Arnaud's Contact page](https://arnaudnaudbel.myportfolio.com/contact),
 SHA-256 `293ee73c9327d7f1fff7600968c7a0867d8c5f71509442680894729e5cb269d2`.
 The local WOFF2 files and their OFL notices come from the same handoff.
 
-### Homepage-only precedence — 2026-11-05
+### Earlier homepage, 2026-11-05
 
-The approved `/` redesign is an irregular four-image entrance over genuine
-cursor-driven fluid: pink and yellow pigments with pastel-blue filler. This
-supersedes only the older homepage album-art atmosphere, hero/route-index layout
-and entrance type roles below. `home-*` tokens take precedence on `/`; existing
-`public-*` tokens/history remain intact for other surfaces. Preserve the current
-owner-supplied P22 Cezanne Pro face, sharp originals, independent photograph,
-Journal, video/fashion interiors and monochrome native admin. The existing font
-web-licence gate is unchanged.
+The November homepage replaced the album-art layout with four image links
+over pink and yellow fluid on pastel blue. The cursor stirred the background.
+Only `/` used the `home-*` tokens. Other pages kept their `public-*` tokens.
+The change left P22 Cezanne Pro, original images, section layouts, monochrome
+admin and font licensing requirements intact.
 
-Runtime authority: `lib/site/homepage.ts`, homepage rules and mobile overrides in
+The implementation used `lib/site/homepage.ts`, homepage rules and mobile overrides in
 `components/site/site.css`, `HomeEntrance`, `HomePreview`, `HomeFluid` and
-`lib/visual/fluid-renderer.ts`. Surface composition, publication boundaries and
-scoped finish evidence are recorded in `.impeccable/surfaces/homepage.md`.
+`lib/visual/fluid-renderer.ts`. See `.impeccable/surfaces/homepage.md` for the
+layout, publication rules and review.
 
-### Site-wide typography exception — 2026-11-05
+### P22 typography, 2026-11-05
 
-The owner selected **P22 Cezanne Pro, cursive** site-wide: entrance, photography
-archive/details, Journal, video/fashion, controls, native CMS and previews. This
-supersedes every older Jost/Nunito pairing, open-source-only font statement and
-non-photograph font-scope rule below, including historical specimen guidance.
-Colors, palette rendering, public grain, native admin themes, layout, heading
-sizes and declared weights are not redesigned by this exception. The targeted
-readability correction below supersedes the initial unchanged-small-size record.
+P22 Cezanne Pro with a cursive fallback replaced Jost and Nunito across the
+site, including controls, CMS and previews. Colours, grain, admin themes,
+layout, heading sizes and declared weights stayed the same.
 
-Current authority is `app/site-font.ts` (`next/font/local`, `--font-site`) and
+The site loaded P22 through `app/site-font.ts` (`next/font/local`, `--font-site`) and
 `app/site-font.css`; `app/non-photo-fonts.ts` is a compatibility re-export, and
 both legacy font variables alias `--font-site`. Only Regular (400, normal) is
 supplied; `font-synthesis: none` prevents fabricated bold/italic faces. Existing
@@ -278,13 +291,10 @@ There is no Google font dependency, font conversion or subsetting.
 `app/fonts/cezanne-pro.ttf` is the byte-for-byte owner-supplied `CezannePro.ttf`
 from `/Users/dexteryoung/Downloads/p22-cezanne-pro`. Provenance and SHA-256 are in
 `app/fonts/README.md`. The package contains no web licence; its fsType 4
-preview/print flag does not establish web-use rights. This is local wiring only:
-owner confirmation of appropriate self-hosted web rights (or an authorized
-replacement package) is required before deployment or distributing the asset.
-Earlier Jost/Nunito browser captures and verdicts are pre-Cezanne evidence, not
-verification of this font change.
+preview/print flag does not establish web rights. The owner later confirmed
+web use for the November rollout. That approval does not cover redistribution.
 
-**Readability correction — 2026-11-05:** public shell/body, navigation at both
+After the readability fix, public body text, navigation at both
 widths, footer and intro now use (20px/1.7); captions and metadata use (18px).
 Project back links use (20px); project reading text uses (20px/1.8) at both
 widths. Sound status is (18px/1.65); photo `.text-xs`/`.text-sm` roles are
@@ -294,69 +304,49 @@ widths. Sound status is (18px/1.65); photo `.text-xs`/`.text-sm` roles are
 remain unchanged. Source: `components/site/site.css`, `components/cms/cms.css`,
 `app/blog/blog.css`, `components/site/portfolio.css`.
 
-The implementation owner reports 49 strict P22 browser checks passed at (390px)
-and (1440px), including actual custom glyphs on photo/CMS controls. Independent
-review reopened six captures and marked the specific small-type readability
-finding **RESOLVED**, with **ship for that finding only**, not full-site or
-production acceptance. Final builds remain pending; the web-licence gate above
-is unchanged. Detailed implementation checks belong in `docs/site-expansion.md`.
+The developer reported 49 passing P22 browser checks at 390px and 1440px,
+including glyphs on photo and CMS controls. An independent reviewer checked
+six captures and cleared only the small-text issue. Final builds and licence
+confirmation were pending at that review. See `docs/site-expansion.md`.
 
-### Public extension — 2026-11-04
+### Public pages, 2026-11-04
 
-**Route precedence:** the new `/` entrance and `/video`, `/video/[slug]`,
-`/fashion`, `/fashion/[slug]` use the namespaced `public-*` tokens and the scoped
-additions below, not the incumbent warm palette or its illustrative tonal ramps.
-The older references to the photograph “root” now mean `/photos`; existing
-`/photos/[filename]` links and their palette-driven renderer remain independent.
-`/blog` and articles retain their warm reading identity, with a restrained shared
-background texture. `/admin` and `/cms` receive no public atmosphere; native CMS
-keeps the monochrome exception below. Historical text/examples are retained, not
-re-endorsed as current editor architecture.
+The November entrance at `/`, `/video`, `/video/[slug]`, `/fashion` and
+`/fashion/[slug]` used `public-*` tokens. Photography moved to `/photos` and
+kept its palette renderer and `/photos/[filename]` links. Journal kept its
+warm colours with a faint background texture. `/admin` and `/cms` omitted it.
 
-The public extension interprets the user's Spotify **album-art** reference as
-muted photographic pastels with occasional blue/yellow interruptions, never
-Spotify interface chrome. Its authority is `components/site/site.css`,
+Album covers on the owner's Spotify playlist inspired the muted pastels
+and blue and yellow accents. See `components/site/site.css`,
 `lib/visual/atmosphere.ts`, `lib/visual/bloom-shader.ts` (`BLOOM_DEFAULTS`) and
-`components/site-effects/`. Surface composition and evidence belong to
-`.impeccable/surfaces/site-expansion.md`.
+`components/site-effects/` and `.impeccable/surfaces/site-expansion.md`.
 
 ### Custom CMS
 
-`/cms` uses the shared Dexter workspace with the supplied
-Red Hat Text operating face (16px/1.5), Red Hat Display headings, monochrome
-tokens and square shared controls/navigation. This admin-only exception wins over
-the earlier P22 CMS typography notes. Public pages, public-style private previews
-and CMS-disabled administration keep their incumbent identity. Source:
-`lib/shared-cms/`, `components/cms/Studio.tsx`, `components/cms/cms.css`;
-authoring and verification: `docs/custom-cms.md`.
+`/cms` uses the shared Dexter workspace. Set body text in Red Hat Text at
+16px/1.5 and headings in Red Hat Display. Keep the compact editor, square
+controls and black, white and grey palette Arnaud chose for administration.
+Use workspace colours for fields, rules, secondary text, selection, caret
+and focus. Show status in text. Preserve the original colours of media.
+Omit decorative gradients, cards and motion.
 
-The owner selected the Dexter/Elliot admin direction for `/cms`: black and white,
-neutral-grey hierarchy, square controls and a compact editor.
-This supersedes the warm admin styling described in the historical sections below,
-but not the public journal or private article-preview appearance. Frontmatter's
-warm palette remains the journal/preview palette, not a CMS token source.
+Follow the system theme unless the user selects Light or Dark. Remember
+that choice. Private previews follow the public pages. These rules apply
+only to `/cms`, leaving the CMS-disabled photo admin unchanged.
 
-Use the workspace tokens for fields, rules, secondary copy and state surfaces.
-Buttons and inputs are square, with monochrome selection/caret/focus and clear status text.
-Media content keeps its original colours. No decorative gradients, cards or motion
-are added. The account appearance defaults to the live system preference
-and retains remembered Light/Dark overrides.
-The public photograph routes and CMS-disabled photography admin are unchanged.
+See `lib/shared-cms/`, `components/cms/Studio.tsx`, `components/cms/cms.css`
+and the [CMS guide](docs/custom-cms.md).
 
-The remaining sections record the black-and-tan journal/preview system and its
-historical administration implementation; this exception wins for native CMS UI.
+## Earlier design specifications
 
-**Creative North Star: "Arnaud's black-and-tan journal"**
+The rest of this document records earlier designs. The black-and-tan
+Journal borrowed its colours and geometric headings from Arnaud's
+[old Adobe Portfolio](https://arnaudnaudbel.myportfolio.com/). It used
+Jost for headings and Nunito Sans for text and controls. The owner approved
+these alternatives. The site did not copy Adobe fonts or reference images.
 
-This is a record of the approved, implemented non-photograph identity: warm geometric titles on near-black grounds, pale reading text, fine rules and quiet authoring controls. Its visual authority is the user-pinned [old Adobe Portfolio](https://arnaudnaudbel.myportfolio.com/), interpreted through approved open-source fonts rather than copied font binaries or reference imagery.
-
-**Scope is binding:** apply this system to `/blog`, journal articles, `/admin`, `/admin/posts`, the editor and private preview. The photograph root and `/photos/[filename]` have an independent palette-driven visual system and are excluded. A Photographs link or the photograph-upload admin subsection does not extend these tokens to public photograph pages.
-
-**Key Characteristics:**
-- Black grounds and warm tan titles, with pale text for sustained reading.
-- Jost display hierarchy and Nunito Sans reading, labels and controls.
-- Flat, finely ruled surfaces with compact, nearly square controls.
-- One persistent administration shell with explicit state and private-preview context.
+The Journal, private preview, `/admin` and `/admin/posts` shared these styles.
+Public photographs kept their own palettes, even when linked from the admin.
 
 Evidence: `app/blog/blog.css`, `app/non-photo-fonts.ts`, `app/blog/layout.tsx`, `app/admin/layout.tsx`, `app/admin/admin-access.tsx` and `app/admin/posts/block-editor.tsx`. Direction: `.impeccable/surfaces/app-blog.md`; durable scope: `PRODUCT.md`. Local reference snapshots live at `.local/old-site-{home,contact,tableau,root}.png`. No new shipping rasters belong to this system.
 
@@ -402,7 +392,7 @@ The sidecar's eight-step tonal ramps are synthesized OKLCH swatch aids required 
 - **Error background / error text:** paired error notice treatment; danger text marks destructive actions.
 - **Editor menu / editor hover:** BlockNote menu and hovered-item grounds.
 
-**The Scoped Ground Rule.** Black and tan belong to the non-photograph shells; never replace photograph-derived backgrounds with this palette.
+Keep photograph backgrounds in the colours sampled from each print.
 
 ## Typography
 
@@ -410,22 +400,18 @@ The sidecar's eight-step tonal ramps are synthesized OKLCH swatch aids required 
 
 Use `home-display` and `home-label`, switching to their mobile roles at (700px)
 and below. Intro retains `public-body` (20px/1.7) with a (40ch) measure. All use
-the current Regular-only P22 face; no replacement font or synthesized face.
+the Regular P22 face with font synthesis disabled.
 These entrance roles supersede `public-display` only on `/`.
 
-### Current authority — 2026-11-05
+### Font change, 2026-11-05
 
-All frontmatter typography roles now use P22 Cezanne Pro with a cursive fallback,
-delivered by the shared local definition described in the Overview exception.
-The targeted current sizes/leading are recorded in the Overview correction and
-frontmatter; remaining sizes, spacing and requested weights are unchanged. Only
-the Regular face exists and synthesis is disabled. The following Jost/Nunito prose
-records the prior system, not current family selection or font-loading scope.
+See [P22 typography](#p22-typography-2026-11-05) for the sizes and line
+heights that replaced the Jost and Nunito settings below.
 
 ### Public extension scope
 
 The approved Jost / Nunito Sans pairing is also self-hosted for the public website
-through `app/non-photo-fonts.ts` and the website layout; the older “layouts only”
+through `app/non-photo-fonts.ts` and the website layout. The older "layouts only"
 statement below is historical. Use `public-display` for the entrance,
 `public-headline` for project index/detail headings and `public-project-title`
 for linked work titles. At (700px) and below, entrance type becomes
@@ -434,9 +420,11 @@ to (23px); navigation uses Nunito Sans (15px), reducing to (14px). Intro copy is
 (16px/1.65, 38ch); project decks are (18–23px/1.6, 52ch); project reading text is
 (18px/1.8, 68ch), reducing to (17px). No proprietary font binaries are bundled.
 
-**Display Font:** Jost, with Futura PT, Futura and sans-serif fallbacks. **Body Font:** Nunito Sans, with Proxima Nova and sans-serif fallbacks. Jost and Nunito Sans are self-hosted through `next/font/google`, loaded by the journal/admin layouts only. The legacy face names are fallback declarations, not bundled licensed fonts.
-
-**Character:** geometric, lightly weighted headings establish the identity; softer sans-serif reading and operating text keep long posts and dense forms approachable. The frontmatter records CSS family intent; Next.js supplies generated font-family aliases at runtime.
+The original Journal and admin layouts used `next/font/google` to self-host
+Jost for headings and Nunito Sans for text and controls. Jost fell back to
+Futura PT, Futura and sans-serif. Nunito Sans fell back to Proxima Nova
+and sans-serif. The site bundled neither Futura nor Proxima Nova.
+Next.js generated aliases for the font families listed in the frontmatter.
 
 ### Hierarchy
 - **Display / headline / title / entry title:** use the fluid frontmatter roles for the journal index, article, admin heading and journal list respectively.
@@ -446,7 +434,7 @@ to (23px); navigation uses Nunito Sans (15px), reducing to (14px). Intro copy is
 - **Fields / labels / buttons:** use their explicit roles, including (16px) editable field text. Title textarea uses Jost (400), fluid (28–42px), leading (1.2).
 - **Supporting copy:** muted (14px / 1.6); dates use tabular numerals and leading (1.7). Inline code alone uses ui-monospace / monospace.
 
-**The Two Faces Rule.** Carry the display/body pairing through articles, authentication, admin forms and preview; do not substitute a generic CMS face for these surfaces.
+Articles, sign-in, admin forms and previews shared the same two fonts.
 
 ## Layout
 
@@ -479,7 +467,7 @@ Journal entries pair a (150px) date column with flexible content and a (28px) ga
 
 The editor document uses fluid (20–64px) inset, replaced by (20px 16px) on phones. The toolbar sticks to the viewport top with an opaque paper ground, bottom rule and z-index (20). BlockNote has intentional negative outer margins and internal left padding for block handles; preserve the mobile overrides rather than applying a global card inset.
 
-## Elevation & Depth
+## Background effects
 
 ### Homepage scope
 
@@ -497,32 +485,36 @@ The shared grain/shader description below continues to apply outside home only.
 
 ### Public extension scope
 
-Depth comes from the background field, not cards, glass or shadows. The real
-shared photograph shader supplies linear-light monochrome grain, output dithering
-and four-CSS-pixel glow cells; this is not a grain-image overlay or bloom
-postprocessing. `BLOOM_DEFAULTS`: strength (.035), grain size (1 CSS px), speed
-(1), seven colors, pixel ratio at most (1.5), drawing buffer at most (2,500,000
-pixels), orb noise refresh (60ms). Three.js is dynamically imported after mount.
-The fixed field is inert, aria-hidden and pointer-transparent beneath sharp HTML
-and original media. Passive non-touch pointer movement perturbs background waves
-only (strength 18; Journal 6). Hidden tabs stop animation; reduced motion freezes
-time and removes pointer waves, redrawing on changes. CSS gradients remain the
-honest fallback during loading, WebGL failure or context loss; teardown disposes
-resources. No extra public atmosphere mounts on photo routes, admin or CMS; the
-photograph pages retain their own existing renderer.
+The shared photograph shader draws monochrome grain in linear light, dithers
+the output and adds 4 CSS pixel glow cells. `BLOOM_DEFAULTS` sets strength
+to .035, grain size to 1 CSS pixel, speed to 1 and the palette to seven colours.
+The pixel ratio tops out at 1.5 and the buffer at 2,500,000 pixels.
+Orb noise refreshes every 60 ms.
 
-The authored shell is flat: no custom drop-shadow vocabulary, glass or floating decorative cards. Tonal differences and single-pixel rules separate page, document, fields and notices. BlockNote's library-owned menus may retain their native overlay treatment; that is not a new shell shadow token. No custom motion or transition scale is declared in the scoped stylesheet.
+Three.js loads after mount. The fixed background sits behind text and media.
+It ignores pointer events and stays out of the accessibility tree. A passive
+listener moves the background waves for non-touch pointers with strength
+18, or 6 in Journal. Hidden tabs pause animation. Reduced motion disables
+waves and redraws only on changes. CSS gradients cover loading, WebGL failure
+and context loss. Unmounting frees the resources. Photography uses its own
+renderer. Admin and CMS pages skip these effects.
+
+Colour and 1px rules separate the page, document, fields and notices.
+BlockNote menus keep their own shadows. The stylesheet defines no shared
+motion or transition scale.
 
 ## Shapes
 
 ### Public extension scope
 
-Public work is open editorial imagery, not a uniform rounded-card grid. Sound and
-viewer actions are square, transparent, single-pixel outlined controls with (44px)
-minimum heights; pressed sound controls strengthen the outline to (2px). Do not
-apply the historical Journal control radius as a public-page default.
+Sound and viewer controls have square corners, transparent backgrounds and
+1px outlines. Their minimum height is 44px. Pressed sound controls use a 2px
+outline. The Journal corner radius applies only to Journal controls.
 
-Controls, login, notices and writing document use nearly square corners: the frontmatter control radius. Rules and field outlines are (1px). Journal entries are open rows, not rounded cards. Quotes use a single tan left rule; unavailable media uses a dashed outline. Media preserves its aspect ratio with `object-fit: contain` and an (85vh) height ceiling.
+Journal controls, login, notices and the document use the corner radius in
+the frontmatter. Rules and field outlines are 1px. Entries sit in open rows.
+Quotes have a tan left rule. Dashed outlines mark unavailable media.
+`object-fit: contain` preserves aspect ratios up to a height of 85vh.
 
 ## Components
 
@@ -534,11 +526,10 @@ or a verified native image. Hover underlines the label; keyboard focus uses
 current contrast ink (3px outline, 7px offset). Solid filler backs the name,
 labels, intro and explicit unavailable-media status; media stays sharp and still.
 
-Native Payload Site settings owns both image choices and all three palette roles,
-with drafts, autosaves, versions and explicit atomic Publish. Native images become
-public only through published active references, not drafts, autosaves or versions.
-The additive migration is prepared, not applied to production. Existing field,
-grant and identity boundaries are unchanged; the native admin remains monochrome.
+Payload Site settings saved images and three colours together. Only published,
+active references made images public. Drafts, autosaves and older versions
+granted no access. At design review the migration still awaited deployment.
+Fields, access rules and the monochrome admin stayed unchanged.
 
 ### Public extension: navigation, media, sound and garment views
 
@@ -549,11 +540,11 @@ skip link targets the public content. Public focus is cobalt (2px, 5px offset),
 warm tan on Journal and black on the photo header; sound controls retain their
 current-color (2px, 4px offset) focus treatment.
 
-`ProjectIndex`, `ProjectDetail` and `ProjectMedia` present published catalogue /
-nativeMedia content, captions, dates and credits without simulated commissions.
-Empty/loading/error states explain themselves; failed media offers an original
-link. Audio uses native controls. Uploaded videos use native controls until
-the shared film transport mounts, with no autoplay.
+`ProjectIndex`, `ProjectDetail` and `ProjectMedia` show published catalogue
+and `nativeMedia` items with captions, dates and credits. Show a message
+when a collection is empty, loading or unavailable. If a preview fails,
+link to the original file. Audio uses native controls. Uploaded videos keep
+native controls until the film player loads. Playback starts on request.
 
 `MusicToggle` and `SoundControls` provide separate music and colour-sound
 opt-ins, labeled volume and live status. No hover sound or automatic start/resume;
@@ -567,43 +558,48 @@ single frame is a still rather than a misleading interactive control.
 ### Buttons
 Compact outlined actions with a (44px) minimum height. The ordinary button uses ink on transparent ground with a line-colored border; hover changes text and border to tan. Primary buttons invert tan against paper, then ink against paper on hover. Danger buttons change text to the lighter danger token, not a filled red background. Disabled controls use opacity (.5) and a not-allowed cursor.
 
-### Inputs / Fields
-Dark, recessed fields beneath visible semibold labels; use the frontmatter field inset, radius and colors with a (44px) minimum height and (8px) label gap. Placeholders and read-only text are muted, not transparent. Focus uses a tan (2px) outline offset (4px), shared with links and buttons. Title textareas retain their display hierarchy, content sizing and vertical resize affordance.
+### Fields
 
-### Cards / Containers
-Login and editor are purposeful bordered panels, not a general dashboard-card grid. Login uses (32px) inset, reduced to (24px) on phones. Notices use the component inset with matching border; errors switch border to accent and use the dedicated error background/text pair. Post rows remain open, top-ruled flex rows with wrapping actions.
+Place each semibold label 8px above its field. Use the field padding, radius
+and colours in the frontmatter and a minimum height of 44px. Use muted text
+for placeholders and read-only values. Fields, links and buttons share a
+2px tan focus outline with a 4px offset. Title fields use display type,
+grow with the text and allow vertical resizing.
+
+### Panels and notices
+
+Frame the login and editor with borders. Give the login panel 32px padding
+on desktop and 24px on phones. Notices use the component padding and border.
+Errors use the accent border and error background and text colours. Post rows
+have a top rule and allow actions to wrap.
 
 ### Navigation
-The public shell pairs the nameplate with Photographs / Journal links. One `AdminAccess` in `app/admin/layout.tsx` owns the persistent admin navigation: Photographs (`/admin`), Journal (`/admin/posts`), View site and authenticated Sign out. The active admin subsection is tan and underlined through `aria-current="page"`. Links underline and turn tan on hover; keyboard focus stays visibly outlined. Preserve the shared login and existing navigation/exit confirmations; appearance is not authorization.
+The original public header paired Arnaud's name with Photographs and Journal.
+`AdminAccess` in `app/admin/layout.tsx` kept the same admin navigation across
+Photographs (`/admin`) and Journal (`/admin/posts`). It included View site
+and showed Sign out after login. The active link used `aria-current="page"`.
+Active and hovered links had a tan underline and tan text. Keyboard focus
+kept its outline. Keep the shared login, exit confirmations and server
+access checks.
 
 ### Journal, editor and private preview
-Journal lists use date/title/excerpt hierarchy and fine separators. Articles use the same renderer in private preview, with explicit private-preview context above the content. Saving, unpublished changes and publication actions remain distinct in the editor toolbar. BlockNote inherits the approved body face, panel/ink editor colors, tan selection/tooltips and dedicated dark menu/hover colors. Do not promote every library detail into a reusable shell token.
+List the date, title and excerpt for each entry, with fine rules between
+entries. Use the article renderer for private previews and label the preview
+above the text. Distinguish saving, unpublished changes and publishing in the
+toolbar. BlockNote used the body font and editor colours, tan selection and
+tooltips, and dark menus and hover states.
 
-## Do's and Don'ts
+## Review notes
 
-### Public extension guardrails
+The November review covered synthetic desktop and mobile screenshots.
+It did not test production content or film playback, or approve deployment.
+Use published catalogue or `nativeMedia` references. Keep `public/test-image.jpg`
+and review captures out of the portfolio. The playlist grants no rights to
+copy album covers or music. Do not bundle unlicensed fonts or old-site imagery.
 
-- **Do** keep text and original media crisp above the shared shader; preserve the
-  warm Journal and independent monochrome native CMS.
-- **Do** source real work from the published catalogue/nativeMedia. This extension
-  adds no shipping raster assets; unchanged `public/test-image.jpg` is a local
-  synthetic fixture, not portfolio content.
-- **Don't** copy album covers, bundle proprietary font binaries, imply playlist
-  music licensing, claim 3D reconstruction or turn fashion into a shop.
-- **Don't** treat synthetic browser evidence as real-content, real-film playback
-  or production acceptance. Independent finish review returned **ship** for the
-  supplied desktop/mobile visual evidence only.
-
-### Do:
-- **Do** keep these tokens scoped to journal and administration, including private preview.
-- **Do** retain the approved self-hosted Jost / Nunito Sans pairing and bounded reading measure.
-- **Do** preserve visible keyboard focus, wrapping controls and explicit saving/publication/private state.
-- **Do** use existing media as content only; keep browser fixtures clearly labeled.
-
-### Don't:
-- **Don't** restyle the public photograph root/detail pages using this document.
-- **Don't** copy Adobe font binaries, old-site imagery or invent shipping raster assets.
-- **Don't** replace the approved black ground with the superseded cream CMS treatment.
-- **Don't** infer production authorization or acceptance from a local visual review.
-
-Evidence coverage: `.impeccable/review/` contains journal, login, posts, photos and preview desktop/mobile captures; `desktop.png` / `mobile.png` show the editor, and `denied-mobile.png` shows denied access. These are review evidence, not shipping imagery. The supplied finish verdict is ceiling reached for the constrained Read/Operate brief; two subsequent upload exit/cancellation fixes were judged resolved, with ship disposition limited to that two-fix scope. This document does not independently certify those behavioral fixes or production readiness. Existing `review.md` and `design-verification.md` still describe the earlier cream system; that historical documentation drift is not canonized here or repaired outside this write boundary.
+The Journal review covered login, posts, photos and private previews in
+`.impeccable/review/`. `desktop.png` and `mobile.png` show the editor.
+`denied-mobile.png` shows denied access. The reviewer accepted the design
+and later cleared two fixes for leaving or cancelling uploads. Those checks
+covered only those fixes. `review.md` and `design-verification.md` describe
+the earlier cream design.

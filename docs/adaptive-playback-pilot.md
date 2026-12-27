@@ -1,17 +1,17 @@
-# Adaptive uploaded-film pilot — native HLS, disabled by default
+# Native HLS pilot for uploaded films
 
-**Local source, 2026-12-12. Not deployed or enabled.** The owner subsequently
-selected a **native-HLS-only** pilot. This supersedes the initial tooling-only
-fallback: there is now a real opt-in playback adapter and per-child GET/HEAD
-authorization route, with the existing original player as fallback. No new HLS
-dependency, provider, schema, role, master copy or production operation is added.
-The original's 60-second capabilities and independent bounded recovery remain.
+The pilot is off by default. As of 2026-12-12 it ran locally only.
+The owner chose browsers with native HLS support. The server checks access
+for each GET or HEAD request, including individual playlist files and segments.
+If HLS fails, the player uses the original film with its existing 60-second
+access links and retry limits. The pilot adds no HLS dependency, provider,
+schema, role or copy of the master.
 
-No production identity, snapshot, R2 object or master was accessed for this work.
-No film is implicitly selected or approved. Dated intake/architecture documents
-are not current publication evidence.
+Local checks used no production accounts, snapshots, R2 objects or masters.
+Get approval for the specific film and verify its current publication status
+before using it. Earlier intake records cannot establish that status.
 
-## Explicit server-only opt-in
+## Server settings
 
 Both existing CMS/expansion flags must be on, plus:
 
@@ -124,7 +124,7 @@ Disabling the flag immediately denies new adaptive requests; already-open
 players then fall back to existing original playback. Originals, derivatives
 and recovery remain intact. No cleanup or deletion is part of rollback.
 
-## Generator → route integration, entirely offline
+## Test the generator and route offline
 
 ```sh
 npm run originals:verify-adaptive -- \

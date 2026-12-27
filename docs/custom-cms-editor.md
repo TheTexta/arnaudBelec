@@ -1,15 +1,14 @@
 # Custom CMS editor
 
-`components/cms/Studio.tsx` is the authenticated client workspace. Its props are
+`components/cms/Studio.tsx` renders the editor after sign-in. Its props are
 `segments: string[]`, `expansion: boolean`, `email: string`, `userId: string`
-and `expiresAt: number` (verified expiry in seconds).
-The server route owns authentication, feature gates and authorization; showing or
-hiding a control is never an access boundary. No Payload UI provider, import map,
-CSS, or editor route is needed.
+and `expiresAt: number`, the verified expiry in seconds.
+The server checks identity, feature flags and permissions on each request.
+Hiding a control cannot restrict access. The editor runs without Payload.
 
 ## Routing and styling
 
-Keep `/cms/collections/{posts,videos,fashion-projects,media}` and each collection’s
+Keep `/cms/collections/{posts,videos,fashion-projects,media}` and each collection's
 `/create` and `/:id` routes. Document history is `/:id/versions` and
 `/:id/versions/:versionId`. Site settings uses `/cms/globals/site-settings` with
 the same `/versions` suffixes. Overview, `/cms/account`, `/cms/preferences`, and
@@ -72,7 +71,7 @@ Navigation uses full page links so browser unload protection covers local edits
 and active writes. In-app links also ask before discarding unconfirmed work.
 Local draft downloads contain private authored data; keep them out of Git.
 
-## Media and settings contracts
+## Media and site settings
 
 `RichEditor` takes `value`, `onChange` and optional `disabled`. It is keyed by the
 record (or historical version), never by edit revision. `MediaLibrary` takes
@@ -81,8 +80,9 @@ mount it only when opened. Private selected-image previews use `/blog/media/:id`
 
 Site settings opens with **Homepage gallery**. Featured photograph sets the
 opening. Expand **Arrange colour photographs** or **Arrange monochrome
-photographs** to review thumbnails and reorder each list independently. A photo
-in both lists appears only in All frames. **Index previews** uses the existing
+photographs** to review thumbnails and reorder each list independently.
+Photographs in both lists or neither follow the two edits in the gallery.
+**Index previews** uses the existing
 homepage slots. Previous homepage colours remain editable for compatibility.
 **Films programme** uses the existing video page fields. Saving a draft does
 not change the live selections.
@@ -127,7 +127,7 @@ app: real label activation, native select arrows, same-turn form submissions,
 stable pending geometry, rejected metadata retention and the newsletter note.
 The same fixture exercises last/middle native photo removal with Enter/Space,
 focus elsewhere, once-only preview revocation and zero removal requests or file
-chooser openings. The queue DOM suite additionally mocks the local transfer
-adapter to check native labels/values and existing busy/publication/retry guards.
+chooser openings. The queue tests mock file transfers to check labels, values
+and which actions remain available during upload, publication and retry.
 It shares the existing disposable Auth/PGlite lifecycle; no persistent service,
 storage transfer or newsletter delivery is required.
