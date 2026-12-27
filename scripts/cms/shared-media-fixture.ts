@@ -193,6 +193,10 @@ export async function verifySharedMedia(page: Page, fixture: Awaited<ReturnType<
     await page.goto(`/cms/project-preview?collection=${kind}&id=${projectId}`);
     await click("Load private preview");
     await page.waitForFunction(() => Boolean(document.querySelector("video")?.videoWidth));
+    const play = page.getByRole("button", { name: "Play video: Shared video", exact: true });
+    assert.ok(await play.evaluate(button => button.checkVisibility({ opacityProperty: true })), `${kind} preview must show Play without a poster`);
+    await play.click();
+    await page.waitForFunction(() => (document.querySelector("video")?.currentTime ?? 0) > 0.2);
     const published = await run(kind, { action: "publish", id: projectId, revision: saved.editRevision, data: {} });
     await page.goto(`/${route}/${published.slug}`);
     await page.waitForFunction(() => Boolean(document.querySelector("video")?.videoWidth));

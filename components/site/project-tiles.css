@@ -38,7 +38,7 @@
 .project-watch-overlay span::before { content:""; border-block: .29em solid transparent; border-left: .44em solid currentColor; }
 @media (scripting: enabled) {
   .project-screening:has(.project-watch-overlay):not(:has(.film-status)) .film-transport { display: none; }
-  .project-screening[data-started="false"]:not(:has(.film-status)) .film-player:has(video:not([poster])) { opacity: 0; }
+  .project-screening:has(.project-watch-overlay):not(:has(.film-status)) .film-player:has(video:not([poster])) { opacity: 0; }
 }
 @media (scripting: none) {
   .project-spread .project-watch-overlay { display: none; }

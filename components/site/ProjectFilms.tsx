@@ -47,7 +47,6 @@ function Screening({ project, children }: { project: PublicProject; children: Re
       <div
         className="project-screening"
         data-tile="film-screen"
-        data-started={started}
         ref={screen}
         onPlay={() => setStarted(true)}
       >
