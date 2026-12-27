@@ -34,13 +34,15 @@ export async function verifyGalleryControls(browser) {
     external: ["/portfolio/*"],
     define: { "process.env.NODE_ENV": '"production"', "process.env": "{}", "import.meta.url": '"https://gallery.invalid/"' },
   });
-  for (const scenario of ["fade", "reduce", "supersede", "unavailable", "step", "variant"]) {
+  for (const scenario of ["fade", "reduce", "supersede", "failed-pick", "unavailable", "step", "late-failure", "variant"]) {
     const reducedMotion = scenario === "fade" ? "no-preference" : "reduce";
     const page = await browser.newPage({ viewport: { width: 900, height: 650 }, reducedMotion, hasTouch: true });
     page.setDefaultTimeout(6000);
     const preview = Promise.withResolvers(), full = Promise.withResolvers();
     const neighbour = Promise.withResolvers();
-    const fails = ["unavailable", "step", "variant"].includes(scenario);
+    const stepping = scenario === "step" || scenario === "late-failure";
+    const secondPick = scenario === "supersede" || scenario === "failed-pick";
+    const fails = stepping || scenario === "failed-pick" || scenario === "unavailable" || scenario === "variant";
     const errors = [];
     let fullRequests = 0;
     page.on("pageerror", error => errors.push(error.message));
@@ -110,7 +112,7 @@ export async function verifyGalleryControls(browser) {
         await page.setViewportSize({ width: 900, height: 650 });
         await page.waitForFunction(() => document.querySelector(".plate").width === 900);
       }
-      if (scenario === "supersede") await page.touchscreen.tap(450, 325);
+      if (secondPick) await page.touchscreen.tap(450, 325);
       else await page.mouse.click(450, 325);
       await page.waitForFunction(() => document.querySelector(".gallery-stepper span").textContent.trim().startsWith("3"));
       await page.waitForFunction(() => {
@@ -132,13 +134,16 @@ export async function verifyGalleryControls(browser) {
         const cue = document.querySelector(".colour-cue");
         return !cue.hidden && (cue.querySelector(".cue-line") ?? cue).textContent === text;
       }, text);
-      if (!fails && scenario !== "supersede") {
+      if (!fails && !secondPick) {
         await page.mouse.move(457, 325);
         await waitForCue("Blue");
       }
-      if (scenario === "step") await page.keyboard.press("ArrowRight");
+      if (stepping) await page.keyboard.press("ArrowRight");
+      if (scenario === "late-failure") {
+        await page.waitForFunction(() => document.querySelector(".sheet-toggle").innerText.startsWith("4"));
+      }
       if (scenario === "variant") await page.keyboard.press("v");
-      if (scenario === "supersede") {
+      if (secondPick) {
         await page.touchscreen.tap(450, 325);
         await page.waitForFunction(() => document.querySelector(".gallery-stepper span").textContent.trim().startsWith("2"));
         await waitForColour(0);
@@ -156,9 +161,22 @@ export async function verifyGalleryControls(browser) {
         });
         neighbour.resolve();
         await page.waitForFunction(() => document.querySelector(".sheet-toggle").innerText.startsWith("4"));
+      }
+      if (secondPick) {
+        await page.waitForFunction(() => document.querySelector(".gallery-print").complete);
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+        await waitForColour(0);
+      }
+      if (stepping || secondPick) {
         assert.equal(await page.getByRole("alert").count(), 0);
         await page.keyboard.press("Backspace");
-        await page.waitForFunction(() => document.querySelector(".sheet-toggle").innerText.startsWith("1"));
+        const expected = fails ? "1" : "3";
+        await page.waitForFunction(number => document.querySelector(".sheet-toggle").innerText.startsWith(number) ||
+          document.querySelector("[role=alert]"), expected);
+        assert.equal((await page.locator(".sheet-toggle").innerText()).replace(/\s/g, ""), `${expected}/5`,
+          `${scenario}: Backspace should return to the last available print`);
+        assert.equal(await page.getByRole("alert").count(), 0);
+        await waitForColour(fails ? 0 : 1);
       } else if (fails) {
         await page.getByRole("alert").waitFor();
         await page.waitForFunction(() => document.querySelector(".gallery-stepper span").textContent.trim().startsWith("1"));
@@ -168,10 +186,6 @@ export async function verifyGalleryControls(browser) {
           assert.equal(new URL(page.url()).searchParams.get("variant"), "A");
           assert.equal(await page.locator(".gallery").getAttribute("data-variant"), "A");
         }
-      } else if (scenario === "supersede") {
-        await page.waitForFunction(() => document.querySelector(".gallery-print").complete);
-        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-        await waitForColour(0);
       } else {
         await waitForColour(1);
         await page.locator('.touch-field[data-sample="rgb(0,255,0)"]').waitFor();
