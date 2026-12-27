@@ -48,6 +48,9 @@
 .cms-studio .cms-studio-thumb > img { width: 100%; height: 100%; object-fit: contain; }
 .cms-studio .cms-studio-array-row { display: grid; gap: 1rem; padding-block: 1rem; border-bottom: 1px solid var(--cms-rule); }
 .cms-studio .cms-studio-photo-choices { display: grid; gap: 1.5rem; }
+.cms-studio .cms-gallery-item { min-width: min(100%, 6rem); }
+.cms-studio .cms-gallery .cms-thumbnail { min-height: 4.5rem; max-height: 12rem; }
+.cms-studio .cms-studio-photo-choices .cms-gallery-caption { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .cms-studio .cms-studio-colour { display: grid; grid-template-columns: minmax(0, 1fr) 3rem; gap: .375rem .75rem; align-items: end; }
 .cms-studio .cms-studio-colour > input[type="color"] { width: 3rem; height: 2.75rem; padding: .25rem; border: 1px solid var(--cms-ink); border-radius: 0; background: var(--cms-canvas); cursor: pointer; }
 .cms-studio .cms-studio-colour > small { grid-column: 1 / -1; }

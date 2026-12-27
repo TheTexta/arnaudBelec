@@ -27,7 +27,7 @@ const { default: AdminPanel } = await import("@/app/admin/admin-panel");
 const { SiteAdminProvider } = await import("@/app/admin/admin-access");
 hooks.deregister();
 
-async function setup(t: TestContext) {
+async function setup(t: TestContext, onPublished?: () => void) {
   const window = new Window({ url: "http://localhost/cms/photographs" });
   const env = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean; __queueTestAdapter?: PhotographUploadAdapter };
   const previous = { window: globalThis.window, document: globalThis.document, HTMLElement: globalThis.HTMLElement, self: globalThis.self, FormData: globalThis.FormData, fetch: globalThis.fetch };
@@ -63,7 +63,7 @@ async function setup(t: TestContext) {
     Object.assign(globalThis, previous); env.IS_REACT_ACT_ENVIRONMENT = oldAct; env.__queueTestAdapter = oldAdapter;
     await window.happyDOM.close();
   });
-  await act(async () => { root.render(<SiteAdminProvider value={access}><AdminPanel /></SiteAdminProvider>); });
+  await act(async () => { root.render(<SiteAdminProvider value={access}><AdminPanel onPublished={onPublished} /></SiteAdminProvider>); });
   const picker = target.querySelector('input[type="file"]')! as unknown as HTMLInputElement;
   picker.addEventListener("click", () => { chooserClicks++; });
   const add = async (names: string[]) => act(async () => {
@@ -127,7 +127,8 @@ test("native removal and later queue updates do not steal focus from another sur
 });
 
 test("native queue labels, values and busy/published guards survive a synthetic failed publication and same-ticket retry", async t => {
-  const f = await setup(t);
+  let refreshes = 0;
+  const f = await setup(t, () => { refreshes++; });
   await f.add(["retry.png"]);
   const row = f.rows()[0];
   const fields = [...row.querySelectorAll(".blog-field")];
@@ -161,10 +162,12 @@ test("native queue labels, values and busy/published guards survive a synthetic 
   assert.equal(row.querySelector("button"), null, "Remove is absent while uploading");
   for (const node of [title, date, alt, order]) assert.equal(node.disabled, true);
   await act(async () => { release(f.sample); });
+  assert.equal(refreshes, 0);
   assert.equal(upload.textContent?.trim(), "Retry remaining uploads"); assert.equal(upload.disabled, false);
   assert.match(row.textContent ?? "", /Synthetic publication response lost/);
   for (const node of [title, date, alt, order]) assert.equal(node.disabled, false);
   await act(async () => { upload.click(); });
+  assert.equal(refreshes, 1);
   assert.equal(f.requests.filter(call => call.path.endsWith("/prepare")).length, 1);
   assert.deepEqual(tickets, ["synthetic-ticket", "synthetic-ticket"]);
   assert.equal(row.querySelector("button"), null, "Published rows cannot be removed");

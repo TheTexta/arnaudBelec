@@ -34,6 +34,90 @@ export async function verifyLoginControls(page: Page, email: string) {
   } finally { release(); await page.unroute(path); }
 }
 
+export async function verifyLibraries(page: Page, { photoId, otherPhotoId, mediaId, otherMediaId }: {
+  photoId: string; otherPhotoId: string; mediaId: string; otherMediaId: string;
+}) {
+  const { default: sharp } = await import("sharp");
+  const portrait = await sharp({ create: { width: 480, height: 720, channels: 3, background: "#936b57" } }).jpeg().toBuffer();
+  const landscape = await sharp({ create: { width: 1440, height: 810, channels: 3, background: "#476270" } }).jpeg().toBuffer();
+  const original = (id: string) => `https://media.dextery.dev/arnaudbelec/uploads/${id}.jpg`;
+  const publicImage = (url: URL) => url.pathname === "/_next/image" &&
+    [photoId, otherPhotoId].some(id => url.searchParams.get("url") === original(id));
+  const privateImage = (url: URL) => [mediaId, otherMediaId].some(id => url.pathname === `/blog/media/${id}`);
+  const viewport = page.viewportSize();
+  await page.route(publicImage, route => route.fulfill({ contentType: "image/jpeg", body: portrait }));
+  await page.route(privateImage, async route => {
+    const response = await route.fetch({ maxRedirects: 0 });
+    if (response.status() !== 307) return route.fulfill({ response });
+    const destination = new URL(response.headers().location);
+    assert.equal(destination.hostname, `${"a".repeat(32)}.r2.cloudflarestorage.com`);
+    const file = route.request().url().endsWith(`/${mediaId}`) ? `${mediaId}/fixture.jpg` : `${otherMediaId}/second.jpg`;
+    assert.equal(destination.pathname, `/arnaudbelec-staging/journal-native/${file}`);
+    return route.fulfill({ contentType: "image/jpeg", body: landscape });
+  });
+  const preview = async (container: Locator, source: string, width: number) => {
+    const image = container.locator("img");
+    await image.scrollIntoViewIfNeeded();
+    const result = await image.evaluate(async (node: HTMLImageElement) => {
+      await node.decode();
+      const url = new URL(node.currentSrc);
+      return {
+        source: url.searchParams.get("url") ?? url.pathname, width: node.naturalWidth,
+        visible: node.width > 0 && node.height > 0, fits: document.documentElement.scrollWidth <= innerWidth,
+      };
+    });
+    assert.deepEqual(result, { source, width, visible: true, fits: true });
+  };
+  try {
+    const failed = page.waitForResponse(response => response.url().endsWith("/api/cms/photographs"));
+    await page.goto("/cms/photographs");
+    assert.equal((await failed).status(), 503);
+    await page.getByRole("button", { name: "Retry photographs" }).click();
+    await page.getByRole("link", { name: /West window/ }).waitFor();
+    await verifyPhotographQueueControls(page);
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 820 });
+      await page.goto("/cms/photographs");
+      const link = page.getByRole("link", { name: /West window/ });
+      await link.waitFor();
+      const target = await link.getAttribute("href");
+      assert.ok(target);
+      assert.equal(new URL(target, page.url()).searchParams.get("photo"), photoId);
+      const otherLink = page.getByRole("link", { name: /East door/ });
+      await preview(link, original(photoId), 480);
+      await preview(otherLink, original(otherPhotoId), 480);
+      const search = page.getByRole("searchbox", { name: "Find a photograph" });
+      await search.fill("missing");
+      await link.waitFor({ state: "hidden" });
+      await search.fill("window");
+      await link.waitFor();
+      assert.equal(await otherLink.count(), 0);
+      await page.goto("/cms/collections/media");
+      const inspect = page.getByRole("button", { name: /Inspect file fixture\.jpg.*Demo photo/ });
+      await inspect.waitFor();
+      assert.equal(await page.getByRole("button", { name: /Inspect file/ }).count(), 12);
+      await preview(inspect, `/blog/media/${mediaId}`, 1440);
+      await preview(page.getByRole("button", { name: /Inspect file second\.jpg/ }), `/blog/media/${otherMediaId}`, 1440);
+      const captions = page.getByText(/^final-interview-.*\.mp3$/);
+      assert.equal(await captions.count(), 10);
+      assert.ok(await captions.evaluateAll(nodes => nodes.every(node => node.scrollHeight <= node.clientHeight && node.scrollWidth <= node.clientWidth)));
+      const pages = page.getByRole("navigation", { name: "Media pages" });
+      await pages.getByRole("button", { name: "Next" }).click();
+      await pages.getByText("Page 2").waitFor();
+      assert.equal(await captions.count(), 1);
+      await pages.getByRole("button", { name: "Previous" }).click();
+      await inspect.press("Enter");
+      const detail = page.getByRole("region", { name: "Media item" });
+      await detail.getByRole("heading", { name: "fixture.jpg", exact: true }).waitFor();
+      await preview(detail, `/blog/media/${mediaId}`, 1440);
+    }
+  } finally {
+    await page.unroute(publicImage);
+    await page.unroute(privateImage);
+    if (viewport) await page.setViewportSize(viewport);
+  }
+}
+
 export async function verifyMediaControls(page: Page, id: string) {
   await page.goto("/cms/collections/media");
   const search = page.getByRole("searchbox", { name: "Find a file", exact: true });
@@ -47,7 +131,7 @@ export async function verifyMediaControls(page: Page, id: string) {
   const filter = page.getByRole("combobox", { name: "File type", exact: true });
   assert.equal(await filter.locator("..").getAttribute("class"), "cms-select");
   assert.equal(await filter.locator("..").locator("svg").count(), 1);
-  await page.getByRole("button", { name: /Inspect file/ }).first().click();
+  await page.getByRole("button", { name: /Inspect file fixture\.jpg/ }).click();
   const caption = page.getByRole("textbox", { name: "Caption", exact: true });
   await caption.fill("Synthetic guarded caption");
   const button = page.getByRole("button", { name: "Save description and caption", exact: true });
@@ -190,7 +274,7 @@ export async function verifyFilmArchive(page: Page, touch: boolean) {
   await focused(still(2));
 }
 
-export async function verifyPhotographQueueControls(page: Page) {
+async function verifyPhotographQueueControls(page: Page) {
   const viewport = page.viewportSize();
   const { default: sharp } = await import("sharp");
   const buffer = await sharp({ create: { width: 12, height: 9, channels: 3, background: "#999999" } }).png().toBuffer();
@@ -204,6 +288,7 @@ export async function verifyPhotographQueueControls(page: Page) {
       await page.goto("/cms/photographs");
       const picker = page.getByLabel("Add photos", { exact: true });
       await picker.waitFor();
+      await page.getByRole("link", { name: /West window/ }).waitFor();
       await page.evaluate(`(() => {
         window.__queueRevocations = [];
         URL.revokeObjectURL = new Proxy(URL.revokeObjectURL, {

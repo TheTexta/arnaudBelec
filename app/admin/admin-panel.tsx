@@ -13,7 +13,7 @@ type UploadEntry = PhotographUpload & {
 
 const MAXIMUM_UPLOAD_BYTES = 500 * 1024 * 1024;
 
-export default function AdminPanel() {
+export default function AdminPanel({ onPublished }: { onPublished?: () => void }) {
   const { userId, email: adminEmail, request: adminRequest, confirmNavigation } = useSiteAdmin();
   const [message, setMessage] = useState("");
   const [uploadBusy, setUploadBusy] = useState(false);
@@ -111,7 +111,8 @@ export default function AdminPanel() {
     setUploadBusy(true);
     setMessage("");
     try {
-      await uploads.submit(entries);
+      const published = await uploads.submit(entries);
+      if (published) onPublished?.();
     } finally {
       uploadBusyRef.current = false;
       setUploadBusy(false);

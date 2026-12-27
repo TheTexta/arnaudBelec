@@ -111,19 +111,23 @@ export function createPhotographUploadController({ userId, request, update, adap
   return {
     cancel() { active?.abort(); },
     async submit(entries: readonly PhotographUpload[]) {
-      if (active) return;
+      if (active) return false;
       const controller = new AbortController();
       active = controller;
+      let published = false;
       try {
         for (const entry of entries) {
           if (controller.signal.aborted) break;
           if (entry.status === "published") continue;
-          try { await uploadOne(entry, controller.signal); }
-          catch (error) {
+          try {
+            await uploadOne(entry, controller.signal);
+            published = true;
+          } catch (error) {
             if (controller.signal.aborted) break;
             update(entry.id, { status: "error", error: error instanceof Error ? error.message : "Photo upload failed. Try again." });
           }
         }
+        return published;
       } finally {
         active = null;
       }
