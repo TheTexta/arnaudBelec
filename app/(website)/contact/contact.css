@@ -1,0 +1,50 @@
+.ab-contact .editorial-spread > img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ab-contact .editorial-paper { display: flex; flex-direction: column; }
+.contact-information {
+  margin-block: auto;
+  padding: 20px 5.95cqi 36px;
+  font-size: clamp(15px, 3.83cqi, 21px);
+  letter-spacing: -.025em;
+}
+.contact-information h1 {
+  width: fit-content;
+  font: 400 min(15.32cqi, 85px)/1.69 "La Belle Aurore", cursive;
+  transform: rotate(-2.5deg);
+  letter-spacing: normal;
+}
+.contact-information address {
+  margin-top: clamp(18px, 4dvh, 48px);
+  font-style: normal;
+}
+.contact-information address a {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  gap: .24em;
+  min-height: 48px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 65%, transparent);
+  font-size: min(5.8cqi, 34px);
+  line-height: 1.3;
+  letter-spacing: -.035em;
+  user-select: text;
+}
+.contact-information address a:hover { text-decoration: none; border-color: currentColor; }
+.contact-information address a::after { content: "↗"; font-size: .7em; }
+.contact-information button, .contact-information nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  margin-right: 1em;
+}
+.contact-information button:hover { text-decoration: underline; text-underline-offset: .2em; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) {
+  .contact-information { padding: 12px max(20px, 5vw) 16px; font-size: 15px; line-height: 20px; }
+  .contact-information h1 { font-size: min(11cqi, 64px); line-height: 1.65; }
+  .contact-information address { margin-top: 16px; }
+  .contact-information address a { font-size: min(5.13cqi, 30px); }
+  .contact-information button, .contact-information nav a { font-size: 14px; }
+}

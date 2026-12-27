@@ -2,13 +2,13 @@
 
 ## Status and ownership
 
-**Portfolio intake (2026-11-06):** eight new public photographs were imported
-through the still-deployed Supabase upload provider and legacy seven-colour/96px
-analyser. The catalogue now has 16 photographs: the prior eight deliver from R2,
-and the new eight from Supabase. No provider flag, existing palette, original or
-MMCQ migration changed. Another 19 project images used verified private native
-Media in `arnaudbelec-staging/journal-native/`; they are attached to private drafts,
-not public promotions. No video master was uploaded. See
+On 2026-11-06 the import added eight public photographs using Supabase
+uploads and the legacy 96px analyser with seven colours. At that point R2
+served the first eight photographs and Supabase served the new eight.
+The import left provider flags, existing palettes, originals and MMCQ migrations
+unchanged. Another 19 verified project images in
+`arnaudbelec-staging/journal-native/` belonged to private drafts.
+That import included no video masters. See
 [`portfolio-intake-20261106.md`](portfolio-intake-20261106.md).
 
 **Palette-only source update (2026-11-05; not deployed):** the MMCQ adaptation and
@@ -30,7 +30,7 @@ Application, site SQL, CORS and migration tooling belong in this repository.
 The shared `dextery-assets` Worker belongs in `../dextery-infrastructure`.
 Never publish from historical bur1alrites Worker configuration.
 
-### Journal upload activation — 2026-10-31
+### Journal uploads, 2026-10-31
 
 The owner approved enabling journal media uploads, leaving new photograph uploads
 on Supabase. Staging CORS now permits PUT, GET and HEAD from the exact production
@@ -55,7 +55,7 @@ was published or deleted. This does not prove the journal's published-bucket wri
 path, public publish/unpublish flow, or worst-case timing. Photograph R2 uploads
 and their separate 500 MiB acceptance gate remain deferred.
 
-### Rollout checkpoint — 2026-10-15 UTC
+### Rollout checkpoint, 2026-10-15 UTC
 
 - Created empty Standard/ENAM buckets `arnaudbelec` and `arnaudbelec-staging`.
   Verified both have r2.dev disabled, no custom domains and no objects.
@@ -161,7 +161,7 @@ video/audio/blog/transcoding workflows are outside this photograph migration.
    For local testing add exact `http://localhost:3000` only if needed; list
    approved preview origins explicitly. No wildcard Vercel origins. Requests
    upload directly to the R2 S3 endpoint, not the delivery custom domains.
-   API signing and auth—not CORS—provide authorization.
+   Signed API requests and authentication control access. CORS alone cannot.
 4. Review/apply `deploy/r2/staging-lifecycle.json` (S3 lifecycle format), merging
    deliberately with existing rules: incomplete multipart uploads abort after
    seven days. Do not expire completed staging objects automatically until a

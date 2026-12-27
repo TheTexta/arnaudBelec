@@ -246,7 +246,7 @@ export default function RichEditor({ value, onChange, disabled = false }: RichEd
       text: { bold: "rich-editor-bold", italic: "rich-editor-italic", underline: "rich-editor-underline", strikethrough: "rich-editor-strike", underlineStrikethrough: "rich-editor-underline-strike", code: "rich-editor-code", subscript: "rich-editor-sub", superscript: "rich-editor-super" },
     },
   }));
-  if (initial.problem || failed) return <ProtectedDocument value={initial.value} problem={initial.problem ?? "The editor encountered content it could not preserve safely. Editing is disabled."} />;
+  if (initial.problem || failed) return <ProtectedDocument value={initial.value} problem={initial.problem ?? "Editing is disabled because saving could remove some content."} />;
   return <EditorBoundary value={initial.value}>
     <LexicalComposer initialConfig={config}>
       <div className="rich-editor" aria-disabled={disabled || undefined}>

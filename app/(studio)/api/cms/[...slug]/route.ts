@@ -1,3 +1,4 @@
+import { localPreviewMedia, previewEnabled } from "@/lib/site/local-preview";
 import { AdminRequestError, readAdminJson } from "@/lib/admin/server";
 import { adaptiveReview } from "@/lib/cms/adaptive-review";
 import { documentId, parseCommand, uuid } from "@/lib/cms/commands";
@@ -16,6 +17,10 @@ const headers = { "Cache-Control": "private, no-store", Vary: "Cookie, Authoriza
 const missing = () => new Response(null, { status: 404, headers });
 
 async function route(request: Request, context: Context) {
+  if (previewEnabled()) {
+    const media = await localPreviewMedia(request, (await context.params).slug);
+    if (media) return media;
+  }
   if (!cmsEnabled()) return missing();
   const { slug } = await context.params;
   const [section, name, item] = slug;

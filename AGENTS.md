@@ -8,103 +8,37 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-# Project
+# Arnaud Belec
 
-This repository contains Arnaud Belec's portfolio site.
+## Design decisions
 
-The application uses:
+Use the current section of `DESIGN.md` for the affected area. Keep the gallery,
+Journal and administration distinct. Research public examples only for a new
+direction or on request. Keep private work out of searches. Link what you
+inspected, explain what fits and what conflicts, and flag unavailable sources.
+Compare options in writing, recommend one and wait for the owner's choice.
+Prototype only that choice.
 
-* Next.js App Router
-* React
-* TypeScript
-* Tailwind CSS v4
-* Motion
-* Supabase for photograph metadata and storage
-* Vercel for frontend hosting
+## Production
 
-The Supabase backend is self-hosted through Coolify.
+Keep frontend work local. Only for necessary backend work, check Tailscale
+before `ssh dextery@gmkserver.tail077753.ts.net` and obtain any required access.
+Treat Coolify and Supabase as live. Destructive actions, network changes and
+changes to unrelated services require explicit authorization.
 
-## Research for new visual directions
+Keep secrets out of the repository. Keep privileged credentials server-side,
+including under aliases. Preserve the `arnaudbelec` bucket and Arnaud's tables
+across storage, import and schema changes unless explicitly asked otherwise.
+Record schema changes in repository migrations wherever practical.
 
-When the brief calls for a new visual direction here, research relevant public
-examples automatically before recommending options. Skip external research for
-routine fixes, approved designs and extensions of established patterns unless
-requested. Keep private material and unreleased client details out of searches.
+## Validation
 
-Identify the surface first. For photographs, study how colour, transitions and
-spatial composition guide attention between works. For the Journal, study the
-rhythm of long-form photography and writing. DESIGN.md covers the Journal and
-administration. Keep those conventions scoped to their own surfaces.
+For application changes run `npm run lint` and `npm run typecheck`. Also run
+`npm run build` for changes that could affect builds, routing, server/client
+boundaries, environment, configuration or deployment. See `docs/local-validation.md`
+for offline checks.
+Fix regressions you introduce. Leave unrelated warnings alone.
 
-Link the examples you actually inspected. Explain which design decision each
-informs and what would conflict with this site's identity. If browsing is
-unavailable, say so and distinguish existing references from new research.
-Give a short written comparison with a recommendation. Wait for my choice
-before prototyping only the selected direction.
-
-## Backend / Server Access
-
-The backend server is reachable over Tailscale using the MagicDNS hostname:
-
-`gmkserver.tail077753.ts.net`
-
-SSH using:
-
-```bash
-ssh dextery@gmkserver.tail077753.ts.net
-```
-
-SSH may require authentication or approval from the human developer.
-
-Only access the server when the task actually requires inspecting or modifying server-side infrastructure, Coolify, Supabase, storage, networking, or other backend services. Do not SSH into the server for ordinary frontend changes that can be completed from the repository.
-
-Never store SSH credentials, API keys, service-role keys, access tokens, or other secrets in the repository.
-
-Treat the server and its Supabase instance as production infrastructure. Do not perform destructive operations such as deleting production data, resetting databases, deleting storage buckets, recreating services, removing volumes, changing networking, or modifying unrelated Coolify services unless the human developer explicitly requests it.
-
-Database schema changes should be represented by migrations in the repository rather than being made only through the live database whenever practical.
-
-## Supabase
-
-The project's Supabase instance and photograph-storage architecture are documented in `readme.md`.
-
-Keep privileged Supabase credentials server-side. In particular, never expose `SUPABASE_SERVICE_ROLE_KEY` through a `NEXT_PUBLIC_*` environment variable or commit it to the repository.
-
-When modifying photograph storage, database schemas, import tooling, or Supabase configuration, preserve compatibility with the existing `arnaudbelec` storage bucket and Arnaud-specific database tables unless the task explicitly requires changing them.
-
-## Development
-
-Use the existing project scripts where applicable:
-
-```bash
-npm run dev
-npm run lint
-npm run typecheck
-npm run build
-```
-
-Before considering a code change complete, run the relevant validation commands. For normal application changes, run at least:
-
-```bash
-npm run lint
-npm run typecheck
-```
-
-Run `npm run build` when the change could affect production builds, routing, server/client boundaries, Next.js configuration, environment handling, or deployment behavior.
-
-Fix issues introduced by your changes. Do not make unrelated refactors solely to clean up pre-existing warnings or errors unless requested.
-
-## Documentation
-
-Update `readme.md` in the same change whenever a feature or modification changes:
-
-* application behavior that developers need to understand
-* setup or development instructions
-* environment variables
-* storage or database architecture
-* import/admin workflows
-* deployment or infrastructure configuration
-
-Do not add README changes for trivial internal implementation changes that do not affect how the project is understood, configured, operated, or used.
-
-Keep documentation consistent with the actual implementation.
+Update `readme.md` with changes to developer-facing behavior, setup, environment,
+storage, database, import or admin workflows, deployment or infrastructure.
+Skip internal changes that leave those unchanged.

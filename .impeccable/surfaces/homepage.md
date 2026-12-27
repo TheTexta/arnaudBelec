@@ -5,27 +5,30 @@ primary_target: "components/site/HomeEntrance.tsx"
 related_targets: ["components/site/HomePreview.tsx", "components/site/site.css", "components/site-effects/HomeFluid.tsx", "lib/site/homepage.ts", "lib/visual/fluid-renderer.ts", "lib/cms/homepage.ts"]
 ---
 
-# Homepage — Experience
+# November homepage
+
+The [December portfolio](../../readme.md#reviewing-and-editing-the-portfolio)
+replaced this layout with the photographic gallery.
 
 ## Direction contract
 
-**THESIS:** Four differently sized image-links form a compact, irregular scene over real cursor-driven fluid, not a hero photograph beside a route index or a uniform card grid.
+**THESIS:** Arrange four image links of different sizes over a fluid background that follows the pointer.
 
-**OWN-WORLD:** User-pinned Pavel Dobryakov fluid simulation and nepobabies image-link composition. Saturated pink and yellow dominate; pastel blue fills the gaps. Retain the owner's currently installed P22 Cezanne Pro face and sharp original imagery. Labels stay legible on solid palette-backed grounds. Payload owns images and the three palette roles.
+**OWN-WORLD:** Use Pavel Dobryakov's fluid simulation and the nepobabies reference for image placement. Mix pink and yellow over pastel blue. Keep the original photographs sharp and set P22 Cezanne Pro labels on solid backgrounds. Edit images and all three colours in Payload.
 
-**STORY:** Explore Photography, Journal, Video and Fashion through editor-selected images. All four section destinations remain present with or without an image. Only published settings affect the public surface.
+**STORY:** Keep links to Photography, Journal, Video and Fashion even when an image is missing. Visitors see only published settings.
 
 **FIRST VIEWPORT:** Name upper-left, largest photograph left-centre, small Journal near centre, tall Fashion upper-right, wide Video lower-right. Images stay still as the pointer stirs pigment behind them. Desktop is approximately one viewport; mobile scrolls through staggered sizes. Existing contact and opt-in sound remain below.
 
-**FORM:** Explicitly approved compact collage; code-led continuation of the existing public expansion. `seed: none (user-pinned)`.
+**FORM:** Arnaud chose the compact collage. `seed: none (user-pinned)`.
 
-**FINISH:** unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
+**FINISH:** Review the homepage, record the result, update `DESIGN.md` and document the source of each image shipped with the site.
 
 ## Boundaries
 
 Homepage only; photograph, Journal, video/fashion interiors and native CMS theme stay independent. Additive CMS migration only; no production migration, deployment or publication authorization. No new shipping rasters: images are existing catalogue or verified native Media references. Reduced motion and WebGL failure retain a static composition. No autoplay, touch-scroll interception or cursor replacement.
 
-## Implemented record — 2026-11-05
+## Implementation, 2026-11-05
 
 - Four independent slots preserve Photography `/photos`, Journal `/blog`, Video
   `/video` and Fashion `/fashion` links. Each supports text-only, published
@@ -54,10 +57,9 @@ Homepage only; photograph, Journal, video/fashion interiors and native CMS theme
   public access. Existing field/grant/identity boundaries remain intact. The
   additive migration is prepared; production has not been changed.
 
-## Finish and evidence scope
+## Local review
 
-Independent finish review: **ship for supplied synthetic captures plus source**;
-no visual/source blocking fixes. Authoritative local captures:
+The independent reviewer cleared the source and these local screenshots:
 `.local/homepage-browser/home-1440.png`, `home-1280.png`, `home-390.png`,
 `cursor-1440.png` and `payload-homepage.png` (all under the same directory).
 Native Payload autosave, image picking and Publish were exercised in a synthetic
@@ -75,21 +77,15 @@ fixture build resolved transient dev-bundle errors,
 `syntheticOnly: true`, `productionWrites: false`. Coverage includes layout,
 focus/navigation at 390/1280/1440px; context loss/restoration; reduced-motion and
 no-WebGL fallback; native Payload private autosave, thumbnail selection and Publish
-with public palette updates; empty and image-error links. This is synthetic
-homepage verification, not full-site regression or real-content acceptance. The
-repeated broader existing browser suite still aborts at
-`/blog/synthetic-journal-study`; that regression verification remains unresolved,
-not passed. Independent finish
-disposition above remains scoped to the supplied snapshots and source.
+with public palette updates; empty and image-error links. The tests used
+synthetic content. The wider browser suite stopped again at
+`/blog/synthetic-journal-study`, leaving the full regression check unresolved.
 
-Exact-route scope: the entrance styling and fluid belong only to `/`, not unknown
-routes that reuse the legacy `home` fallback preset. `SiteShell` adds
-`site-shell--entrance` only to `/`; new homepage CSS targets that class. The final
-targeted browser pass verifies absence on `/photos` and an arbitrary 404, retaining
-the original fallback ink when that shell is present. The independent reviewer
-scored this scope-only correction **resolved**, disposition **ship** for that
-correction; recaptured desktop/mobile composition is unchanged.
+`SiteShell` adds `site-shell--entrance` only on `/`. The last browser check
+confirmed that `/photos` and a 404 page kept the original text colour and
+showed no fluid. The reviewer cleared this fix. New desktop and mobile
+screenshots showed the same homepage layout.
 
-Separate gates: production migration, configuration and deployment approval;
-real owner-selected images and real-content acceptance; existing P22 self-hosted
-web-licence confirmation. No deployment or production publication is claimed.
+At review time the migration, configuration, deployment, owner-selected images
+and P22 web licence still needed approval. See the
+[later rollout](../../docs/full-site-rollout-20261107.md).

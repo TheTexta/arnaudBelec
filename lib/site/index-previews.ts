@@ -38,7 +38,7 @@ export function indexPreviews(
   };
   const previews: IndexPreviews = {
     "/contact": [contactPortrait],
-    "/photos": [],
+    "/": [],
     "/video": [],
     "/fashion": [],
     "/blog": [],

@@ -21,6 +21,10 @@ type YouTubeAPI = { Player: new (element: HTMLElement, options: {
 }) => Player };
 type YouTubeWindow = Window & { YT?: YouTubeAPI };
 
+function isPlaying(state: number) {
+  return state === 1 || state === 3;
+}
+
 let sdkRequest: Promise<YouTubeAPI> | null = null;
 function loadYouTube(): Promise<YouTubeAPI> {
   const host = window as YouTubeWindow;
@@ -77,7 +81,10 @@ function YouTubeSession({ videoId, label, poster, posterAlt }: Props) {
       release();
       if (live) setMuted(true);
     };
-    const registration = registerExternalMedia(silence);
+    const registration = registerExternalMedia(() => {
+      if (audible || (ready && player && isPlaying(player.getPlayerState()))) silence();
+    });
+    const claimSound = () => { audible = true; registration.activate(); };
     const syncSound = () => {
       if (!ready || !player) return;
       const quiet = player.isMuted();
@@ -90,8 +97,8 @@ function YouTubeSession({ videoId, label, poster, posterAlt }: Props) {
       if (forcedMute && !quiet) { player.mute(); return; }
       if (quiet) forcedMute = false;
       setMuted(quiet);
-      const playing = [1, 3].includes(player.getPlayerState());
-      if (!quiet && playing && !audible) { audible = true; registration.activate(); }
+      const playing = isPlaying(player.getPlayerState());
+      if (!quiet && playing && !audible) claimSound();
       else if (quiet || !playing) release();
     };
     const syncVisibility = () => {
@@ -143,8 +150,9 @@ function YouTubeSession({ videoId, label, poster, posterAlt }: Props) {
             },
             onStateChange: (event) => {
               if (!live || request !== generation) return;
-              setPlaying([1, 3].includes(event.data));
-              if ([1, 3].includes(event.data) && !visible()) { silence(); event.target.pauseVideo(); }
+              const playing = isPlaying(event.data);
+              setPlaying(playing);
+              if (playing && !visible()) { silence(); event.target.pauseVideo(); }
               else { if (event.data === 1) setStatus("ready"); syncSound(); }
             },
             onError: fail,
@@ -158,8 +166,7 @@ function YouTubeSession({ videoId, label, poster, posterAlt }: Props) {
       if (enabled) {
         // Claim sound synchronously in the user gesture, never during autoplay.
         forcedMute = false;
-        audible = true;
-        registration.activate();
+        claimSound();
         if (!player.getVolume()) player.setVolume(100);
         player.unMute();
         player.playVideo();
@@ -167,8 +174,11 @@ function YouTubeSession({ videoId, label, poster, posterAlt }: Props) {
       } else silence();
     }, togglePlayback: () => {
       if (!ready || !player || !visible()) return;
-      if ([1, 3].includes(player.getPlayerState())) player.pauseVideo();
-      else player.playVideo();
+      if (isPlaying(player.getPlayerState())) player.pauseVideo();
+      else {
+        if (!forcedMute && !player.isMuted()) claimSound();
+        player.playVideo();
+      }
     } };
     const observer = new IntersectionObserver(([entry]) => {
       const next = entry.isIntersecting && entry.intersectionRatio >= 0.25;
@@ -217,7 +227,7 @@ function YouTubeSession({ videoId, label, poster, posterAlt }: Props) {
     </div>
     <div role="status" className={styles.status}>
       {status === "loading" ? "Loading YouTube player…" : status === "error"
-        ? "This video could not play here. Retry, or watch on YouTube. The video may be private, unavailable or restricted from embedding."
+        ? "This video won't play here. Try again or watch on YouTube."
         : status === "blocked" ? "Autoplay was blocked by your browser. Press play or unmute to start." : ""}
     </div>
   </div>;
@@ -225,7 +235,7 @@ function YouTubeSession({ videoId, label, poster, posterAlt }: Props) {
 
 export function YouTubeVideo(props: Props) {
   const videoId = youtubeVideoId(props.videoId);
-  if (!videoId) return <p role="status">Video unavailable: a valid YouTube video is required.</p>;
+  if (!videoId) return <p role="status">Video unavailable. The YouTube link is invalid.</p>;
   // Error covers use only the existing same-origin CMS endpoint.
   const poster = props.poster?.startsWith("/") && !props.poster.startsWith("//") && !props.poster.includes("\\") ? props.poster : undefined;
   return <YouTubeSession key={`${videoId}:${props.label}:${poster || ""}`} {...props} poster={poster} videoId={videoId} />;

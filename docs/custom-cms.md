@@ -1,54 +1,58 @@
-# Arnaud’s custom CMS
+# Arnaud's custom CMS
 
-`/admin` opens `/cms`. The site runs its own Next.js pages, editor APIs and
-Postgres queries. It consumes the pinned Dexter workspace in `lib/shared-cms`.
-Lexical is a standalone rich-text editor; saved JSON is not converted through
-HTML or plain text. There is no Payload runtime, generated API, editor,
-dependency or build plugin.
+`/admin` opens `/cms`. The site uses the Dexter workspace in `lib/shared-cms`
+with its own Next.js pages, editor APIs and Postgres queries. Lexical reads
+and writes JSON directly. The site no longer depends on Payload.
 
 ## Data and access
 
 - `ARNAUD_CMS_ENABLED=true` enables the workspace. Use the existing restricted
-  `ARNAUD_CMS_DATABASE_URL` through Arnaud’s TLS gateway, never a database owner
+  `ARNAUD_CMS_DATABASE_URL` through Arnaud's TLS gateway, never a database owner
   or migrator login. `ARNAUD_CMS_ORIGIN` is the exact browser origin for writes.
   `ARNAUD_SITE_EXPANSION_ENABLED` controls projects and Site settings.
 - Sign-in uses Supabase Auth and HttpOnly cookies. The server verifies the user
   and Arnaud-specific access on each protected request. The default allowlist,
   `CMS_ACCESS_MODE` and the existing photograph authorization stay independent
   of any old editor identity records. The old editor secret is not needed.
-- `lib/cms/store.ts` reads and writes the same `arnaud_cms` rows in place. The
-  main rows are authoritative for publication. Private edits and historical
-  versions live in the version tables, with their own ordered relationships.
+- `lib/cms/store.ts` reads and writes `arnaud_cms` in place. Main rows determine
+  what visitors see. Version tables store private edits and older versions,
+  each with its own ordered relationships.
   Only the server derives publication dates, revisions and media references.
-  A stale edit must be reviewed against the newer saved revision.
+  If someone saved a newer revision, compare it with your changes before saving.
 - `/api/cms/documents/{posts,videos,fashion-projects,site-settings}` is private,
   including its live and history reads. Publishing and restoring are distinct
-  commands. Restore creates a private draft. Unpublish a live post before
-  permanent deletion; the confirmed title and revision must still match.
-  The post and saved versions are removed together. Media, newsletter delivery
-  keys and receipts survive. First publication alone can enqueue a newsletter,
-  gated by the existing environment and published settings.
+  commands. Restore creates a private draft. To delete a live post, unpublish
+  it and confirm the title. The server checks the title and revision, then
+  deletes the post and saved versions together. It keeps media, newsletter
+  delivery keys and receipts. Only first publication can queue a newsletter,
+  and both server configuration and published settings must allow it.
+
+## Uploads
+
 - Media stays in the private staging bucket with the same keys and verification
   metadata, including large originals. Existing `/api/cms/media/file/<filename>`
-  links check access on each request. No anonymous draft/history grants or
-  persistent caching of redirects. Previously issued signed URLs may still
-  work until their short expiry. Deleting uploaded files is disabled.
-  `ARNAUD_BLOG_UPLOADS_ENABLED` gates new private uploads. Keep the existing
+  links check access on each request. Drafts and history never grant public
+  access. The server does not cache redirects, but signed URLs can work until
+  they expire. File deletion is disabled.
+- `ARNAUD_BLOG_UPLOADS_ENABLED` controls new private uploads. Keep the existing
   staging CORS and R2 credentials scoped to Arnaud.
-  `POST /api/cms/media/prepare` returns a ten-minute non-overwriting PUT and
+- `POST /api/cms/media/prepare` returns a ten-minute PUT that cannot overwrite a file and
   a six-hour receipt bound to the editor and bucket. `POST /api/cms/media/commit`
   verifies the stored bytes and registers the file idempotently. Receipt keys
-  are derived from Arnaud’s server-only R2 secret. Finish outstanding uploads
+  come from Arnaud's server-only R2 secret. Finish outstanding uploads
   before rotating that credential.
 
 ## Verification and cutover
 
-Use `npm ci`, `npm run doctor`, `npm run verify`, `npm run test:e2e:built`.
-For signed-in acceptance run `npx playwright install chromium` if necessary,
-then `npm run test:cms:workspace` against the offline build. The latter runs
-an isolated Next server with synthetic Auth and a disposable PGlite database.
-`npm run cms:db` is the separate persistent loopback fixture. Do not point
-fixtures at real storage or use production credentials in them.
+Keep test fixtures away from real storage and production credentials.
+
+1. Run `npm ci`, then `npm run doctor`.
+2. Run `npm run verify` to test the app and build it offline.
+3. Install Chromium with `npx playwright install chromium` if needed.
+4. Run `npm run test:e2e:built`, then `npm run test:cms:workspace`.
+
+The workspace test starts a separate Next server with synthetic sign-in and
+a disposable PGlite database. `npm run cms:db` starts a persistent local fixture.
 
 The existing database already contains the ten migrations through
 `20261212_130000_media_deletion_intents`. **Do not replay them on production.**

@@ -7,7 +7,9 @@ related_targets: ["app/admin", "components/cms", "app/(payload)"]
 
 # Journal and administration
 
-Scope: `/blog`, journal reading and preview, `/admin/posts`, and `/admin`. Read mode for the journal; Operate for administration. Existing documents, controls, publication, recovery and upload semantics remain intact. Photograph pages are excluded.
+This brief covered `/blog`, article previews, `/admin/posts` and `/admin`.
+It left public photographs, saved work, controls, uploads, publication and
+recovery unchanged. See [the design guide](../../DESIGN.md) for current styles.
 
 ## Direction contract
 
@@ -19,14 +21,14 @@ article-preview canvas, not native administration. Public photograph pages and t
 CMS-disabled photography admin remain unchanged. See the native-admin exception
 in `DESIGN.md` and `components/cms/cms.css` for this narrower source authority.
 
-**THESIS:** Bring Arnaud's old Adobe Portfolio identity into a readable journal and usable administration, not an unrelated cream CMS.
+**THESIS:** Use the colours and typography of Arnaud's Adobe Portfolio for the Journal and its editor.
 
-**OWN-WORLD:** Black ground, warm tan headings drawn from `#c69b69`, pale warm reading text, spare red state accents, geometric Jost titles and Nunito Sans controls. User approved close open-source alternatives to the old site's licensed Futura PT and Proxima Nova; no Adobe font files are copied.
+**OWN-WORLD:** Set tan `#c69b69` headings and pale text on black. Reserve red for errors. Arnaud approved Jost titles and Nunito Sans controls in place of Futura PT and Proxima Nova. Do not copy Adobe fonts.
 
-**STORY:** Visitors find published writing; the author signs in once and switches between Photographs and Journal within one persistent admin. Writing remains private until deliberately published; state and recovery stay more prominent than decoration.
+**STORY:** Arnaud signs in once to switch between Photographs and Journal. Show save status and recovery options. Only published entries appear to visitors.
 
 **FIRST VIEWPORT:** A left-aligned name and right-aligned navigation frame a spacious journal title and list. Administration keeps familiar top navigation, a compact sign-in form or post list, and clearly separated writing/actions. The signature is the old site's tan geometric title against black, repeated consistently across both admin areas.
 
-**FORM:** User-pinned old-site direction; code-led Read/Operate implementation. No concept roll: identity and composition are explicitly constrained by the reference and retained workflows.
+**FORM:** Follow the old site for layout. Keep the existing reading and editing workflows.
 
-**FINISH:** unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.
+**FINISH:** Review the Journal and editor, record the result, update `DESIGN.md` and document the source of each image shipped with the site.

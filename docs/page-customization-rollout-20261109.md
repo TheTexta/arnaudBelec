@@ -1,13 +1,12 @@
-# Page customization rollout — 2026-11-09
+# Page customization rollout, 2026-11-09
 
 ## Authorization and scope
 
-The owner requested **commit + push all local changes**, including the existing
-Adobe intake operators/documentation. Read-only inspection established that Vercel
-automatically deploys production-linked `main`. After being told the new code
-requires an unapplied migration, the owner explicitly instructed: **“no apply the
-database migration then.”** This authorizes the Arnaud-only migration followed by
-the main push and its application deployment, not a deployment guard/config change.
+The owner requested a commit and push of all local changes, including the
+Adobe import tools and documentation. Vercel deployed `main` automatically.
+When told the code needed a migration, the owner said "no apply the
+database migration then." Approval covered the Arnaud migration, then the
+push to `main` and the resulting deployment. Deployment settings stayed unchanged.
 
 No existing content is published, recoloured or converted to YouTube by this
 rollout. Newsletter remains disabled. No Auth session, permission, shared service,

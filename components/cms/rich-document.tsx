@@ -90,7 +90,7 @@ export function prepareRichDocument(value: unknown): RichDocumentInput {
     } else if (node.type === "upload") {
       if (node.relationTo !== "media" || !(typeof node.value === "string" || richRecord(node.value))) problem = "A media insertion has an unsupported structure. Editing is disabled to protect it.";
     } else if (!keys[node.type]) {
-      problem = `Unsupported content type “${node.type}”. Editing is disabled; the original document is unchanged.`;
+      problem = `Unsupported content type "${node.type}". Editing is disabled to protect the original document.`;
     } else if (Object.keys(node).some(key => !keys[String(node.type)].includes(key))) {
       problem = `Unrecognized ${node.type} metadata. Editing is disabled to protect the original document.`;
     }

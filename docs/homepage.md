@@ -4,21 +4,13 @@
 > layout. For current custom Studio fields, gallery selection and Index preview
 > behaviour, see the [portfolio guide](../readme.md#reviewing-and-editing-the-portfolio).
 
-**Full-rollout follow-up:** the owner has now explicitly approved the complete
-checkout deployment and both additive migrations after backup/rehearsal. They are
-now applied and the full site is deployed as `dpl_56SgFgNQeU6qGcru4J9N37QjEVFv`.
-Homepage slots remain text-only defaults until an explicit Site settings publication.
-See
-[`full-site-rollout-20261107.md`](full-site-rollout-20261107.md) for the approval,
-verification and actual production outcome. The local-only boundary below records
-the original implementation stage, not a revocation of that later approval.
-
-## Status and scope
-
-Local application source only. No production migration, publication, storage
-mutation or deployment is authorized by this change. The homepage builds on the
-existing local public site expansion. Photography, Journal, Video/Fashion detail
-pages and the native CMS theme remain independent.
+The first implementation covered the local homepage only. Photography,
+Journal, Video and Fashion details and the CMS kept their own layouts.
+After a backup and rehearsal, the owner approved both migrations and the
+[full rollout](full-site-rollout-20261107.md). Deployment
+`dpl_56SgFgNQeU6qGcru4J9N37QjEVFv` kept the four links text-only until
+the editor published images through Site settings. The approval covered
+that release only.
 
 ## Editing
 

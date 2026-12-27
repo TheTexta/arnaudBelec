@@ -20,7 +20,7 @@ export function Address({ email }: { email: string }) {
   return (
     <address>
       <a href={`mailto:${email}`}>
-        <span ref={address}>{email}</span> ↗
+        <span ref={address}>{email}</span>
       </a>
       <button onClick={copy}>Copy email</button> <span role="status">{message}</span>
     </address>

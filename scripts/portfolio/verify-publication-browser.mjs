@@ -19,13 +19,20 @@ try {
     const page = await context.newPage(); const errors = [];
     page.on("pageerror", e => errors.push(e.name));
     const targets = mode === "drafts" ? plan.drafts.map(d => ({ slug: d.slug, title: d.content.title, path: `${d.collection === "posts" ? "/blog" : d.collection === "videos" ? "/video" : "/fashion"}/${d.slug}`, selector: d.collection === "posts" ? ".journal-article" : ".site-project-detail", images: d.collection === "posts" ? ({ tableaux: 10, "digital-tableaux": 2, "sunday-missile": 3 })[d.slug] : d.slug === "phassion" ? 5 : 3 }))
-      : [ ...Object.keys(Object.groupBy(plan.photos, p => p.group)).map(group => { const p = plan.photos.find(p => p.group === group); return { slug: group, title: p.title, path: `/photos/${encodeURIComponent(p.filename)}`, selector: 'section[aria-label="Photograph and its palette gradients"]', images: 1 }; }) ];
+      : Object.values(Object.groupBy(plan.photos, p => p.group)).map(([p]) => ({
+        slug: p.group, title: p.title, path: `/photos/${encodeURIComponent(p.filename)}`, selector: "main.gallery", images: 1,
+      }));
     try {
       for (const target of targets) {
         const r = await page.goto(cmsOrigin + target.path, { waitUntil: "domcontentloaded", timeout: 120000 }); assert.equal(r.status(), 200);
         const content = page.locator(target.selector).first();
         await content.waitFor();
         if (mode === "drafts") await content.locator("h1").filter({ hasText: target.title }).waitFor();
+        else {
+          assert.equal(new URL(page.url()).pathname, "/");
+          assert.ok(new URL(page.url()).searchParams.get("photo"));
+          await content.locator('[aria-live="polite"]').filter({ hasText: target.title }).waitFor({ state: "attached" });
+        }
         const images = await content.locator("img").evaluateAll(async elements => {
           for (const image of elements) { image.loading = "eager"; await image.decode(); }
           return elements.map(image => ({ loaded: image.complete && image.naturalWidth > 0, alt: image.alt }));
@@ -45,9 +52,10 @@ try {
       }
       if (mode === "photos") {
         const response = await page.goto(`${cmsOrigin}/photos`, { waitUntil: "domcontentloaded", timeout: 120000 }); assert.equal(response.status(), 200);
-        await page.getByText("Showing 94 photographs in All.", { exact: true }).waitFor({ timeout: 60000 });
+        assert.equal(new URL(page.url()).pathname, "/");
+        await page.locator(".gallery-stepper span").filter({ hasText: /\/\s*94$/ }).waitFor({ timeout: 60000 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-        await page.screenshot({ path: join(evidence, `archive-${width}.png`), fullPage: false });
+        await page.screenshot({ path: join(evidence, `gallery-${width}.png`), fullPage: false });
         checks.push({ width, path: "/photos", anonymous: true, catalogueTotal: 94, overflow: false });
       }
       assert.equal(errors.length, 0, "Browser page exceptions occurred.");

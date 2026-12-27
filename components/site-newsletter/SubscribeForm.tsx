@@ -17,20 +17,22 @@ export function SubscribeForm() {
     try {
       const response = await fetch("/api/newsletter/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
       const result = await response.json() as { message?: string; error?: string };
-      if (!response.ok) throw new Error(result.error || "Could not request a confirmation. Please try later.");
+      if (!response.ok) throw new Error(result.error || "Couldn't request a confirmation email. Try again later.");
       setMessage(result.message || "Request received. Check your email for a confirmation link.");
       form.reset();
     } catch (error) {
-      setFailed(true); setMessage(error instanceof Error ? error.message : "Could not request a confirmation. Please try later.");
+      setFailed(true); setMessage(error instanceof Error ? error.message : "Couldn't request a confirmation email. Try again later.");
     } finally { setPending(false); }
   }
   return <section className="site-newsletter" aria-labelledby={`${id}-heading`}>
-    <h2 id={`${id}-heading`}>Journal by email</h2>
-    <p id={`${id}-description`}>New entries, sent occasionally. Confirm by email; unsubscribe at any time.</p>
+    <div data-tile="journal-updates">
+      <h2 id={`${id}-heading`}>Journal by email</h2>
+      <p id={`${id}-description`}>One email when a new entry is published.</p>
+    </div>
     <form onSubmit={submit} aria-busy={pending}>
-      <label htmlFor={`${id}-email`}>Email address</label>
-      <input id={`${id}-email`} name="email" type="email" autoComplete="email" required maxLength={254} aria-describedby={`${id}-description ${id}-status`} disabled={pending} />
-      <button type="submit" disabled={pending}>{pending ? "Requesting…" : "Request updates"}</button>
+      <label className="sr-only" htmlFor={`${id}-email`}>Email address</label>
+      <input data-tile="email" placeholder="Email address" id={`${id}-email`} name="email" type="email" autoComplete="email" required maxLength={254} aria-describedby={`${id}-description ${id}-status`} disabled={pending} />
+      <button data-tile="subscribe" type="submit" disabled={pending}>{pending ? "Requesting…" : "Subscribe"}</button>
       <p id={`${id}-status`} role={failed ? "alert" : "status"} aria-live="polite">{message}</p>
     </form>
   </section>;

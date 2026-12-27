@@ -61,7 +61,7 @@ export async function createOutput(path) {
   const local = await realpath(join(root, ".local"));
   const output = resolve(path);
   assert.ok(inside(local, output) && dirname(output) === local, "Use a new, direct child directory of this repository's .local/.");
-  // This is deliberately first: an existing/partial run is never overwritten.
+  // Refuse existing directories before writing anything, even after a partial run.
   await mkdir(output, { mode: 0o700 });
   for (const name of ["sources", "images", "videos"]) await mkdir(join(output, name), { mode: 0o700 });
   return output;

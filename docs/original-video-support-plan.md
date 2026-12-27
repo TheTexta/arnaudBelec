@@ -1,12 +1,10 @@
-# Original-quality video intake — completed
+# Original video imports
 
-## Approval boundary
+## What the owner approved
 
-**Follow-up approval (2026-11-06):** the owner approved this plan and requested
-upload after implementation. Work is now authorized for these three supplied
-masters, the additive private import journal, scoped release and real large-file
-acceptance. The chosen initial execution location is this operator Mac, with an
-8 GiB/file ceiling, bounded 64 MiB multipart transfer and temporary credentials
+On 2026-11-06 the owner approved the private import journal, a release limited
+to that work and upload tests with the three supplied masters. The operator
+used a Mac, an 8 GiB file limit, 64 MiB parts and temporary credentials
 limited to `arnaudbelec-staging/journal-native/large-originals/`. Existing native
 Media is outside that credential prefix. No permanent worker/service, encoding,
 public project publication or unrelated pending site changes are included.
@@ -52,7 +50,7 @@ published. Source identities remain unchanged.
 - All masters passed first/tail/suffix byte comparisons, invalid-range 416,
   anonymous denial and actual expired-capability 403 checks; signing remains 60s.
   Six real 4K initial/tail playback cases passed in Chrome at 1440px and 390px.
-  OVES also passed a genuinely unbuffered seek after actual capability expiry,
+  OVES also passed a seek to an unbuffered position after the signed link expired,
   reauthorization through the canonical app URL, preserved pause and resumed
   decoded frames, without manual Retry. Captures were inspected; no page errors or
   overflow were observed. This is not a continuous ten-minute playback benchmark.

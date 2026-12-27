@@ -1,12 +1,11 @@
 # Adobe Portfolio intake and publication
 
-Source: <https://arnaudnaudbel.myportfolio.com/films>, expanded to the source
-site's sitemap and same-origin links. The original preparation scope did not
-authorize uploads or publication. Subsequent separately approved private import
-and publication are recorded below; these records are not standing approval for
-future imports, migrations or deployments.
+The import started at <https://arnaudnaudbel.myportfolio.com/films> and followed
+the sitemap and links on the same site. The owner first approved preparation,
+then approved private import and publication separately. Get fresh approval
+before any new import, migration or deployment.
 
-## Run
+## Prepare and verify a local bundle
 
 ```sh
 node --test scripts/portfolio/prepare.test.mjs
@@ -18,7 +17,7 @@ node scripts/portfolio/prepare.mjs verify .local/adobe-portfolio-NEW-DIRECTORY
 To retry only Adobe videos without redownloading images or changing a pinned
 bundle, run `node scripts/portfolio/prepare.mjs videos .local/SOURCE-BUNDLE
 .local/NEW-SUPPLEMENT`. The supplement pins its source manifest and its own files;
-verify both bundles. Existing failures remain honestly recorded in the source.
+verify both bundles. The original manifest keeps the failed attempts.
 
 Use the repository's supported Node version and installed `sharp`. Optional Adobe
 video preparation also requires existing `ffmpeg`/`ffprobe` executables. The tool
@@ -159,7 +158,7 @@ deploying source is not an import prerequisite or permission to run this operato
 The separately approved full-site deployment and migrations are recorded in
 [`full-site-rollout-20261107.md`](full-site-rollout-20261107.md).
 
-## Executed intake — 2026-11-07
+## Import results, 2026-11-07
 
 The owner-authorized private import completed through the existing production
 CMS API. **Nothing was published, no deployment/migration/configuration change
@@ -167,14 +166,14 @@ was made, and no existing editorial project was overwritten.**
 
 ### Local source evidence
 
-- Image bundle: `.local/adobe-portfolio-prep-20261106-bundle/` — 21 source pages,
+- Image bundle `.local/adobe-portfolio-prep-20261106-bundle/`: 21 source pages,
   one password-blocked page, 148 image asset identities, **119 staged image files
   (476,348,155 bytes)**, 26 recorded composition exclusions, two reviewed
   cross-gallery aliases and one exact-byte cover duplicate. The disconnected
   supplied drive was not treated as fresh original-hash evidence.
 - All 184 image-bundle artifact checks passed. The initial video failures remain
   recorded in that frozen manifest; they were not hidden or overwritten.
-- Video supplement: `.local/adobe-portfolio-video-supplement-20261107/` — all
+- Video supplement `.local/adobe-portfolio-video-supplement-20261107/`: all
   four Adobe IDs prepared as verified 1080p stream-copy MP4s; 19 artifact checks
   passed. The two homepage IDs have identical segment and MP4 SHA-256 identities,
   so they represent three distinct clip files across four source IDs. Only the
@@ -215,7 +214,7 @@ downloading each asset only once. The initial browser pass mirrored that flawed
 count and is **not the final gallery-membership acceptance evidence**.
 
 The parser now excludes inert script/style/noscript/template markup while preserving
-offsets and genuine visible repeat occurrences. The bounded
+offsets and repeated images visible on the page. The
 `correct-template-galleries.mjs` operation verified the original submitted content
 and optimistic revision of **only the two newly created private projects**, then
 corrected PHASSION to cover + four gallery images and XIX to film/poster + three
@@ -266,17 +265,17 @@ both sessions were revoked and token/pending-receipt artifacts were absent;
 collection counts remain 11 Media, one Journal post, zero Videos and one Fashion
 project.
 
-## Executed owner-approved publication — 2026-11-07
+## Publication, 2026-11-07
 
-The owner then said **“i approve all”**. The stated execution scope was publication
+The owner said "i approve all". This covered publication
 of the five completed scraped entries and unmatched photographs, not incomplete
 YouTube placeholders, unrelated existing drafts or unassigned supporting assets.
 
 ### Published content
 
-- Fashion: `/fashion/phassion` — cover plus four gallery images, with source credits.
+- Fashion: `/fashion/phassion` with a cover, four gallery images and source credits.
 - Journal: `/blog/tableaux`, `/blog/digital-tableaux`, `/blog/sunday-missile`.
-- Video: `/video/xix-visuals-for-december` — verified 1080p film, poster and three stills.
+- Video: `/video/xix-visuals-for-december` with a verified 1080p film, poster and three stills.
 - **78 photographs / 343,181,220 bytes:** 13 Street photography, seven Black and
   white, eight Portraiture, 22 Multicaf and 28 Theatre costuming. `/photos` now
   contains **94 photographs**. New source collection labels/order and visually
@@ -349,11 +348,11 @@ Credentials and signed capabilities were never written into that repository bund
 Final local checks passed: **35 scoped tests**, lint, TypeScript and
 `git diff --check`. No build/deployment was needed for these operator-only changes.
 
-## Final linked-video / Media-library follow-up — 2026-11-07
+## Linked videos and private media, 2026-11-07
 
 The owner requested publication of the remaining videos and unassigned assets,
-then explicitly selected **“Publish with YouTube links”** and clarified the assets
-should **“just upload to the journal media”**. This authorizes four linked Video
+then selected "Publish with YouTube links" and clarified the assets
+should "just upload to the journal media". This covered four linked Video
 entries and private library intake, not a Journal archive post, embedded players,
 new page placements or publication of unrelated older drafts.
 
@@ -417,7 +416,7 @@ sources. Run Media intake before link publication: publication changes the pinne
 video baseline. Uncertain operations remain a hard reconciliation gate, not
 permission to discard journals or blindly repeat a write.
 
-## YouTube player follow-up — 2026-11-09
+## YouTube players, 2026-11-09
 
 After the separately approved player/application deployment, the owner explicitly
 requested converting the four existing linked Videos to embeds. Their native

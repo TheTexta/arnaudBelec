@@ -8,11 +8,12 @@ import { sceneMove, sceneTiming } from "./scene-motion";
 
 type Pane = { destination: IndexDestination; src: string } | null;
 
-// Copy only the visible portion of the paused gallery, including the Index
-// offset. The surrounding exposures stay fixed on the original canvas.
-function copyPrint(target: HTMLCanvasElement | null) {
-  const source = document.querySelector<HTMLCanvasElement>(".entrance canvas.plate");
-  const viewport = target?.closest(".index-preview");
+// Use the exact visible print for route departures and for the moving half
+// of a push. At rest the window is transparent over the live gallery.
+export function copyPrint(target: HTMLCanvasElement | null) {
+  const viewport = target?.closest(".index-preview, .index-window, .index-shade");
+  const row = viewport?.matches(".index-window, .index-preview") && document.querySelector<HTMLCanvasElement>(".entrance canvas.index-plate");
+  const source = row && row.clientWidth ? row : document.querySelector<HTMLCanvasElement>(".entrance canvas.plate");
   if (!target || !source || !viewport || getComputedStyle(source).visibility !== "visible") return;
   const plate = source.getBoundingClientRect();
   const frame = viewport.getBoundingClientRect();
@@ -23,17 +24,31 @@ function copyPrint(target: HTMLCanvasElement | null) {
   target.height = Math.round(viewport.clientHeight * sy);
   const ctx = target.getContext("2d");
   if (!ctx) return;
-  ctx.drawImage(source, (plate.left - frame.left) * sx, (plate.top - frame.top) * sy);
-  ctx.fillStyle = "#140c061a";
-  ctx.fillRect(0, 0, target.width, target.height);
+  if (viewport.matches(".index-top")) {
+    ctx.drawImage(source, 0, 0);
+    return;
+  }
+  // While the rail is opening, the row hasn't reached its final screen
+  // position yet. The print's offset within that row is already known.
+  const left = source === row && viewport.matches(".index-preview")
+    ? viewport.closest(".index-window")!.getBoundingClientRect().left : plate.left;
+  ctx.drawImage(source, (left - frame.left - viewport.clientLeft) * sx,
+    (plate.top - frame.top - viewport.clientTop) * sy);
 }
 
-export function IndexPreview({ preview, sources }: { preview: IndexDestination | null; sources: Promise<IndexPreviews | null> }) {
+export function IndexPreview({ preview, sources, photograph, gallery, onDestination }: {
+  preview: IndexDestination | null;
+  sources: Promise<IndexPreviews | null>;
+  photograph?: string;
+  gallery?: boolean;
+  onDestination?: (destination: IndexDestination | null) => void;
+}) {
   const [ready, setReady] = useState<Partial<Record<IndexDestination, string>>>({});
   const [shown, setShown] = useState<Pane>(null);
   const [swap, setSwap] = useState<{ next: Pane } | null>(null);
   const track = useRef<HTMLDivElement>(null);
   const active = useRef<ReturnType<typeof animate> | null>(null);
+  const pace = useRef({ last: -Infinity, duration: .5 });
 
   useEffect(() => {
     let live = true;
@@ -56,21 +71,40 @@ export function IndexPreview({ preview, sources }: { preview: IndexDestination |
     void decode("/contact", [contactPortrait]);
     void sources.then(previews => {
       if (!live) return;
-      for (const { href } of HOME_SECTIONS) void decode(href, previews?.[href] ?? [contactPortrait]);
+      for (const { href } of HOME_SECTIONS) {
+        const candidates = previews?.[href] ?? [contactPortrait];
+        void decode(href, href === "/" && photograph ? [photograph, ...candidates] : candidates);
+      }
     });
     return () => { live = false; };
-  }, [sources]);
+  }, [sources, photograph]);
 
   const { x, y, reverse } = sceneMove(shown?.destination ?? "/", swap?.next?.destination ?? "/", !swap?.next);
+  // Only the next slide adopts the latest input pace. Changing playback
+  // speed mid-push makes a quick sweep across the rail look like a jump.
+  useLayoutEffect(() => {
+    if (!preview && !Number.isFinite(pace.current.last)) return;
+    const now = performance.now();
+    const interval = now - pace.current.last;
+    const limit = active.current ? .26 : .49 + Math.random() * .09;
+    pace.current = { last: now, duration: Math.min(limit, Math.max(.16, interval * .0011)) };
+  }, [preview]);
+
+  const destination = (swap ? swap.next : shown)?.destination ?? null;
+  useLayoutEffect(() => {
+    onDestination?.(destination);
+  }, [destination, onDestination]);
+
   useLayoutEffect(() => {
     const row = track.current;
     if (!row || !swap) return;
     const reveal = ["inset(50%)", "inset(0%)"];
+    const timing = { ...sceneTiming, duration: pace.current.duration };
     // Moving one track keeps the edges together for the whole push, even
     // with fractional frame sizes. Photography opens inside that same frame.
     const animation = x || y
-      ? animate(row, { transform: ["translate(0%, 0%)", `translate(${-100 * x}%, ${-100 * y}%)`] }, sceneTiming)
-      : animate(row.children[reverse ? 0 : 1], { clipPath: reverse ? reveal.reverse() : reveal }, sceneTiming);
+      ? animate(row, { transform: ["translate(0%, 0%)", `translate(${-100 * x}%, ${-100 * y}%)`] }, timing)
+      : animate(row.children[reverse ? 0 : 1], { clipPath: reverse ? reveal.reverse() : reveal }, timing);
     active.current = animation;
     void animation.finished.then(() => {
       if (active.current !== animation) return;
@@ -80,21 +114,13 @@ export function IndexPreview({ preview, sources }: { preview: IndexDestination |
     return () => { active.current = null; animation.cancel(); };
   }, [swap, reverse, x, y]);
 
-  useLayoutEffect(() => {
-    // A superseded pane gets at most 188 ms to clear the frame. The latest
-    // selection still gets the full transition, without a cut between axes.
-    if (active.current) active.current.speed = preview === (swap?.next?.destination ?? null) ? 1 : 4;
-  }, [preview, swap]);
-
   const src = preview && ready[preview];
-  // Finish the current push, then take the latest target. A move between
-  // links never inserts an empty pane, and rapid input cannot pile up exits.
-  if (!swap && preview !== (shown?.destination ?? null)) {
-    if (!preview || src) {
-      const next = preview && src ? { destination: preview, src } : null;
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setShown(next);
-      else setSwap({ next });
-    }
+  // The prop is the only pending destination. Returning to the live page
+  // follows the same rule as another link: finish, then read the latest.
+  if (!swap && preview !== (shown?.destination ?? null) && (!preview || src)) {
+    const next = preview && src ? { destination: preview, src } : null;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) setShown(next);
+    else setSwap({ next });
   }
 
   return (
@@ -114,7 +140,7 @@ export function IndexPreview({ preview, sources }: { preview: IndexDestination |
             translate: index ? `${100 * x}% ${100 * y}%` : undefined,
           }}
         >
-          {!pane && swap && <canvas ref={copyPrint} />}
+          {gallery && swap && !pane && <canvas ref={copyPrint} />}
         </div>
       ))}
     </div>

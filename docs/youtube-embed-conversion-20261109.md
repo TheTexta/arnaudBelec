@@ -1,15 +1,15 @@
-# Existing YouTube links converted to players — 2026-11-09
+# YouTube player rollout, 2026-11-09
 
-**Subsequent behavior change:** the owner later requested default embeds,
-muted viewport autoplay and click-to-unmute, then authorized committing/pushing
-the application follow-up to deployment-linked `main`. Its behavior/local checks are in
-[`page-customization.md`](page-customization.md#playback-privacy-and-authorization).
-The click-to-load descriptions below are historical production-conversion evidence.
+The November conversion required a click to load the player. The owner later
+requested default embeds, muted autoplay in view and click-to-unmute, then
+approved a commit and push to `main` for deployment. See the
+[playback checks](page-customization.md#playback-privacy-and-authorization)
+for that change and the [portfolio guide](../readme.md) for current controls.
 
-The owner explicitly requested **“convert them into embeds”** after the player
-deployment. This authorizes changing the primary playback source on the four
-already-published, previously link-only imported Video entries—not publishing
-other drafts, changing copy, rehosting videos or changing YouTube permissions.
+After the player shipped, the owner asked to "convert them into embeds".
+That covered only the playback source on four published Video entries.
+It excluded publishing drafts, editing copy, rehosting videos and changing
+YouTube permissions.
 
 ## Applied changes
 
@@ -69,7 +69,7 @@ evidence directory; iframe creation alone must not be reported as playback.
 
 Real production playback subsequently passed in anonymous Chrome 156 for all four
 individual films. Correct YouTube identities, `youtube-nocookie.com` iframe hosts,
-advancing time, playing state and decoded frames were checked—not just load events.
+advancing time, playing state and decoded frames all passed.
 
 | Film | Decoded test resolution | Observed playback / duration |
 | --- | --- | --- |

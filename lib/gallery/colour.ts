@@ -60,25 +60,18 @@ export function describe(rgb: number[], bw = false) {
                       : h < 311
                         ? "Indigo"
                         : "Violet";
-  const chord =
-    bw || ch < 0.024
-      ? Math.min(6, Math.floor(l * 7))
-      : h < 11 || h > 342
-        ? 5
-        : h < 35
-          ? 3
-          : h < 67
-            ? l < 0.49
-              ? 0
-              : 4
-            : h < 102
-              ? 1
-              : h < 180
-                ? 2
-                : h < 294
-                  ? 6
-                  : 5;
+  const chord = bw || ch < 0.024 ? Math.min(6, Math.floor(l * 7)) : hueChord(h, l);
   return { rgb, l, a, c, ch, h, name, chord };
+}
+
+// OKLCH hue puts sRGB red near 29°, yellow near 110° and blue near 264°.
+function hueChord(h: number, lightness: number) {
+  if (h < 38 || h >= 326) return 5; // Am7, red and pink
+  if (h < 67) return 3; // Fmaj7, orange
+  if (h < 107) return lightness < .83 ? 0 : 4; // Cmaj7 or G7, warm or light gold
+  if (h < 138) return 1; // Dm7, yellow-green
+  if (h < 218) return 2; // Em7, green through teal
+  return 6; // Bø7, blue through violet
 }
 
 export type Tone = ReturnType<typeof describe>;
@@ -121,11 +114,19 @@ export function matcher(photos: Photo[], mono: boolean) {
     return best;
   };
 }
-export function sample(data: ImageData, x: number, y: number, unit: number, mono: boolean) {
-  const { width: w, height: h, data: buf } = data;
-  const u = Math.round(x * unit),
-    v = Math.round(y * unit),
-    r = Math.max(1, Math.round(3 * unit));
+export function sample(source: ImageData | CanvasRenderingContext2D, x: number, y: number, unit: number, mono: boolean) {
+  const r = Math.max(1, Math.round(3 * unit));
+  let u = Math.round(x * unit), v = Math.round(y * unit);
+  if ("getImageData" in source) {
+    u = clamp(u, 0, source.canvas.width - 1);
+    v = clamp(v, 0, source.canvas.height - 1);
+    const left = Math.max(0, u - r), top = Math.max(0, v - r);
+    const right = Math.min(source.canvas.width, u + r + 1), bottom = Math.min(source.canvas.height, v + r + 1);
+    source = source.getImageData(left, top, right - left, bottom - top);
+    u -= left;
+    v -= top;
+  }
+  const { width: w, height: h, data: buf } = source;
   let red = 0,
     green = 0,
     blue = 0,

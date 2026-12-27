@@ -95,7 +95,7 @@ function UploadPreview({ data }: { data: UploadJSON }) {
       <img src={src} alt={typeof media?.alt === "string" ? media.alt : ""} loading="lazy" />
     ) : src && mime.startsWith("video/") ? <video src={src} controls preload="none" aria-label={label} />
       : src && mime.startsWith("audio/") ? <audio src={src} controls preload="none" aria-label={label} /> : null}
-    <figcaption>{label}{src ? <> — <a href={src} target="_blank" rel="noopener noreferrer">Open private preview</a></> : " — preview unavailable"}</figcaption>
+    <figcaption>{label}{src ? <> · <a href={src} target="_blank" rel="noopener noreferrer">Open private preview</a></> : " · Preview unavailable"}</figcaption>
   </figure>;
 }
 

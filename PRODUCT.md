@@ -8,54 +8,64 @@ web
 
 ## Users and purpose
 
-Arnaud Belec presents photographs, films, fashion projects and multimedia journal posts. Arnaud authors projects, writing and site settings in a private native CMS rather than editing source files.
+Visitors browse Arnaud Belec's photographs, watch films, explore fashion
+collections and read his Journal. Arnaud edits the work and site settings
+in a [private CMS](docs/custom-cms.md).
 
 ## Capabilities and constraints
 
-- Preserve the existing photography experience and photo-upload workflow.
-- Typography decision (2026-11-05): use owner-supplied P22 Cezanne Pro, cursive site-wide, including photography, CMS and previews. Shared `next/font/local` delivery supplies Regular (400, normal) only with synthesis disabled; Google fonts are removed. Local wiring does not establish web rights: owner confirmation of an appropriate self-hosted web licence is required before deployment or distributing the asset; see `app/fonts/README.md`.
-- Use one Arnaud-only Supabase login and native Payload 3.92.1 shell, with Photographs, Journal, Videos, Fashion projects and Site settings.
-- Use native Lexical writing, drafts, autosave, private preview, version recovery, explicit publishing and verified direct media uploads. BlockNote is retired.
-- Supabase owns identity/Postgres metadata; R2 holds originals. Native media remains private and becomes anonymously readable only through current published references, never draft/version references.
-- Reuse the site's explicit server-side admin allowlist. A hidden URL is not authorization.
-- Production migrations, configuration changes, and deployment require separate approval.
-- `/` is a separate entrance; `/photos` is the palette-driven archive, with unchanged `/photos/[filename]` links. Journal remains `/blog`; video and fashion have independent indexes/details.
-- Homepage decision (2026-11-05): four irregular, varied-size section image-links over genuine cursor-driven pink/yellow fluid with pastel-blue filler. Preserve the current P22 face, sharp original media and independent interiors. Each slot supports text-only, a published catalogue thumbnail or a verified native image; Payload Site settings owns all four choices and the three palette roles through drafts/autosaves/versions and explicit atomic Publish. Only published active references authorize native media. The additive migration is prepared, not applied to production.
-- Curated colour/monochrome modes never infer classification or desaturate originals. Unclassified work stays available in All.
-- Sound is opt-in, with no autoplay or hover audio. Music requires an owner-supplied authorized track.
-- Newsletter is independently default-off, double opt-in and suppressed on unsubscribe. Provider/sender acceptance and actual sending require separate approval.
-- Fashion is an editorial portfolio, not a shop. The image-sequence garment viewer is not 3D reconstruction. DVD commerce and real reconstruction remain separately gated.
+- Photography opens at `/`. Keep links to `/photos` and `/photos/[filename]`
+  working. The Index also links to Films, Fashion, Journal and Contact.
+  Journal stays at `/blog`. Films and Fashion each have an index and detail pages.
+- Preserve the photo upload workflow and Arnaud's Colour and B&W selections.
+  Never infer a classification or desaturate originals. Unclassified work
+  follows the curated edits in the main gallery.
+- Sound starts off. Hovering never plays audio. Music requires an authorized
+  recording from the owner.
+- The garment viewer cycles through photographs. Selling DVDs or adding 3D
+  reconstruction would require separate approval. Fashion has no shop.
+- Keep the newsletter off by default. Require double opt-in and stop sending
+  after unsubscribe. Get separate approval for the provider, sender and sends.
+- Keep one Supabase login for Photographs, Journal, Videos, Fashion projects
+  and Site settings. Check access on the server for every protected request.
+  Arnaud's UUID allowlist is the default.
+- Write in Lexical. Keep drafts, autosaves, previews and restored versions
+  private until Arnaud publishes. Verify direct uploads before registration.
+  Preserve existing work. Leave empty sections empty.
+- Supabase handles identity and Postgres metadata. R2 stores CMS originals.
+  Only current published references allow anonymous access to CMS media.
+- Get separate approval for production migrations, configuration and deployment.
+
+See the [portfolio guide](readme.md#reviewing-and-editing-the-portfolio)
+for controls and the [design guide](DESIGN.md) for typography and layout.
 
 ## Evidence on hand
 
-The 2026-11-05 site-wide P22 Cezanne Pro decision supersedes the earlier
-Jost/Nunito font direction below without replacing the established palettes,
-themes or layout. Earlier browser evidence using Jost/Nunito is pre-Cezanne and
-does not verify the new face.
+These records describe earlier designs. The December gallery replaced the
+four-link homepage. The custom CMS replaced Payload 3.92.1 and the earlier
+BlockNote editor.
 
-The subsequent 2026-11-05 readability correction raises targeted operating and
-supporting roles without changing headings or the Regular-only face. The owner
-reports 49 strict P22 browser checks passed; independent review resolved that
-specific readability finding only, not full-site/production acceptance. Final
-builds and the existing web-licence approval gate remain pending.
-
-The photograph pages retain their palette-driven visual identity. For Journal
-and article preview, the user chose `https://arnaudnaudbel.myportfolio.com/`:
-black grounds, tan accents, and geometric typography. Close open-source font
-alternatives are explicitly approved; exact Adobe fonts require authorized web
-delivery. For the homepage only, the user's pinned Pavel Dobryakov fluid simulation
-and nepobabies irregular image-link composition supersede the earlier album-art
-direction; images and palette must both remain editable in Payload. Home uses a
-static fallback for reduced motion/no WebGL, with no touch interception or cursor
-replacement. Other public expansion surfaces retain album artwork from Spotify playlist
-`7sEhYBYXqUw7BvapE6A5D3`: photographic softness, muted pastels and occasional
-blue/yellow highlights, with the photo renderer's shared pixel grain/dithering.
-This is not Spotify UI and does not license playlist artwork/music. Native admin
-remains monochrome with automatic/light/dark themes. Existing editorial content
-must be retained; empty new sections do not justify invented work or a reset.
-
-Homepage finish disposition is **ship for supplied synthetic snapshots and source
-only**, with no blocking visual/source fixes. This does not establish deployment
-or real owner-selected-content acceptance. Production migration/configuration,
-deployment, real image selection/acceptance and the existing font web-licence gate
-remain separate gates; detailed evidence is in `.impeccable/surfaces/homepage.md`.
+- Arnaud chose `https://arnaudnaudbel.myportfolio.com/` for the original
+  Journal and article preview. It paired geometric headings and tan accents
+  with black backgrounds. He approved open-source alternatives. Using the
+  Adobe fonts requires web rights.
+- Album covers from Spotify playlist `7sEhYBYXqUw7BvapE6A5D3` inspired the
+  muted pastels, grain, dithering and occasional blue and yellow highlights.
+  The reference grants no rights to the artwork or music.
+- On 2026-11-05 the owner chose P22 Cezanne Pro over Jost and Nunito.
+  Only Regular 400 was supplied. The local font setup disabled synthesis.
+  The owner reported 49 browser checks after increasing small text sizes
+  without changing headings. Independent review covered that issue only.
+  Earlier Jost and Nunito captures cannot verify P22. See the
+  [font record](app/fonts/README.md) for the later web licence confirmation.
+- The November homepage used four irregular links over Pavel Dobryakov's
+  pink and yellow fluid simulation with a pastel blue background. The layout
+  followed the nepobabies reference. Payload let Arnaud publish the three
+  colours and four links together. Each link accepted text alone, a published
+  thumbnail or a verified image. Reduced motion and browsers without WebGL
+  used a static background. The page kept native scrolling and the cursor.
+- The [homepage review](.impeccable/surfaces/homepage.md) covered source and
+  synthetic screenshots only. At review time the migration, configuration,
+  deployment, final builds, font rights and owner-selected images still needed
+  separate checks. See the [November rollout](docs/full-site-rollout-20261107.md)
+  for what followed.

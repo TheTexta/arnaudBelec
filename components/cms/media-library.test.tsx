@@ -98,6 +98,26 @@ test("compact picker filters on kind, selects only saved verified files and rese
   assert.match(f.target.textContent!, /New identity.png/);
   assert.doesNotMatch(f.target.textContent!, /Synthetic image.png/);
 });
+for (const kind of ["image", undefined] as const) {
+  test(`${kind ?? "all"} picker uses the latest selection handler without repeating list or detail reads`, async t => {
+    const f = await setup(t);
+    const selections: string[] = [];
+    const render = (label: string) => act(async () => {
+      f.root.render(<MediaLibrary kind={kind} onSelect={value => selections.push(`${label}:${value}`)} />);
+    });
+    await render("initial");
+    await render("updated");
+    assert.equal(f.calls.length, 1, "The same list was fetched twice");
+    assert.equal(f.calls[0].init?.signal?.aborted, false);
+    await f.click(/Inspect \/ select/);
+    await render("current");
+    assert.equal(f.calls.length, 2, "The same file was fetched twice");
+    assert.equal(f.calls[1].url, `/api/cms/media/${id}`);
+    await f.click(/Use this file/);
+    assert.deepEqual(selections, [`current:${id}`]);
+  });
+}
+
 test("changing media aborts stale reads before they can expose a previous private item", async t => {
   const f = await setup(t);
   let finish: ((response: Response) => void) | undefined;

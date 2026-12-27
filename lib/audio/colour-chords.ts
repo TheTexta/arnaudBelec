@@ -26,8 +26,8 @@ export function canPlayChord(enabled: boolean, muted: boolean, volume: number, b
   return enabled && !muted && safeVolume(volume) > 0 && !busy;
 }
 
-/** Call synchronously from an explicit colour choice, never hover/animation.
- * The public provider ignores this unless Colour sound was explicitly enabled.
+/** Call during the user's colour selection, never on hover or animation.
+ * The provider plays a chord only when the user has enabled Chords.
  */
 export function playColourChord(index: number): void {
   if (typeof window !== "undefined" && chordNotes(index).length) {

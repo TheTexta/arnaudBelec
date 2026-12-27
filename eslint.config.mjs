@@ -11,6 +11,10 @@ export default defineConfig([
       "no-constant-binary-expression": "error",
       "no-unreachable-loop": "error",
       "no-unsafe-optional-chaining": "error",
+      "no-restricted-syntax": ["error", {
+        selector: "Identifier[name='NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY'], Literal[value='NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY']",
+        message: "Use NEXT_PUBLIC_SUPABASE_ANON_KEY in the browser. Keep SUPABASE_SERVICE_ROLE_KEY on the server.",
+      }],
     },
   },
   {

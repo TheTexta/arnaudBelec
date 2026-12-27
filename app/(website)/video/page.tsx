@@ -10,7 +10,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/video" },
 };
 
-export default async function Page() {
-  const settings = await getPublicSiteSettings();
-  return <PublicSiteFrame><ProjectFeed kind="video" videoPage={settings.videoPage} /></PublicSiteFrame>;
+export default async function Page({ searchParams }: { searchParams: Promise<{ film?: string | string[] }> }) {
+  const [settings, { film }] = await Promise.all([getPublicSiteSettings(), searchParams]);
+  const initialSlug = Array.isArray(film) ? film[0] : film;
+  return <PublicSiteFrame><ProjectFeed kind="video" initialSlug={initialSlug} videoPage={settings.videoPage} /></PublicSiteFrame>;
 }

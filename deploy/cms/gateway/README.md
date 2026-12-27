@@ -1,8 +1,7 @@
 # Arnaud's PostgreSQL gateway
 
-Dedicated PgBouncer configuration for Arnaud's CMS runtime. It maps the
-`arnaud_cms` database alias to Supabase's existing `postgres` database, admitting
-only `arnaud_cms_runtime`; schema privileges are provisioned separately.
+PgBouncer maps `arnaud_cms` to Supabase's `postgres` database. Only
+`arnaud_cms_runtime` can connect. Grant schema privileges separately.
 
 ## Design and requirements
 
@@ -12,7 +11,8 @@ only `arnaud_cms_runtime`; schema privileges are provisioned separately.
 - Traefik PostgreSQL STARTTLS/HostSNI on `arnaud-cms-db.dextery.dev:443`, with
   `sslmode=verify-full`. Private Docker hops are plaintext, not end-to-end TLS.
 - One non-root, read-only container, no published database ports, 128 MiB memory.
-  The Compose healthcheck establishes liveness only, not database readiness.
+  The Compose healthcheck confirms that PgBouncer is running. Check database
+  connectivity separately.
 - Docker for local build/config review. Actual operation needs the existing
   Supabase Docker network, Coolify/Traefik routing and a privately installed SCRAM
   auth file. This production-specific Compose is not a local database quick start.

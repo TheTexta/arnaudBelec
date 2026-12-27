@@ -1,18 +1,17 @@
-# Private large-original operator import
+# Import large originals into private Media
 
-**Production acceptance:** the owner-approved three-master intake completed with
-16,205,649,755 independently read-back-verified original bytes. All remain attached
-only to saved private Video drafts. Final release:
+The operator imported three masters with the owner's approval, then read back
+and verified all 16,205,649,755 bytes. The import attached the files only to
+saved private Video drafts. Final release:
 `dpl_9BCvNXNg1nmLSUyppiuJvUoQcoen`; applied raw journal migration:
 `20261106_120000_large_originals`. See
 [`original-video-support-plan.md`](original-video-support-plan.md) for evidence,
 preservation, temporary-access cleanup and the untested Safari/iOS limitation.
 
-This CLI is an **operator-only Mac process**, not a Vercel request or a Payload
-collection/registration endpoint. Ordinary native uploads still have the existing
-100 MiB receipt/verification rules. Importing creates a private Media record only:
-it does not create or publish a Video/project/post. Keep the existing Video drafts
-private. The source file is opened read-only; no compression/remux/transcode occurs.
+Run this CLI only on the operator's Mac. Vercel and Payload expose no import
+endpoint. Ordinary uploads still require receipts and verification up to
+100 MiB. The CLI reads the source without modifying, compressing, remuxing or
+transcoding it. It creates a private Media record only. Keep Video drafts private.
 
 ## Prerequisites and explicit authority
 
@@ -56,7 +55,7 @@ the private journal and Media caption. Delivery remains
 `/api/cms/media/file/<UUID>.mp4`; coordinates are prefix `journal-native`,
 `_objectkey=large-originals/<UUID>`, `upload_identity=<UUID>`.
 
-Limits: 1 byte–8 GiB, actual MP4 detection, H.264 video/AAC audio, 64 MiB parts,
+Limits: 1 byte to 8 GiB, verified MP4 format, H.264 video, AAC audio, 64 MiB parts,
 two concurrent part buffers. ffprobe has a 30-second timeout/1 MiB output bound;
 part/control requests have five-minute timeouts, full read-back one hour. A
 renewed exclusive DB lease lasts 30 minutes, allowing recovery after process death.

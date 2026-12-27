@@ -121,7 +121,7 @@ export function createPhotographUploadController({ userId, request, update, adap
           try { await uploadOne(entry, controller.signal); }
           catch (error) {
             if (controller.signal.aborted) break;
-            update(entry.id, { status: "error", error: error instanceof Error ? error.message : "Something went wrong. Please try again." });
+            update(entry.id, { status: "error", error: error instanceof Error ? error.message : "Photo upload failed. Try again." });
           }
         }
       } finally {

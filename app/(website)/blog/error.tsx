@@ -1,6 +1,20 @@
 "use client";
 import { PublicSiteFrame } from "@/components/site/PublicSiteFrame";
+import { EditorialPage } from "@/components/site/EditorialPage";
 
 export default function JournalError({ reset }: { reset: () => void }) {
-  return <PublicSiteFrame><main className="journal-shell"><section className="journal-index"><h1>Journal unavailable</h1><p className="journal-intro">The posts could not be loaded. Please try again.</p><button className="blog-button" onClick={reset}>Try again</button></section></main></PublicSiteFrame>;
+  return (
+    <PublicSiteFrame>
+      <EditorialPage section="journal">
+        <div className="editorial-spread">
+          <section className="editorial-paper" data-tile="entries">
+            <div className="ab-journal-list">
+              <h1 className="ab-journal-row">Journal unavailable</h1>
+              <button type="button" className="ab-journal-more" onClick={reset}>Try again</button>
+            </div>
+          </section>
+        </div>
+      </EditorialPage>
+    </PublicSiteFrame>
+  );
 }

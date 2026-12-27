@@ -1,4 +1,5 @@
-import type { CSSProperties } from "react";
+import Link from "next/link";
+import type { CSSProperties, ReactNode } from "react";
 import type { PublicProject } from "@/lib/site/types";
 
 export function projectLight(project?: PublicProject): CSSProperties {
@@ -16,45 +17,37 @@ export function ProjectArrow({ direction }: { direction: "previous" | "next" }) 
   );
 }
 
+type Action = (() => void) | string;
+
 export function ProjectBand({
-  label,
-  index,
-  count,
-  onPrevious,
-  onNext,
+  label, index, count, onPrevious, onNext, children, summary,
 }: {
-  label: string;
+  label: "Films" | "Fashion";
   index: number;
   count: number;
-  onPrevious?: () => void;
-  onNext?: () => void;
+  onPrevious?: Action;
+  onNext?: Action;
+  children?: ReactNode;
+  summary?: ReactNode;
 }) {
+  const control = (direction: "previous" | "next", action?: Action) => {
+    const title = `${direction === "next" ? "Next" : "Previous"} ${label === "Films" ? "film" : "look"}`;
+    const arrow = <ProjectArrow direction={direction} />;
+    if (typeof action === "string" && count > 1) return <Link aria-label={title} href={action}
+      transitionTypes={[`folio-${direction}`]} prefetch={false}>{arrow}</Link>;
+    return <button type="button" aria-label={title} onClick={typeof action === "function" ? action : undefined}
+      disabled={!action || count < 2}>{arrow}</button>;
+  };
   return (
-    <footer className="project-band">
-      <span className="project-band-label">{label}</span>
-      {count > 0 ? (
+    <footer className="project-band" data-tile="lower-light">
+      {children}
+      {summary ?? (count > 0 ? (
         <nav aria-label={`${label} navigation`}>
-          <button
-            type="button"
-            aria-label={`Previous ${label === "Films" ? "film" : "look"}`}
-            onClick={onPrevious}
-            disabled={!onPrevious || count < 2}
-          >
-            <ProjectArrow direction="previous" />
-          </button>
-          <span aria-live="polite" aria-atomic="true">
-            {index + 1} / {count}
-          </span>
-          <button
-            type="button"
-            aria-label={`Next ${label === "Films" ? "film" : "look"}`}
-            onClick={onNext}
-            disabled={!onNext || count < 2}
-          >
-            <ProjectArrow direction="next" />
-          </button>
+          {control("previous", onPrevious)}
+          <span aria-live="polite" aria-atomic="true">{index + 1} / {count}</span>
+          {control("next", onNext)}
         </nav>
-      ) : null}
+      ) : null)}
     </footer>
   );
 }

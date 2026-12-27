@@ -53,7 +53,7 @@ export default function AdminAccess({ children }: { children: React.ReactNode })
     if (typeof init.body === "string" && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
     const response = await fetch(path, { ...init, headers, cache: "no-store" });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new AdminApiError(data.error ?? "The request failed. Please try again.", response.status, data.code);
+    if (!response.ok) throw new AdminApiError(data.error ?? "The request failed. Try again.", response.status, data.code);
     return data as Record<string, unknown>;
   }, [supabase]);
 

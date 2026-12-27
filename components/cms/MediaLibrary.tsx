@@ -108,9 +108,10 @@ function Library({ id, kind, onSelect }: Props) {
   const [uploadError, setUploadError] = useState("");
   const busy = useRef(false);
   const input = useRef<HTMLInputElement>(null);
+  const limit = onSelect ? "12" : "40";
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams({ q: search, page: String(page), limit: onSelect ? "12" : "40" });
+    const params = new URLSearchParams({ q: search, page: String(page), limit });
     if (kind || filter) params.set("kind", kind || filter);
     const path = selectedId ? `/api/cms/media/${encodeURIComponent(selectedId)}` : `/api/cms/media?${params}`;
     cmsRequest(path, { signal: controller.signal }).then(data => {
@@ -120,7 +121,7 @@ function Library({ id, kind, onSelect }: Props) {
       setUploadsEnabled(data.uploadsEnabled === true); setLoading(false);
     }).catch(failure => { if (!controller.signal.aborted) { setError((failure as Error).message); setLoading(false); } });
     return () => controller.abort();
-  }, [selectedId, search, filter, kind, page, revision, onSelect]);
+  }, [selectedId, search, filter, kind, page, revision, limit]);
   const refresh = () => { setError(""); setLoading(true); setRevision(value => value + 1); };
   const inspect = (value: string) => { setSelectedId(value); setItem(null); setError(""); setLoading(true); };
   const back = () => { setSelectedId(undefined); setItem(null); setError(""); setLoading(true); setRevision(value => value + 1); };
@@ -146,7 +147,7 @@ function Library({ id, kind, onSelect }: Props) {
       const result = await fetch(ticket.upload.url, {
         method: "PUT", headers: ticket.upload.headers, body: file, credentials: "omit", redirect: "error",
       });
-      if (!result.ok) throw new Error("The upload was not confirmed. Try verifying the original below; nothing will be overwritten.");
+      if (!result.ok) throw new Error("Upload unconfirmed. Verify the original below. This won't overwrite any files.");
       await commit(ticket);
     } catch (failure) { setUploadError((failure as Error).message); setStage(""); }
     finally { busy.current = false; }
@@ -180,7 +181,7 @@ function Library({ id, kind, onSelect }: Props) {
               <span><strong>{value.filename}</strong><span>{bytes(value.filesize)} · {value.verified ? "Verified original" : "Not verified"}</span>{value.alt ? <span>{value.alt}</span> : null}</span>
               <span>{onSelect ? "Inspect / select" : "Inspect file"}</span>
             </button>
-          </li>)}</ul> : <Notice>{search || filter || kind ? "No matching files. Change the search or upload a new original." : "No media yet. Upload an original to begin."}</Notice>}
+          </li>)}</ul> : <Notice>{search || filter || kind ? "No matching files. Change the search or filters, or upload a new original." : "No media yet. Upload an original to begin."}</Notice>}
           <nav className="cms-actions" aria-label="Media pages">
             <Action disabled={page === 1} onClick={() => { setPage(value => value - 1); setLoading(true); }}>Previous</Action>
             <span>Page {page}</span>

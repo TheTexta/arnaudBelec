@@ -1,15 +1,15 @@
 "use client";
-import Link, { useLinkStatus } from "next/link";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ViewTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { stagger, useAnimate, useReducedMotion } from "motion/react";
-import { MusicToggle, SoundControls } from "../site-audio/SoundControls";
+import { ViewTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { MusicToggle } from "../site-audio/SoundControls";
 import type { IndexDestination, IndexPreviews } from "@/lib/site/index-previews";
 import { galleryLink } from "@/lib/gallery/model";
-import { useGallerySession } from "./GallerySession";
+import { songName } from "@/lib/gallery/song";
+import { IndexGallery, useGallerySession } from "./GallerySession";
 import { siteLinks, SiteNavigation } from "./SiteNavigation";
-import { IndexPreview } from "./IndexPreview";
-import { animateScene } from "./scene-motion";
+import { copyPrint, IndexPreview } from "./IndexPreview";
+import { animateScene, nameTiles } from "./scene-motion";
 
 function IndexMark() {
   return (
@@ -17,11 +17,6 @@ function IndexMark() {
       <path d="M2 8H14M8 2V14" fill="none" stroke="currentColor" strokeWidth="1.35" />
     </svg>
   );
-}
-
-function IndexLabel({ label }: { label: string }) {
-  const { pending } = useLinkStatus();
-  return <span>{label}{pending && <small role="status"> …<span className="sr-only">Loading</span></small>}</span>;
 }
 
 async function requestPreviews(): Promise<IndexPreviews | null> {
@@ -36,51 +31,109 @@ async function requestPreviews(): Promise<IndexPreviews | null> {
 export function SiteShell({ children }: { children: ReactNode }) {
   const path = usePathname(),
     params = useSearchParams(),
-    search = path === "/blog" ? params.toString() : "",
+    search = path === "/blog" ? params.toString() : path === "/video" ? params.get("film") ?? "" : "",
     router = useRouter(),
     home = path === "/";
-  const { position, save } = useGallerySession();
-  const [dialog, animate] = useAnimate<HTMLDialogElement>();
-  const reduced = useReducedMotion();
+  const { position } = useGallerySession();
+  const [indexRow, setIndexRow] = useState<HTMLDivElement | null>(null);
+  const [indexControls, setIndexControls] = useState<HTMLDivElement | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const [previews, setPreviews] = useState<Promise<IndexPreviews | null> | null>(null);
   const [hovered, setHovered] = useState<IndexDestination | null>(null);
   const [focused, setFocused] = useState<IndexDestination | null>(null);
-  const lastScroll = useRef(0);
-  const scene = useRef({ from: path, to: path, previousScroll: 0, indexOpen: false });
-  const back = position.current ? galleryLink(position.current, position.variant) : "/";
-  const parent = path.match(/^\/(video|fashion|blog|photos)\//)?.[1];
-  const close = parent && !position.current ? `/${parent}` : back;
+  const [highlighted, setHighlighted] = useState<IndexDestination | null>(null);
+  const currentSection = siteLinks.find(({ href }) => path === href || path.startsWith(href + "/"))?.href;
+  const target = hovered ?? focused;
+  const preview = target === currentSection ? null : target;
+  const pin = songName(params.get("palette"));
+  const [override, setOverride] = useState(pin);
+  if (home && override !== pin) setOverride(pin);
+  const track = override ?? position.song ?? "midnight";
+  const previous = useRef(path);
+  const changed = useRef(false);
+  const runway = useRef(false);
+  const gallery = position.current ? galleryLink(position.current, position.variant) : "/";
+  const back = override ? `${gallery}${position.current ? "&" : "?"}palette=${override}` : gallery;
+  const parent = path.match(/^\/(video|fashion|blog)\//)?.[1];
+  const escapeTarget = parent && !position.current ? `/${parent}` : back;
   const open = useCallback(() => {
     if (!dialog.current || dialog.current.open) return;
     setHovered(null);
     setFocused(null);
+    setHighlighted(null);
     setPreviews(requestPreviews());
-    dialog.current?.showModal();
-    if (reduced) return;
-    void animate(".index-mark", { rotate: [0, 45] }, { duration: 0.32, ease: [0.22, 0.73, 0.18, 1] });
-    void animate(".index-destinations > span", { x: [-14, 0] },
-      { duration: 0.36, delay: stagger(0.042, { startDelay: 0.08 }), ease: "easeOut" });
-  }, [animate, dialog, reduced]);
-  function dismiss() {
-    dialog.current?.close();
-  }
-  useEffect(() => {
-    const rememberScroll = () => { lastScroll.current = window.scrollY; };
-    rememberScroll();
-    window.addEventListener("scroll", rememberScroll, { passive: true });
-    return () => window.removeEventListener("scroll", rememberScroll);
+    delete dialog.current.dataset.dismissing;
+    dialog.current.parentElement?.style.setProperty("--index-time", `${385 + Math.round(Math.random() * 65)}ms`);
+    dialog.current.showModal();
+    nameTiles();
   }, []);
   useLayoutEffect(() => {
-    // Keep Index present while Next fetches the destination. It closes in the
-    // route commit, between the old and new captures, rather than on click.
     const element = dialog.current;
-    scene.current = { from: scene.current.to, to: path, previousScroll: lastScroll.current, indexOpen: !!element?.open };
+    if (home || !previews || !element) return;
+    const row = document.querySelector<HTMLElement>("#public-content :is(.project-centre,.editorial-spread)");
+    if (!row) return;
+    const media = row.parentElement?.querySelector<HTMLElement>(".ab-journal-media");
+    const fit = () => {
+      const bounds = row.getBoundingClientRect();
+      const top = Math.max(0, bounds.top + row.clientTop);
+      // A long entry continues below the opening spread. Follow its visible
+      // artwork without moving the reader back to the top of the page.
+      const bottom = media?.getBoundingClientRect().bottom ?? bounds.bottom;
+      const height = Math.min(innerHeight, bottom - row.clientTop) - top;
+      const visible = media && bounds.bottom <= 0 ? media : row;
+      const tile = Array.from(visible.querySelectorAll<HTMLElement>(".project-theatre, [data-tile]"))
+        .map(node => node.getBoundingClientRect())
+        .find(rect => rect.width && rect.bottom > 0 && Math.abs(rect.left - bounds.left) < 1);
+      element.style.setProperty("--frame-y", `${top}px`);
+      element.style.setProperty("--frame-h", `${height}px`);
+      element.style.setProperty("--tile-width", `${tile?.width || row.clientWidth}px`);
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(row);
+    if (media) observer.observe(media);
+    window.addEventListener("resize", fit);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", fit);
+    };
+  }, [home, previews]);
+  const dismiss = useCallback(() => {
+    const element = dialog.current;
+    if (!element?.open) return;
+    // Only slide back on the same page. Route transitions already own the
+    // outgoing tiles, including the rail and its header.
+    element.dataset.dismissing = "";
+    element.close();
+    const exit = element.getAnimations().find(animation =>
+      animation instanceof CSSTransition && animation.transitionProperty === "display");
+    const clear = () => { if (!element.open) delete element.dataset.dismissing; };
+    if (exit) void exit.finished.then(clear, clear);
+    else clear();
+    nameTiles();
+  }, []);
+  const indexGallery = useMemo(() => indexRow && indexControls && { row: indexRow, controls: indexControls, dismiss },
+    [indexRow, indexControls, dismiss]);
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    changed.current = previous.current !== path + search;
+    previous.current = path + search;
+    runway.current = !!element?.open && path === "/fashion" && matchMedia("(max-width: 740px) and (min-height: 520px), (max-aspect-ratio: 4/5)").matches;
     element?.close();
-    lastScroll.current = window.scrollY;
-    if (!home && element) {
-      for (const name of ["--frame-x", "--frame-y", "--frame-line", "--index-shift"]) element.style.removeProperty(name);
-    }
-  }, [dialog, home, path, search]);
+    for (const name of ["--frame-x", "--frame-y", "--frame-h", "--tile-width"]) element?.style.removeProperty(name);
+    nameTiles();
+    const content = document.getElementById("public-content");
+    if (!content) return;
+    const observer = new MutationObserver(() => {
+      if (!element?.open) nameTiles();
+    });
+    observer.observe(content, { childList: true, subtree: true });
+    window.addEventListener("resize", nameTiles);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", nameTiles);
+    };
+  }, [home, path, search]);
   useEffect(() => {
     function anchor() {
       if (location.hash === "#contact" && path !== "/contact") router.replace("/contact");
@@ -98,7 +151,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       )
         return;
       if (e.key.toLowerCase() === "i") open();
-      if (e.key === "Escape" && !home && !document.fullscreenElement) router.push(close, { transitionTypes: ["folio-back"] });
+      if (e.key === "Escape" && !home && !document.fullscreenElement) router.push(escapeTarget, { transitionTypes: ["folio-back"] });
     }
     anchor();
     window.addEventListener("hashchange", anchor);
@@ -107,41 +160,46 @@ export function SiteShell({ children }: { children: ReactNode }) {
       window.removeEventListener("hashchange", anchor);
       window.removeEventListener("keydown", key);
     };
-  }, [home, path, router, close, open]);
+  }, [home, path, router, escapeTarget, open]);
   return (
-    <div className={`portfolio ${home ? "entrance" : "interior"}`}>
+    <div data-palette={track} data-pinned={override || undefined} className={`portfolio ${home ? "entrance" : "interior"}`}>
       <a className="site-skip" href="#public-content">
         Skip to content
       </a>
       <header className="folio-head">
-        <MusicToggle />
-        {!home && (
-          <Link className="folio-close" href={close} transitionTypes={["folio-back"]}>
-            Close <span aria-hidden>×</span>
-          </Link>
-        )}
         <button className="open-index" aria-haspopup="dialog" onClick={open}>
           Index <IndexMark />
         </button>
+        <MusicToggle />
       </header>
       <noscript>
         <SiteNavigation />
       </noscript>
       <ViewTransition name="folio-content" default="none" update="auto"
-        onUpdate={(_, types) => animateScene(scene.current, types.includes("folio-back"))}>
+        onUpdate={(_, types) => {
+          if (!changed.current) return;
+          changed.current = false;
+          const direction = types.includes("folio-next") ? 1 : types.includes("folio-previous") ? -1 : undefined;
+          return animateScene(runway.current, direction, path);
+        }}>
         <div id="public-content" tabIndex={-1} data-path={path} data-search={search || undefined}>
-          {children}
+          <IndexGallery value={indexGallery}>{children}</IndexGallery>
         </div>
       </ViewTransition>
       <dialog className="folio-index" aria-label="Index" ref={dialog} onClose={() => { if (!dialog.current?.open) setPreviews(null); }}
+        onClick={(event) => {
+          if (event.target instanceof Element && !event.target.closest("nav,button,a,.folio-audio,.gallery-stepper")) dismiss();
+        }}
         onCancel={(event) => { event.preventDefault(); dismiss(); }}>
-        <button className="index-close" onClick={dismiss}>
-          Close <IndexMark />
-        </button>
-        <SoundControls />
-        <div className="index-row">
-          <nav aria-label="Portfolio">
-            <p>Index</p>
+        <header className="folio-head">
+          <button className="index-close" onClick={dismiss}>Close <IndexMark /></button>
+          {previews && <MusicToggle />}
+        </header>
+        <div className="index-shade index-top" data-tile="upper-light">
+          {home && <canvas className="departing-print" aria-hidden />}
+        </div>
+        <div className="index-row" ref={setIndexRow}>
+          <nav aria-label="Portfolio" data-tile="navigation">
             <div
               onPointerLeave={() => setHovered(null)}
               onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(null); }}
@@ -149,11 +207,21 @@ export function SiteShell({ children }: { children: ReactNode }) {
               {siteLinks.map(({ label, href }) => (
                 <Link
                   key={href}
-                  href={href}
+                  href={href === "/" ? back : href}
                   prefetch={false}
-                  aria-current={path === href || path.startsWith(href + "/") ? "page" : undefined}
+                  aria-current={href === currentSection ? "page" : undefined}
+                  data-previewing={href === highlighted || undefined}
                   className="index-destinations"
-                  onNavigate={() => { if (path === href && !search) dismiss(); }}
+                  onNavigate={(event) => {
+                    if (href === path && !search) {
+                      event.preventDefault();
+                      dismiss();
+                    } else if (home) {
+                      // The plate lives below the modal. Include its visible crop
+                      // in the outgoing tile even on touch, where no hover ran.
+                      dialog.current?.querySelectorAll<HTMLCanvasElement>(".departing-print").forEach(copyPrint);
+                    }
+                  }}
                   onPointerEnter={(event) => {
                     if (event.pointerType !== "touch") setHovered(href);
                   }}
@@ -164,37 +232,22 @@ export function SiteShell({ children }: { children: ReactNode }) {
                     } else setFocused(null);
                   }}
                 >
-                  <IndexLabel label={label} />
+                  <span>{label}</span>
                 </Link>
               ))}
             </div>
-            <Link
-              href={position.variant === "A" ? "/?variant=A" : "/"}
-              transitionTypes={["folio-back"]}
-              onNavigate={() => {
-                save({ variant: position.variant });
-                if (home) {
-                  dismiss();
-                  window.dispatchEvent(new Event("gallery:first"));
-                }
-              }}
-            >
-              First photograph ↖
-            </Link>
           </nav>
-          <div className="index-preview" aria-hidden="true">
-            {previews && <IndexPreview preview={hovered ?? focused} sources={previews} />}
+          <div className="index-window" aria-hidden="true" data-tile="print">
+            {home && previews && <canvas className="departing-print" />}
+            <div className="index-preview">
+              {previews && <IndexPreview preview={preview} gallery={home} onDestination={setHighlighted} sources={previews} photograph={position.print?.src} />}
+            </div>
           </div>
         </div>
-        {home ? (
-          <button className="index-back" onClick={dismiss}>
-            Back to photograph ↘
-          </button>
-        ) : (
-          <Link className="index-back" href={back} transitionTypes={["folio-back"]}>
-            Back to photograph ↘
-          </Link>
-        )}
+        <div className="index-shade index-bottom" data-tile="lower-light">
+          {home && previews && <canvas className="departing-print" aria-hidden />}
+        </div>
+        {home && previews && <div ref={setIndexControls} />}
       </dialog>
     </div>
   );

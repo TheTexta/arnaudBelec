@@ -7,7 +7,7 @@ import { dispatchBatch } from "./dispatch";
 
 const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" };
 const unavailable = () => Response.json({ error: "Newsletter is not available right now." }, { status: 503, headers });
-const generic = () => Response.json({ message: "If this address is eligible, a confirmation email will arrive. Follow its link to opt in. Check spam, or try again tomorrow." }, { status: 202, headers });
+const generic = () => Response.json({ message: "Check your inbox and spam folder for a confirmation link. Follow it to subscribe. If no email arrives, try again tomorrow." }, { status: 202, headers });
 
 async function ready() {
   const config = newsletterEnvironment();
@@ -71,8 +71,7 @@ export async function subscribe(request: Request) {
       // present. Next's after() keeps this work alive after the generic response.
       after(async () => { await sendMessage(message, `arnaud-optin:${hash(confirmation)}`); });
     }
-    // Same response for confirmed, suppressed, rate-limited, or a provider failure.
-    // This acknowledges the request, never claims subscription or delivery.
+    // A uniform response keeps subscription status private, even if delivery fails.
     return generic();
   } catch { return unavailable(); }
 }
@@ -88,32 +87,31 @@ export async function authorizedDispatcher(headers: Headers, verify = verifyToke
   try {
     if (!newsletterEnvironment()) return false;
     assertOrigin(headers);
-    // verifyToken checks Supabase identity and this project's access mode. An
-    // arbitrary CMS user-shaped object is never authentication evidence.
+    // Only a verified Supabase token can establish access to this project.
     const value = accessToken(headers, true);
     return !!value && !!await verify(value);
   } catch { return false; }
 }
 
 export async function tokenPage(request: Request, action: "confirm" | "unsubscribe") {
-  if (!newsletterEnvironment()) return page("Newsletter unavailable", "Subscriptions are not available right now. Please try again later.", 503);
+  if (!newsletterEnvironment()) return page("Newsletter unavailable", "Try again later.", 503);
   const value = new URL(request.url).searchParams.get("token") ?? "";
   if (!/^[A-Za-z0-9_-]{43}$/.test(value)) return page("Invalid link", "This newsletter link is invalid. Use the subscription form to request a new confirmation.", 400);
   try {
     const context = await ready();
-    if (!context) return page("Newsletter unavailable", "Please try again later.", 503);
+    if (!context) return page("Newsletter unavailable", "Try again later.", 503);
     // GET does not mutate state: email link scanners cannot opt in/out for people.
     if (request.method === "GET") return page(action === "confirm" ? "Confirm journal updates" : "Leave journal updates",
       action === "confirm" ? "Choose Confirm subscription to receive new journal entries by email." : "Choose Unsubscribe to stop journal emails.", 200, action, value);
     if (request.headers.get("origin") !== context.config.origin) return page("Request not accepted", "Open the email link and use its confirmation button.", 403);
     if (action === "unsubscribe") {
       await context.store.unsubscribe(value);
-      return page("Unsubscribe request complete", "If this link matched a subscription, it is now suppressed. No further journal updates will be sent; a message already in flight may still arrive.");
+      return page("Unsubscribe request complete", "If this link matched a subscription, we've stopped journal updates. An email already on its way may still arrive.");
     }
     return await context.store.confirm(value)
       ? page("Subscription confirmed", "You will receive new journal entries by email. Every update includes an unsubscribe link.")
-      : page("Link expired or already used", "This confirmation cannot be used. If you have not already confirmed, request a new link from the subscription form after 24 hours.", 400);
-  } catch { return page("Newsletter unavailable", "We could not complete this request. Please try again later.", 503); }
+      : page("Link expired or already used", "If you haven't confirmed yet, wait 24 hours and request a new link from the subscription form.", 400);
+  } catch { return page("Newsletter unavailable", "We couldn't complete your request. Try again later.", 503); }
 }
 
 export async function dispatch(request: Request) {
@@ -126,8 +124,8 @@ export async function dispatch(request: Request) {
     if (!await authorizedDispatcher(request.headers)) return Response.json({ error: "Sign in to Arnaud’s admin." }, { status: 403, headers });
     let data: Record<string, unknown>;
     try { data = await boundedJSON(request); }
-    catch { return Response.json({ error: "Send a JSON object with an optional limit (1–10)." }, { status: 400, headers }); }
-    if (Object.keys(data).some(key => key !== "limit") || (data.limit !== undefined && (!Number.isInteger(data.limit) || Number(data.limit) < 1 || Number(data.limit) > 10))) return Response.json({ error: "Batch limit must be 1–10." }, { status: 400, headers });
+    catch { return Response.json({ error: "Send a JSON object. The optional limit must be an integer from 1 to 10." }, { status: 400, headers }); }
+    if (Object.keys(data).some(key => key !== "limit") || (data.limit !== undefined && (!Number.isInteger(data.limit) || Number(data.limit) < 1 || Number(data.limit) > 10))) return Response.json({ error: "Use only the optional limit field, with an integer from 1 to 10." }, { status: 400, headers });
     const result = await dispatchBatch({ ...context, readPost: id => context.store.publishedPost(id) }, Number(data.limit ?? 10));
     return Response.json(result, { headers });
   } catch { return Response.json({ error: "Dispatch interrupted. Recorded attempts remain recoverable; do not resend outside the outbox." }, { status: 503, headers }); }

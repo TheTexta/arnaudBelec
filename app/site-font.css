@@ -1,5 +1,4 @@
-/* Both application roots use the same owner-supplied face. */
-html {
+html, .blog-admin {
   --font-non-photo-display: var(--font-site);
   --font-non-photo-text: var(--font-site);
   font-synthesis: none;

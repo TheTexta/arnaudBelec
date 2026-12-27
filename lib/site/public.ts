@@ -1,3 +1,4 @@
+import { localPreview } from "./local-preview";
 import { cache } from "react";
 import { projectCollections, siteExpansionEnabled } from "../cms/site-access";
 import { defaultSiteSettings, type ProjectKind, type PublicProject, type SiteSettings } from "./types";
@@ -30,13 +31,16 @@ export function toPublicProject(value: unknown, kind: ProjectKind, scope: Conten
 
 // All public CMS caches live only for one React server render. Persisting these
 // populated documents would also persist publication/media access decisions.
-const readPublicProjects = cache(async (kind: ProjectKind, selectedVideoIdsKey: string): Promise<PublicProject[]> => {
+const readPublicProjects = cache(async (kind: ProjectKind, selectedVideoIdsKey: string, requestedSlug?: string): Promise<PublicProject[]> => {
   const selectedVideoIds: string[] = JSON.parse(selectedVideoIdsKey);
+  const preview = await localPreview();
+  if (preview) return preview.projects.filter(project => project.kind === kind);
   if (!siteExpansionEnabled()) return [];
   const { readDocuments } = await import("../cms/store");
   const documents = sortPublished(await readDocuments(projectCollections[kind], "live"));
   const selected = new Set(kind === "video" ? selectedVideoIds.slice(0, 101) : []);
-  const summaries = documents.filter((doc, index) => index < 100 || selected.has(text(doc.id))).map(doc => ({
+  const requestedVideo = requestedSlug ? documents.find(doc => doc.slug === requestedSlug) : undefined;
+  const summaries = documents.filter((doc, index) => index < 100 || doc === requestedVideo || selected.has(text(doc.id))).map(doc => ({
     id: doc.id, _status: doc._status, title: doc.title, slug: doc.slug, excerpt: doc.excerpt,
     cover: doc.cover, year: doc.year, firstPublishedAt: doc.firstPublishedAt, credits: doc.credits, gallery: doc.gallery,
     ...(kind === "video" ? { film: doc.film, videoSource: doc.videoSource, youtubeUrl: doc.youtubeUrl }
@@ -45,14 +49,17 @@ const readPublicProjects = cache(async (kind: ProjectKind, selectedVideoIdsKey: 
   return (await hydrateDocuments(summaries, "live")).map(doc => toPublicProject(doc, kind));
 });
 
-export function getPublicProjects(kind: ProjectKind, selectedVideoIds: string[] = []): Promise<PublicProject[]> {
+export function getPublicProjects(kind: ProjectKind, selectedVideoIds: string[] = [], requestedVideoSlug?: string): Promise<PublicProject[]> {
   // Primitive canonical arguments allow independently constructed curation
   // arrays to share a read. Feed ordering is independent of this membership set.
   const selected = kind === "video" ? [...new Set(selectedVideoIds)].slice(0, 101).sort() : [];
-  return readPublicProjects(kind, JSON.stringify(selected));
+  const requestedSlug = kind === "video" && requestedVideoSlug && validSlug(requestedVideoSlug) ? requestedVideoSlug : undefined;
+  return readPublicProjects(kind, JSON.stringify(selected), requestedSlug);
 }
 
 export const getPublicProject = cache(async (kind: ProjectKind, slug: string): Promise<PublicProject | null> => {
+  const preview = await localPreview();
+  if (preview) return preview.projects.find(project => project.kind === kind && project.slug === slug) ?? null;
   if (!siteExpansionEnabled() || !validSlug(slug)) return null;
   const { readDocuments } = await import("../cms/store");
   const raw = (await readDocuments(projectCollections[kind], "live")).find(doc => doc.slug === slug && doc._status === "published");
@@ -88,6 +95,8 @@ export function toPublicSiteSettings(value: unknown, scope: ContentScope = "live
 }
 
 const readSettings = withPublicIntro(async () => {
+  const preview = await localPreview();
+  if (preview) return preview.settings;
   if (!siteExpansionEnabled()) return null;
   const { readDocuments } = await import("../cms/store");
   const result = (await readDocuments("site-settings", "live")).find(doc => doc._status === "published");

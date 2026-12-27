@@ -1,12 +1,9 @@
 # Payload + BlockNote: implementation and cutover
 
-> **Historical rollout record, not the current implementation guide.** The native
-> Lexical/Media replacement is implemented locally; see
-> [native-payload-journal.md](native-payload-journal.md). It has not been deployed,
-> and the complete journal reset/native migration/legacy retirement have not run
-> against production. BlockNote, import and legacy recovery commands below describe
-> the old release only; do not rerun them or use its rollback instructions after
-> the separately approved reset. Existing private receipts remain historical evidence.
+> Historical record. Do not rerun the BlockNote, import or recovery commands
+> below. The [later Journal reset](native-payload-journal.md) made these
+> rollback instructions unsafe. Keep the private receipts for reference.
+> Use the [custom CMS guide](custom-cms.md) for current operations.
 
 ## Status and scope
 
@@ -136,8 +133,8 @@ creation are always disabled. Migrations are explicit, never build/start hooks.
 After a disabled production build, run `npm run test:cms:disabled`. It starts a
 loopback-only server with an intentionally unreachable local database address,
 checks legacy admin and disabled CMS routes (including metadata/version routes),
-and rejects any database initialization in server output. Both the page and its
-metadata generation are gated before invoking Payload, not just the root layout.
+and fails if the server logs show database initialization. The layout, page
+and metadata generator each check the flag before calling Payload.
 
 ## Import and verification
 
@@ -171,8 +168,8 @@ edits. Its output contains counts/hash only; errors never print private document
 Source deployment with Payload disabled, CMS migration and Option 1 were approved
 in that order. The steps below were completed on 2026-11-02; they remain the
 requirements for future reviewed cutovers, not instructions to rerun role creation
-or overwrite the now-nonempty import target. Both shared-extension audits passed
-against **three real CMS roles**, not just synthetic or absent identities.
+or overwrite the populated import target. Both shared-extension audits passed
+with all three CMS roles.
 
 1. **Connectivity gate:** Payload needs a native Postgres connection from its
    server runtime. Current public Supabase HTTP API access is not sufficient.
@@ -298,7 +295,7 @@ Both infrastructure audits then passed against all three real CMS roles.
 See `../dextery-infrastructure/postgres/pgsodium/OPERATIONS.md` for exact source,
 native recovery proof, applied hashes and maintenance caveats.
 
-## Production cutover record — 2026-11-02
+## Production cutover, 2026-11-02
 
 - Fresh journal-only native restore passed for two posts, 11 revisions, three
   private media records and zero publications/publication-media rows. Full source
@@ -356,7 +353,7 @@ errors. No production writes, import, write pause or deployment were repeated.
 This is a local five-table journal recovery artifact, not an offsite backup,
 native CMS-version archive, media-byte backup or shared-Supabase recovery claim.
 
-## New-post media callback fix — deployed 2026-11-02
+## Media callback fix for new posts, 2026-11-02
 
 A browser regression reproduced media uploads retaining the unsaved post ID after
 the initial draft save. BlockNote creates its editor once, so passing replacement
@@ -396,7 +393,7 @@ application rollback. Private source/hash receipts are retained in ignored
 commit or push was made. This first correction still required an initial manual
 save; the follow-up below addresses uploads before that first save.
 
-## Initial-draft and publication feedback follow-up — deployed 2026-11-02
+## Draft and publication messages, 2026-11-02
 
 The previous isolated editor regression simulated a saved ID; it did not exercise
 Payload's full create screen. Full CMS browser reproduction confirmed that native
@@ -413,7 +410,7 @@ synchronization without a second content-creation API or implicit publication.
 
 Custom media transfers now set Payload's upload status, preventing Publish while
 bytes are still transferring/verifying, and report completion instead of leaving
-the last “Verifying…” message onscreen. Publication content requirements (including
+the last "Verifying…" message onscreen. Publication content requirements (including
 finished media and descriptive photograph captions) return a 400 body validation
 error with a visible inline instruction instead of a generic 500. The requirements
 and rollback behavior are unchanged; this is not permission to bypass them.

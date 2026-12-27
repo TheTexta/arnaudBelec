@@ -1,14 +1,10 @@
-# Circle of Fashion — extraction, layout and production rollout
+# Circle of Fashion import and release
 
-**Live:** <https://arnaud-belec.vercel.app/fashion/circle-of-fashion>.
-The owner-approved import, publication and scoped layout release completed on
-2026-11-06 (promotion at `2026-11-07T02:30:09Z` UTC). The production record below
-supersedes the earlier local-only gates; it does not approve the rest of main.
-
-The owner subsequently approved and deployed the full checkout, including P22 and
-the homepage, with Circle's content/publication preserved. See
-[`full-site-rollout-20261107.md`](full-site-rollout-20261107.md). The original
-scoped-release/font boundaries below are historical, not the current app scope.
+The owner approved import, publication and layout changes for
+<https://arnaud-belec.vercel.app/fashion/circle-of-fashion> on 2026-11-06.
+The release went live at `2026-11-07T02:30:09Z` UTC. Approval covered only
+Circle of Fashion. The later [full rollout](full-site-rollout-20261107.md)
+included P22 and the homepage and kept the collection published.
 
 The Fashion detail renderer borrows the centred **672px** reading column from
 Dexter's portfolio writeups, retaining Arnaud's existing font, colours, navigation
@@ -78,7 +74,7 @@ The scoped production release differs from the local main checkout. Do not
 deploy all of main for this layout: see `portfolio-intake-20261106.md` for the
 remaining migration/visual gates, including the existing P22 web-licence gate.
 
-## Historical local verification record — 2026-11-06
+## Local checks, 2026-11-06
 
 The implementation owner reports a fresh **10/10** SHA-256 and byte-count
 reverification of the downloaded JPEGs: **27,754,120 bytes**, each
@@ -90,10 +86,9 @@ design asset. The manifest proposes a new draft, first image as cover and nine
 remaining images as gallery; PHASSION and the existing private Fashion selection
 remain excluded.
 
-The finish documenter read the manifest/source text, renderer, scoped CSS,
-incumbent `DESIGN.md`/sidecar and portfolio structural reference, then opened all
-four mobile/desktop viewport/full-page screenshots and read
-`.local/fashion-browser/result.json`. The **13 passing browser checks** cover
+The review compared the manifest, source text, renderer and CSS with the
+design files and portfolio reference. It covered four desktop and mobile
+screenshots and `.local/fashion-browser/result.json`. The 13 browser checks covered
 copy once, source ordering, ten images, dimensions/natural ratios, no overflow,
 centred single-column layout/gutters, actual P22 glyphs, focus/back navigation,
 private/unknown 404s, Video's unchanged two-column desktop layout/controls and
@@ -102,40 +97,31 @@ link retained. Measured Fashion widths are (350px) at (390px) and (672px) at
 (1440px). These are actual local routes with ephemeral CMS/local-file content,
 not evidence of live CMS ingestion or production asset delivery.
 
-Completed checks reported by the implementation owner (not rerun by this
-documentation-only pass):
+The developer also reported these results:
 
-- `npm run lint` — passed.
-- `npm run typecheck` — passed.
-- `npm run test:site` — 40 tests passed, including five new renderer tests.
-- `node --test scripts/fashion/extract-circle-of-fashion.test.mjs` — four tests
-  passed: three parser cases and the existing-destination/no-overwrite case.
-- Isolated production Webpack build, CMS disabled — passed, with no dotenv,
-  nonlocal network blocked and a separate `.local` output.
-- `git diff --check` — passed.
-- Second isolated production Webpack build, CMS and site expansion enabled —
-  passed compilation, TypeScript, all 16 static pages and tracing. The initial
+- `npm run lint`, `npm run typecheck` and `git diff --check` passed.
+- `npm run test:site` passed 40 tests, including five new renderer tests.
+- `node --test scripts/fashion/extract-circle-of-fashion.test.mjs` passed
+  three parser cases and a check that existing files stayed intact.
+- The isolated Webpack production build passed with the CMS disabled,
+  no dotenv files, external requests blocked and separate `.local` output.
+- With the CMS and site expansion enabled, the second build passed
+  compilation, TypeScript, all 16 static pages and tracing. The initial
   attempt lacked a dummy `ARNAUD_CMS_ORIGIN` in the ignored verification preloader;
   setting it to `http://127.0.0.1:1` corrected test-harness configuration only,
   with no application source change, dotenv loading or production access.
 
-The mechanical detector ran once: eight pre-existing CSS colour/type-ramp
-advisories only, with no new colour/type values from this extension. An independent
-fresh read-only finish reviewer returned **SHIP**, no blocking findings, limited
-to the supplied local implementation/screenshots; it reran the three parser
-tests and inspected the other reported checks. The surface comparison and scope
-are recorded in `.impeccable/surfaces/fashion-projects.md`. Existing `DESIGN.md`
-and `.impeccable/design.json` were preserved, not regenerated.
+The CSS scan found eight existing colour and type warnings. The layout added
+no new values. An independent reviewer reran the three parser tests, inspected
+the other results and cleared the local code and screenshots. See
+`.impeccable/surfaces/fashion-projects.md`. `DESIGN.md` and
+`.impeccable/design.json` stayed unchanged.
 
-No documentation blocker was found for this scoped local record. That verdict
-does not approve the whole dirty checkout, production import, storage writes,
-publication, migration or deployment. Existing draft/publication/private-preview
-loaders remain the authority; the optional local fixture does not authorize live
-publication. The separate approval, font web-licence and main/category-only
-release gates were not approvals. The later production rollout below keeps the
-pending P22/homepage and wider expansion out of production.
+The review gave no permission to import, write files to storage, publish,
+migrate or deploy. The app still checked draft, preview and publication access.
+The release below excluded P22, the homepage and the rest of the expansion.
 
-## Approved production rollout — 2026-11-06
+## Approved production rollout, 2026-11-06
 
 ### Content and publication
 
