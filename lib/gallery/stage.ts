@@ -253,7 +253,7 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
       place(current.b);
       canvas.style.visibility = "hidden";
       layout(current.b, true);
-    } else if (!reduced.matches && !(motion && "step" in motion)) {
+    } else if (!reduced.matches) {
       let from = previous.sheet;
       if (fade) {
         const blend = surface(from.width, from.height).getContext("2d")!;
@@ -271,11 +271,6 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
     const still = !motion && !field.active;
     const keepFlow = refreshPlate && still;
     const repaint = refreshPlate || !!motion || !!fade;
-    if (refreshPlate) refresh(now);
-    if (fade) {
-      fade.opacity = 1 - clamp((now - fade.start) / fade.duration);
-      if (!fade.opacity || reduced.matches) fade = undefined;
-    }
     remainder += Math.max(0, Math.min(48, now - last)) * 0.15;
     const steps = Math.floor(remainder);
     remainder -= steps;
@@ -284,6 +279,13 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
     if (motion && (t === 1 || reduced.matches)) {
       place(current.b);
       motion = rowSnapshot = undefined;
+    }
+    // Rows and treatment dissolves need a stable target. Develop a late decode once they land.
+    const deferDecode = current.print.preview && motion && ("step" in motion || (!motion.slide && !motion.resizeOnly));
+    if (refreshPlate && !deferDecode) refresh(now);
+    if (fade) {
+      fade.opacity = 1 - clamp((now - fade.start) / fade.duration);
+      if (!fade.opacity || reduced.matches) fade = undefined;
     }
     if (motion && "step" in motion) {
       motion.position = motion.at(t);
@@ -304,25 +306,26 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
       const v = progress(t);
       place(current.b, motion.from.b, v);
       resizeSheet(ctx!, motion.from.b, current, v, dark, fade);
-    } else if (motion) {
-      const v = develop(t);
-      place(current.b, motion.from.b, v);
-      // Comparing two treatments of the same photograph still dissolves.
-      ctx!.drawImage(motion.from.sheet, 0, 0);
-      seams(ctx!, motion.from.b, dark);
-      ctx!.globalAlpha = v;
-      ctx!.drawImage(current.sheet, 0, 0);
-      seams(ctx!, current.b, dark);
-      ctx!.globalAlpha = 1;
     } else {
-      if (field.active) field.paint(current, steps);
+      if (motion) {
+        const v = develop(t);
+        place(current.b, motion.from.b, v);
+        // Comparing two treatments of the same photograph still dissolves.
+        ctx!.drawImage(motion.from.sheet, 0, 0);
+        seams(ctx!, motion.from.b, dark);
+        ctx!.globalAlpha = v;
+        ctx!.drawImage(current.sheet, 0, 0);
+        seams(ctx!, current.b, dark);
+        ctx!.globalAlpha = 1;
+      } else if (field.active) field.paint(current, steps);
       else ctx!.drawImage(current.sheet, 0, 0);
       if (fade) {
         ctx!.globalAlpha = fade.opacity;
         ctx!.drawImage(fade.from, 0, 0);
+        if (motion) seams(ctx!, motion.from.b, dark);
         ctx!.globalAlpha = 1;
       }
-      seams(ctx!, current.b, dark);
+      if (!motion) seams(ctx!, current.b, dark);
     }
     paintIndex();
     if (repaint && ((!motion && !fade) || now - lastSample >= 50)) {
@@ -402,8 +405,8 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
     const b = bounds(photo, variant, mono, expanded);
     const centre = load(photo, "high");
     const previousPreview = current?.print.photo.id === photo.id ? current.print.preview : undefined;
-    const progressive = !centre.ready && (!!previousPreview || (transition && "tone" in transition));
-    if (progressive && !centre.preview && imageURL(photo, 96) !== imageURL(photo)) {
+    const progressive = !!previousPreview || (!centre.ready && transition && "tone" in transition);
+    if (progressive && !centre.ready && !centre.preview && imageURL(photo, 96) !== imageURL(photo)) {
       const preview = new Image();
       preview.crossOrigin = "anonymous";
       preview.src = imageURL(photo, 96);
@@ -511,9 +514,15 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
         motion = { start, from, duration: 520 };
       } else if (from.b.strip !== b.strip) {
         motion = { start, from, duration: duration - lock, resizeOnly: true };
+        if (fade) {
+          const fitted = surface(b.w, b.h);
+          resizeSheet(fitted.getContext("2d")!, b, { b: from.b, sheet: fade.from }, 0, dark);
+          fade.from = fitted;
+        }
       }
     }
-    fade = dragPlate = undefined;
+    if (!motion || "step" in motion || motion.slide) fade = undefined;
+    dragPlate = undefined;
     scene = next;
     current = plate;
     renderCurrent = render;
