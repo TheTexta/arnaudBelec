@@ -11,7 +11,7 @@ import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { chromium } from "playwright";
 import { offlineEnvironment } from "../validation/run.mjs";
 import { initializeFixture } from "./fixture-database";
-import { verifyFilmArchive, verifyLoginControls, verifyMediaControls, verifyPhotographQueueControls, verifyReviewControls, verifySettingsControls } from "./verify-controls";
+import { verifyFilmArchive, verifyLibraries, verifyLoginControls, verifyMediaControls, verifyReviewControls, verifySettingsControls } from "./verify-controls";
 import { createSharedMediaFixture, verifySharedMedia } from "./shared-media-fixture";
 
 async function listen(server: Server) {
@@ -29,6 +29,9 @@ await pg.exec("set role arnaud_cms_runtime");
 const database = new PGLiteSocketServer({ db: pg, host: "127.0.0.1", port: 0, maxConnections: 5 });
 await database.start();
 const user = { id: "32345678-1234-4234-8234-123456789abc", email: "fixture@example.test", role: "authenticated" };
+const photoId = "42345678-1234-4234-8234-123456789abc";
+const otherPhotoId = randomUUID();
+let failNextCatalogueRead = false;
 const token = `${Buffer.from('{"alg":"HS256"}').toString("base64url")}.${Buffer.from(JSON.stringify({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.local`;
 const auth = createServer((request, response) => {
   response.setHeader("Content-Type", "application/json");
@@ -36,6 +39,16 @@ const auth = createServer((request, response) => {
     response.end(JSON.stringify({ access_token: token, refresh_token: "fixture", expires_in: 3600, token_type: "bearer", user }));
   } else if (request.url === "/auth/v1/user" && request.headers.authorization === `Bearer ${token}`) {
     response.end(JSON.stringify(user));
+  } else if (request.url?.startsWith("/rest/v1/arnaud_photographs?") && request.headers.authorization === "Bearer fixture") {
+    if (failNextCatalogueRead) {
+      failNextCatalogueRead = false;
+      response.writeHead(503).end("{}");
+      return;
+    }
+    response.end(JSON.stringify([photoId, otherPhotoId].map(id => ({
+      id, filename: `${id}.jpg`, title: id === photoId ? "West window" : "East door", storage_provider: "r2",
+      storage_path: `uploads/${id}.jpg`, image_width: 480, image_height: 720,
+    }))));
   } else if (request.url?.startsWith("/auth/v1/logout")) response.writeHead(204).end();
   else response.writeHead(401).end("{}");
 });
@@ -51,7 +64,7 @@ const child = spawn(process.execPath, [next, "start", "--hostname", "127.0.0.1",
     ...offlineEnvironment("build"), NODE_ENV: "production",
     ARNAUD_CMS_ENABLED: "true", ARNAUD_SITE_EXPANSION_ENABLED: "true", ARNAUD_CMS_ORIGIN: origin,
     ARNAUD_CMS_DATABASE_URL: `postgresql://arnaud_cms_runtime:fixture@${database.getServerConn()}/postgres`,
-    SUPABASE_ADMIN_USER_IDS: user.id, SUPABASE_URL: provider, NEXT_PUBLIC_SUPABASE_ANON_KEY: "fixture",
+    SUPABASE_ADMIN_USER_IDS: user.id, SUPABASE_URL: provider, NEXT_PUBLIC_SUPABASE_URL: provider, NEXT_PUBLIC_SUPABASE_ANON_KEY: "fixture",
     SUPABASE_SERVICE_ROLE_KEY: "test-only",
     R2_ACCOUNT_ID: "a".repeat(32), R2_ACCESS_KEY_ID: "fixture", R2_SECRET_ACCESS_KEY: "x".repeat(40),
     ...shared?.env,
@@ -74,6 +87,7 @@ try {
   const api = "/api/cms/documents/posts";
   const request = context.request;
   assert.equal((await request.get(api)).status(), 401);
+  assert.equal((await request.get("/api/cms/photographs")).status(), 401);
   assert.equal((await request.get("/api/cms/cms-users/init")).status(), 404);
   await page.goto("/cms");
   await verifyLoginControls(page, user.email);
@@ -83,7 +97,6 @@ try {
   if (!shared) assert.equal((await request.get("/api/cms/dextery-media/assets")).status(), 404);
   assert.equal((await request.post("/api/cms/cms-users/refresh-token", { headers: { Origin: origin } })).status(), 200);
   assert.equal((await request.post(api, { headers: { Origin: "https://other.invalid" }, data: {} })).status(), 403);
-  await verifyPhotographQueueControls(page);
   await page.goto("/cms/globals/site-settings");
   await page.getByRole("textbox", { name: "Introduction", exact: true }).waitFor();
   assert.equal((await pg.query("select id from arnaud_cms.site_settings")).rows.length, 0);
@@ -99,11 +112,20 @@ try {
   ] } };
   const data = { title: "Fixture story", body, slug: "fixture-story" };
   const mediaId = "62345678-1234-4234-8234-123456789abc";
+  await pg.exec(`insert into arnaud_cms.media (id, filename, verified, mime_type, filesize, created_at)
+    select gen_random_uuid(), 'final-interview-festival-film-soundtrack-master-' || n || '.mp3', true, 'audio/mpeg', 512, now() - interval '1 day'
+    from generate_series(1, 11) as n`);
+  const otherMediaId = randomUUID();
   await pg.query(`insert into arnaud_cms.media (id, filename, verified, alt, sha256, mime_type, filesize, prefix, _objectkey, upload_identity)
-    values ($1::uuid, 'fixture.jpg', true, 'Demo photo', $2, 'image/jpeg', 128, 'journal-native', $1::text, $1::text)`, [mediaId, "a".repeat(64)]);
+    values ($1::uuid, 'fixture.jpg', true, 'Demo photo', $2, 'image/jpeg', 128, 'journal-native', $1::text, $1::text),
+           ($3::uuid, 'second.jpg', true, 'Other photo', $2, 'image/jpeg', 128, 'journal-native', $3::text, $3::text)`,
+    [mediaId, "a".repeat(64), otherMediaId]);
+  const mediaBefore = await pg.query("select id from arnaud_cms.media order by id");
+  failNextCatalogueRead = true;
+  await verifyLibraries(page, { photoId, otherPhotoId, mediaId, otherMediaId });
   await verifyMediaControls(page, mediaId);
   await page.goto("/cms/collections/media");
-  await page.getByRole("button", { name: /Inspect file/ }).click();
+  await page.getByRole("button", { name: /Inspect file fixture\.jpg/ }).click();
   await page.getByRole("button", { name: "Check visibility and usage" }).click();
   await page.getByText("New public access denied").waitFor();
   assert.equal(await page.getByText("Coverage is incomplete:").count(), 0);
@@ -174,7 +196,7 @@ try {
   await command({ ...deletion, revision: hidden.editRevision });
   assert.equal((await pg.query("select id from arnaud_cms._posts_v")).rows.length, 0);
   assert.equal((await pg.query("select id from arnaud_cms.posts")).rows.length, 0);
-  assert.equal((await pg.query("select id from arnaud_cms.media")).rows.length, 1);
+  assert.deepEqual((await pg.query("select id from arnaud_cms.media order by id")).rows, mediaBefore.rows);
   const { default: sharp } = await import("sharp");
   const stillImage = await sharp({ create: { width: 128, height: 72, channels: 3, background: "#999999" } }).png().toBuffer();
   const stillHash = createHash("sha256").update(stillImage).digest("hex");

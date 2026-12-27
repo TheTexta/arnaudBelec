@@ -1,7 +1,7 @@
 import { CmsError } from "./database";
 import type { Doc } from "./model";
 import { HOME_SECTIONS, DEFAULT_HOME_PALETTE, validHexColour } from "../site/homepage";
-import { loadPublicPhotographs } from "../supabase-public";
+import { readPhotographCatalogue } from "../supabase-public";
 import { mediaId, uuid, type MediaUse } from "./site-access";
 
 export const validHomeColour = (value: unknown) => validHexColour(value) || "Use a six-digit hex colour, such as #ff278f.";
@@ -44,6 +44,12 @@ export function homepageFields(value: unknown, publishing: boolean): Doc {
   return result;
 }
 
+async function requirePhotographs() {
+  const photos = await readPhotographCatalogue();
+  if (photos === null) throw new CmsError("Couldn’t load published photographs. Try again.", 503);
+  return photos;
+}
+
 export async function homepageMediaUses(value: unknown, publishing: boolean): Promise<MediaUse[]> {
   const home = homepageFields(value, publishing);
   const uses: MediaUse[] = [];
@@ -54,7 +60,7 @@ export async function homepageMediaUses(value: unknown, publishing: boolean): Pr
     if (publishing && choice.source === "photograph" && typeof choice.photographId === "string") selectedPhotos.push({ path: `homepage.${key}`, id: choice.photographId });
   }
   if (selectedPhotos.length) {
-    const photographs = new Map((await loadPublicPhotographs()).map(photo => [photo.id, photo]));
+    const photographs = new Map((await requirePhotographs()).map(photo => [photo.id, photo]));
     for (const { path, id } of selectedPhotos) {
       const photo = photographs.get(id);
       if (!photo) fail(`${path}.photographId`, "That photograph is unavailable. Choose a current published photograph and publish again.");
@@ -66,5 +72,5 @@ export async function homepageMediaUses(value: unknown, publishing: boolean): Pr
 
 // Authentication belongs to the route; this returns no private catalogue fields.
 export async function homepagePhotographs(): Promise<{ id: string; title: string; url: string }[]> {
-  return (await loadPublicPhotographs()).map(({ id, title, filename, src }) => ({ id, title: title || filename, url: src }));
+  return (await requirePhotographs()).map(({ id, title, filename, src }) => ({ id, title: title || filename, url: src }));
 }

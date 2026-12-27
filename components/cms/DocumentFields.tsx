@@ -1,15 +1,16 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- Private, access-checked CMS media and published contact sheets. */
 import { useEffect, useId, useState, type ReactNode } from "react";
 import type { Doc, Kind } from "@/lib/cms/model";
-import { Action, Checkbox, Field, ImageGallery, Notice, Select, galleryItem } from "@/lib/shared-cms/react";
+import { Action, Checkbox, Field, Notice, Select } from "@/lib/shared-cms/react";
 import { DEFAULT_HOME_PALETTE, HOME_SECTIONS, validHexColour } from "@/lib/site/homepage";
 import { imageURL } from "@/lib/gallery/model";
 import RichEditor from "./RichEditor";
 import MediaLibrary from "./MediaLibrary";
 import SharedMediaLibrary from "./SharedMediaLibrary";
 import { SharedMedia } from "@/components/media/SharedMedia";
+import { PhotographGallery, usePublishedPhotographs, type Catalogue } from "./PhotographGallery";
+import { mediaSource, PreviewImage } from "./PreviewImage";
 import { cmsRequest } from "./request";
 import { ids, object, rows, text } from "./studio-model";
 
@@ -63,11 +64,6 @@ function OrderActions({ label, index, length, disabled, onMove, onRemove }: {
   </div>;
 }
 
-function PrivateThumbnail({ id, label }: { id: string; label: string }) {
-  const [failed, setFailed] = useState(false);
-  return failed ? <span className="cms-note">Preview unavailable</span> : <img src={`/blog/media/${encodeURIComponent(id)}`} alt={label} loading="lazy" onError={() => setFailed(true)} />;
-}
-
 function MediaField({ label, value, kind, multiple = false, onChange, disabled, hint }: {
   label: string; value: unknown; kind: "image" | "video" | "audio"; multiple?: boolean; onChange: Change; disabled: boolean; hint?: string;
 }) {
@@ -80,7 +76,7 @@ function MediaField({ label, value, kind, multiple = false, onChange, disabled, 
   }
   return <fieldset className="cms-studio-picker"><legend>{label}</legend>{hint ? <p className="cms-note">{hint}</p> : null}
     {selected.length ? <ol className="cms-studio-selections">{selected.map((id, index) => <li key={`${id}-${index}`}>
-      {kind === "image" ? <div className="cms-studio-thumb"><PrivateThumbnail key={id} id={id} label={`${label} ${index + 1}`} /></div> : null}
+      {kind === "image" ? <div className="cms-studio-thumb"><PreviewImage src={mediaSource(id)} alt={`${label} ${index + 1}`} /></div> : null}
       <a href={`/cms/collections/media/${encodeURIComponent(id)}`} target="_blank" rel="noopener noreferrer">{kind === "image" ? "Image" : kind === "video" ? "Film" : "Audio"} {multiple ? index + 1 : ""}<span className="cms-note"> · {id}</span></a>
       {multiple ? <OrderActions label={`${label} ${index + 1}`} index={index} length={selected.length} disabled={disabled}
         onMove={offset => onChange(move(selected, index, offset))} onRemove={() => onChange(selected.filter((_, row) => row !== index))} />
@@ -107,40 +103,6 @@ function SharedFilmField({ id, disabled, onChange }: { id: string; disabled: boo
   </fieldset>;
 }
 
-type Photograph = { id: string; title: string; url: string };
-
-function usePublishedPhotographs(hasSelections: boolean) {
-  const [photos, setPhotos] = useState<Map<string, Photograph> | null>(null);
-  const [error, setError] = useState("");
-  const [attempt, setAttempt] = useState(hasSelections ? 1 : 0);
-  useEffect(() => {
-    if (!attempt) return;
-    const controller = new AbortController();
-    void cmsRequest("/api/cms/photographs", { signal: controller.signal }).then(data => {
-      if (!controller.signal.aborted) setPhotos(new Map((data.docs as Photograph[]).map(photo => [photo.id, photo])));
-    }).catch(reason => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Photographs could not be loaded."); });
-    return () => controller.abort();
-  }, [attempt]);
-  return { photos, error, load: () => setAttempt(value => value || 1), retry: () => { setError(""); setAttempt(value => value + 1); } };
-}
-
-type Catalogue = ReturnType<typeof usePublishedPhotographs>;
-
-function PhotographChoices({ catalogue, onSelect, disabled }: { catalogue: Catalogue; onSelect: (id: string) => void; disabled: boolean }) {
-  const { photos, error, retry } = catalogue;
-  const [search, setSearch] = useState("");
-  if (error) return <><Notice error>{error}</Notice><Action onClick={retry}>Retry photographs</Action></>;
-  if (!photos) return <Notice>Loading published photographs…</Notice>;
-  const matches = [...photos.values()].filter(photo => `${photo.title} ${photo.id}`.toLowerCase().includes(search.toLowerCase()));
-  return <div className="cms-studio-photo-choices"><Field label="Find a photograph"><input type="search" value={search} onChange={event => setSearch(event.target.value)} /></Field>
-    {!matches.length ? <p>No matching published photographs.</p> : <ImageGallery label="Published photographs">{matches.map(photo => <div key={photo.id} {...galleryItem()}>
-      <button className="cms-thumbnail" type="button" disabled={disabled} aria-label={`Choose ${photo.title || "photograph"}`} onClick={() => onSelect(photo.id)}>
-        <img src={imageURL({ src: photo.url }, 384)} alt={photo.title} loading="lazy" />
-      </button><span className="cms-gallery-caption">{photo.title || photo.id}</span>
-    </div>)}</ImageGallery>}
-  </div>;
-}
-
 function PhotographField({ catalogue, label, value, onChange, disabled, multiple = false }: { catalogue: Catalogue; label: string; value: unknown; onChange: Change; disabled: boolean; multiple?: boolean }) {
   const [open, setOpen] = useState(false);
   const selected = multiple ? rows(value).map(row => text(row.photographId)) : text(value) ? [text(value)] : [];
@@ -148,7 +110,7 @@ function PhotographField({ catalogue, label, value, onChange, disabled, multiple
   const list = <ol className="cms-studio-selections">{selected.map((id, index) => {
       const photo = catalogue.photos?.get(id);
       return <li key={`${id}-${index}`}>
-        {photo ? <div className="cms-studio-thumb"><img src={imageURL({ src: photo.url }, 384)} alt="" loading="lazy" /></div> : null}
+        {photo ? <div className="cms-studio-thumb"><PreviewImage src={imageURL({ src: photo.url }, 384)} alt="" /></div> : null}
         <span title={id}>{multiple ? `${index + 1}. ` : ""}{photo?.title || id}</span>
         {multiple ? <OrderActions label={`${label} ${index + 1}`} index={index} length={selected.length} disabled={disabled}
           onMove={offset => apply(move(selected, index, offset))} onRemove={() => apply(selected.filter((_, row) => row !== index))} />
@@ -162,7 +124,7 @@ function PhotographField({ catalogue, label, value, onChange, disabled, multiple
       setOpen(event.currentTarget.open);
       if (event.currentTarget.open) catalogue.load();
     }}><summary>{multiple ? "Add a photograph" : "Choose a photograph"}</summary>
-      {open ? <PhotographChoices catalogue={catalogue} disabled={disabled} onSelect={id => { apply(multiple ? [...new Set([...selected, id])] : [id]); setOpen(false); }} /> : null}
+      {open ? <PhotographGallery catalogue={catalogue} onSelect={id => { apply(multiple ? [...new Set([...selected, id])] : [id]); setOpen(false); }} /> : null}
     </details> : null}
   </fieldset>;
 }
