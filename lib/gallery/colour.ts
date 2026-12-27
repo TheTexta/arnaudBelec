@@ -75,26 +75,31 @@ function hueChord(h: number, lightness: number) {
 }
 
 export type Tone = ReturnType<typeof describe>;
-export function palette(photo: Photo) {
+export function palette(photo: Photo, mono = false) {
   const swatches = photo.palette.length ? photo.palette : [{ hex: photo.backgroundHex || "#382c29", weight: 1 }];
   return swatches.map(({ hex, weight }) => ({
-    ...describe([1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))),
+    ...describe([1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), mono),
     wt: clamp(weight, 0.001, 1),
   }));
 }
 export function matcher(photos: Photo[], mono: boolean) {
-  const choices = photos.map((photo) => ({ photo, bin: palette(photo) }));
+  const choices = photos.map((photo) => ({ photo, bin: palette(photo, mono) }));
   const series = new Map(photos.map((photo) => [photo.id, photo.title?.trim()]));
   return (f: Tone, id: string, trail: string[]) => {
-    let best: Photo | undefined,
+    let best: { photo: Photo; colour: string } | undefined,
       score = -Infinity;
     for (const { photo, bin } of choices) {
       if (photo.id === id || (!photo.palette.length && !photo.backgroundHex)) continue;
+      let closest = Infinity, colour = "";
       let mass = 0,
         near = 0;
       for (const b of bin) {
         const dl = (f.l - b.l) * (mono ? 1 : f.ch < 0.039 ? 0.95 : 0.59);
         const d2 = dl * dl + ((f.a - b.a) * 1.53) ** 2 + ((f.c - b.c) * 1.53) ** 2;
+        if (d2 < closest) {
+          closest = d2;
+          colour = b.name;
+        }
         // Seven swatches represent much broader clusters than a pixel histogram.
         const contribution = 1 / (1 + d2 / (mono ? 0.011 : 0.014));
         mass += b.wt * contribution ** 2;
@@ -108,7 +113,7 @@ export function matcher(photos: Photo[], mono: boolean) {
       if (distance < trail.length && distance < 5) value *= [0.025, 0.18, 0.45, 0.65, 0.8][distance];
       if (value > score) {
         score = value;
-        best = photo;
+        best = { photo, colour };
       }
     }
     return best;

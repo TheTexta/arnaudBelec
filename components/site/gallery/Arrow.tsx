@@ -17,6 +17,7 @@ export function Arrow({ direction, onClick }: { direction: -1 | 1; onClick: () =
       id = 0;
       const rect = button.getBoundingClientRect(),
         width = rect.width;
+      if (!width) return;
       const dx = (x - (direction === 1 ? rect.left + 26 : rect.right - 26)) * direction,
         dy = y - rect.top - rect.height / 2;
       const aim = media.matches
@@ -52,6 +53,8 @@ export function Arrow({ direction, onClick }: { direction: -1 | 1; onClick: () =
       wake();
     }
     draw();
+    const observer = new ResizeObserver(wake);
+    observer.observe(button);
     window.addEventListener("pointermove", move);
     document.addEventListener("pointerleave", reset);
     window.addEventListener("resize", wake);
@@ -59,6 +62,7 @@ export function Arrow({ direction, onClick }: { direction: -1 | 1; onClick: () =
     button.addEventListener("blur", reset);
     return () => {
       cancelAnimationFrame(id);
+      observer.disconnect();
       window.removeEventListener("pointermove", move);
       document.removeEventListener("pointerleave", reset);
       window.removeEventListener("resize", wake);

@@ -55,9 +55,11 @@ a ring. The centre still samples the gallery, but clicking follows the
 control’s own action. Away from the gallery, keep the last sample or use
 the palette glow if there is no sample yet.
 
-Hovering over a light pane shows the colour and title in the header
-and leaves the pane visible. Each character in the centre header finishes its slide
-before taking the latest colour, title or hint, skipping intermediate changes.
+The cursor samples the current print or light pane. The header names the
+closest colour in the destination photograph’s palette, keeping the photograph
+a surprise. The keyboard control names the colour it follows, too. Hovering
+over a neighbouring photograph still shows its title. Each character finishes
+its slide before taking the latest colour, title or hint.
 Reduced motion keeps the arcs still and updates the text immediately.
 Touchscreens use gestures without a custom cursor.
 
@@ -97,6 +99,11 @@ the same light locally without waiting for the worker.
 Other changes, including Backspace and thumbnail jumps, move each tile
 separately. The tiles nearest the B&W/Colour button or the colour you select
 move first.
+
+When you follow a colour, the gallery starts the transition with a gradient
+from the next photograph’s palette. A blurred preview appears if it loads
+first. The full print fades in when ready. Reduced motion skips the fade.
+If the gallery already has the full print, it skips both placeholders.
 
 Pointer entry and small tremors leave the water still. Continuous movement
 leaves a light wake every six CSS pixels, including slow movement. A touch

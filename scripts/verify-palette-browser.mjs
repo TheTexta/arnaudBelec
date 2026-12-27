@@ -125,19 +125,23 @@ async function waitForPrint(page, photo, fallback) {
 }
 
 async function watchReducedMotionJump(page, title) {
-  await page.evaluate(title => {
+  await page.evaluate(({ title, grey }) => {
     const gallery = document.querySelector("main.gallery");
-    window.printCommit = new Promise(resolve => {
-      const observer = new MutationObserver(() => {
-        if (gallery.querySelector(".gallery-print")?.alt !== title) return;
-        observer.disconnect();
-        const canvas = gallery.querySelector("canvas.plate");
-        const pixel = canvas.getContext("2d").getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data;
-        resolve([...pixel].slice(0, 3));
-      });
-      observer.observe(gallery, { subtree: true, childList: true });
+    const canvas = gallery.querySelector("canvas.plate");
+    const centre = () => [...canvas.getContext("2d").getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data].slice(0, 3);
+    window.printFrames = [];
+    const observer = new MutationObserver(() => {
+      if (gallery.querySelector(".gallery-print")?.alt !== title) return;
+      observer.disconnect();
+      const record = () => {
+        const pixel = centre();
+        if (String(pixel) !== String(window.printFrames.at(-1))) window.printFrames.push(pixel);
+        if (String(pixel) !== String(grey)) requestAnimationFrame(record);
+      };
+      record();
     });
-  }, title);
+    observer.observe(gallery, { subtree: true, childList: true });
+  }, { title, grey });
 }
 
 function localRequests(route) {
@@ -225,7 +229,7 @@ try {
         const errors = [];
         page.on("pageerror", error => errors.push(error.message));
         const chords = () => page.evaluate(() => window.__paletteChords);
-        const related = page.getByRole("button", { name: /^Next related photograph:/ });
+        const related = page.getByRole("button", { name: /^Follow / });
         redirects.push({ ...await checkRedirect(page, "/photos", "/"), width, mode });
         await waitForPrint(page, probePhoto, fallback);
 
@@ -244,13 +248,28 @@ try {
             assert.deepEqual(await chords(), [], "Row navigation must not emit a colour chord.");
           } else {
             if (reduced) await watchReducedMotionJump(page, keyboardMatch.title);
-            await page.getByRole("button", { name: `Next related photograph: ${keyboardMatch.title}` }).press("Enter");
+            const colour = ["Crimson", "Amber", "Violet"][index - 1];
+            const follow = page.getByRole("button", { name: `Follow ${colour}`, exact: true });
+            await follow.press("Enter");
             await page.waitForURL(origin + galleryPath(keyboardMatch));
             await waitForPrint(page, keyboardMatch, fallback);
             assert.deepEqual(await chords(), [fixtures[index].chord], `Expected one chord for ${photo.title}'s first swatch.`);
             if (reduced) {
-              assert.deepEqual(await page.evaluate(() => window.printCommit), grey,
-                "The reduced-motion canvas must already show the destination when the print changes.");
+              await page.waitForFunction(grey => String(window.printFrames.at(-1)) === String(grey), grey);
+              const frames = await page.evaluate(() => window.printFrames);
+              // Only the adjacent print can already have the destination decoded.
+              if (photo !== seven || frames.length > 1) {
+                const [r, g, b] = frames[0];
+                assert.ok(r > g && g > b && b > gold[2] && r < gold[0], `Expected the gold-to-violet gradient: ${frames[0]}`);
+                assert.deepEqual(frames.slice(1), [grey], "Reduced motion must swap the gradient for the print without fading");
+              }
+              await page.keyboard.press("Backspace");
+              await waitForPrint(page, photo, false);
+              await watchReducedMotionJump(page, keyboardMatch.title);
+              await follow.press("Enter");
+              await waitForPrint(page, keyboardMatch, false);
+              assert.deepEqual(await page.evaluate(() => window.printFrames), [grey],
+                "The reduced-motion canvas must show a cached print immediately.");
             }
           }
           assert.equal(await page.getByText("Photograph unavailable.", { exact: true }).count(), 0);

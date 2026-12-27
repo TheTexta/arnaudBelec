@@ -18,7 +18,7 @@ test("each moving character finishes before taking just its most recent target",
     matchMedia: () => ({ matches: reduced }),
     requestAnimationFrame: (callback: FrameRequestCallback) => pending.push(callback),
   });
-  const show = (title: string, colour?: string) => colourCue(label as unknown as HTMLElement, title, colour);
+  const show = (text: string) => colourCue(label as unknown as HTMLElement, text);
   const frame = () => pending.splice(0).forEach(callback => callback(0));
   try {
     show("AB");
@@ -57,23 +57,18 @@ test("each moving character finishes before taking just its most recent target",
     assert.equal(label.querySelectorAll("i").length, 1);
     assert.equal(label.querySelector("i")?.textContent, "e\u0301");
     label.hidden = true;
-    show("Portrait", "Blue");
-    const title = label.querySelector(".cue-line")!.lastElementChild!;
-    show("Portrait", "Silver");
-    frame();
-    assert.equal(title.textContent, "Portrait");
-    assert.equal(title.querySelectorAll("[data-letter]").length, 0);
-    assert.equal(label.querySelector(".sr-only")?.textContent, "Silver → Portrait");
-    const visual = label.querySelector(".cue-line");
+    show("Coral");
+    assert.equal(label.querySelector(".sr-only")?.textContent, "Coral");
+    const visual = label.querySelector(".cue-line")!;
     const hint = (text: string) => showHint(label as unknown as HTMLElement, text);
     hint("Pick a shade to follow");
     frame();
     assert.equal(label.querySelector(".cue-line"), visual);
     assert.equal(label.getAttribute("aria-hidden"), "true");
-    const entering = title.querySelectorAll("i")[1];
+    const entering = visual.querySelectorAll("i")[1];
     assert.equal(entering.dataset.letter, "o");
     assert.equal(entering.textContent, "i");
-    show("Black", "Ink");
+    show("Blue");
     frame();
     assert.equal(entering.textContent, "i", "Crossing the print again lets the hint finish.");
     entering.getAnimations()[0].finish();

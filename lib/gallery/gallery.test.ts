@@ -318,9 +318,18 @@ test("continuous sampling uses sRGB swatches, skips self, penalises repeats and 
   assert.equal(crimson.chord, 5);
   assert.equal(describe([255, 255, 255], true).chord, 6);
   const pick = matcher(p, false);
-  assert.equal(pick(crimson, "one", [])?.id, "two");
-  assert.equal(pick(crimson, "one", ["two"])?.id, "three");
+  assert.equal(pick(crimson, "one", [])?.photo.id, "two");
+  assert.equal(pick(crimson, "one", ["two"])?.photo.id, "three");
   assert.equal(matcher([p[0]], false)(crimson, "one", []), undefined);
+});
+
+test("a colour cue names the nearest destination swatch, including a secondary shade", () => {
+  const target = photo("destination", "#ffffff");
+  target.palette.push(...photo("secondary", "#ff0000").palette);
+  const sample = describe([255, 128, 128]);
+  assert.equal(sample.name, "Coral");
+  assert.equal(matcher([target], false)(sample, "source", [])?.colour, "Crimson");
+  assert.equal(matcher([target], true)(sample, "source", [])?.colour, "Stone");
 });
 
 test("the same exposure follows the active palette from shadow to flare and highlight", () => {
