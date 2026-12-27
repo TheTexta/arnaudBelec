@@ -6,6 +6,7 @@ import { siteExpansionEnabled } from "./site-access";
 import { getPublicProject, getPublicProjects, getPublicSiteSettings, toPublicProject, toPublicSiteSettings } from "../site/public";
 import { defaultSiteSettings } from "../site/types";
 import { homepageMediaUses, homepagePhotographs, validHomeColour } from "./homepage";
+import { loadPublicPhotographs } from "../supabase-public";
 
 const id = "12345678-1234-4234-8234-123456789abc";
 const image = { id, filename: "image.png", verified: true, sha256: "a".repeat(64), mimeType: "image/png", alt: "An image", url: "https://private.invalid/signed", uploadIdentity: "secret-key" };
@@ -82,4 +83,22 @@ test("homepage photograph picker returns the narrow application-owned contract",
     };
     assert.deepEqual(await homepagePhotographs(), [{ id, title: "Fixture photograph", url: `https://media.dextery.dev/arnaudbelec/uploads/${id}.png` }]);
   } finally { process.env = env; globalThis.fetch = fetch; }
+});
+
+test("Studio distinguishes an empty catalogue from an unavailable catalogue and legacy bucket", async t => {
+  const env = { ...process.env }, fetch = globalThis.fetch;
+  t.after(() => { process.env = env; globalThis.fetch = fetch; });
+  Object.assign(process.env, { NEXT_PUBLIC_SUPABASE_URL: "https://catalogue.example.test", NEXT_PUBLIC_SUPABASE_ANON_KEY: "fixture-only" });
+  globalThis.fetch = async () => Response.json([]);
+  assert.deepEqual(await homepagePhotographs(), []);
+
+  globalThis.fetch = async input => String(input).includes("/rest/") ? Response.json([]) : new Response(null, { status: 503 });
+  await assert.rejects(homepagePhotographs(), { status: 503 });
+  globalThis.fetch = async () => new Response(null, { status: 503 });
+  await assert.rejects(homepagePhotographs(), { status: 503 });
+  await assert.rejects(homepageMediaUses({ photography: { source: "photograph", photographId: id } }, true), { status: 503 });
+  assert.deepEqual(await loadPublicPhotographs(), []);
+  delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  await assert.rejects(homepagePhotographs(), { status: 503 });
+  assert.deepEqual(await loadPublicPhotographs(), []);
 });
