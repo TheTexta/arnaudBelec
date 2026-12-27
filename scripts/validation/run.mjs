@@ -10,6 +10,7 @@ export function offlineEnvironment(mode, inherited = process.env) {
   for (const key of ["PATH", "HOME", "TMPDIR", "SYSTEMROOT", "WINDIR"]) {
     if (inherited[key]) env[key] = inherited[key];
   }
+  if (mode === "e2e" && inherited.DEX_EVIDENCE_DIR) env.DEX_EVIDENCE_DIR = inherited.DEX_EVIDENCE_DIR;
   return {
     ...env,
     NODE_ENV: mode === "test" || mode === "coverage" ? "test" : "production",

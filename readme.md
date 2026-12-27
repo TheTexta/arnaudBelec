@@ -123,8 +123,14 @@ databases with production credentials. Never expose privileged keys as `NEXT_PUB
 
 ## Checks and documentation
 
+`npm run check:features` validates the [feature map](verification/features.json),
+CMS hashes and browser imports. Update `verification/check.mjs` and
+`verification/imports.mjs` together from the infrastructure toolkit.
+For the enabled Studio, run `npm run build:offline` followed by
+`npm run test:cms:workspace` with synthetic Auth and disposable PGlite.
+
 Run `npm run doctor` for read-only local Node/dependency diagnostics, `npm run check`
-for lint/typecheck, and `npm test` (or `npm run test:unit`) for offline unit and
+for feature checks, lint and type checking, and `npm test` (or `npm run test:unit`) for offline unit and
 integration tests. Use `npm run lint:fix` for automatic ESLint fixes and
 `npm run test:coverage` for a coverage report on the same tests. `npm run verify`
 adds a safe offline production build.

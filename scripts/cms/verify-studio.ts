@@ -248,3 +248,4 @@ try {
   await pg.close();
   await shared?.close();
 }
+if (process.env.DEX_EVIDENCE_DIR) console.log("DEX_COMPLETE " + JSON.stringify({ id: "arnaud.studio" }));

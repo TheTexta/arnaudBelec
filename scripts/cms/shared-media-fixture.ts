@@ -222,4 +222,5 @@ export async function verifySharedMedia(page: Page, fixture: Awaited<ReturnType<
   assert.equal(fixture.grants.size, 1);
   assert.equal((await fetch(origin + postPath)).status, 200);
   await run("posts", { action: "unpublish", id: postId, revision: restored.editRevision });
+  if (process.env.DEX_EVIDENCE_DIR) console.log("DEX_COMPLETE " + JSON.stringify({ id: "arnaud.shared-media" }));
 }

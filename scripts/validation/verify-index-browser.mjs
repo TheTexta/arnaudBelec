@@ -75,4 +75,5 @@ export async function verifyIndex(origin) {
   } finally {
     await browser.close();
   }
+  if (process.env.DEX_EVIDENCE_DIR) console.log("DEX_COMPLETE " + JSON.stringify({ id: "arnaud.index" }));
 }
