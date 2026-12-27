@@ -104,6 +104,8 @@ When you follow a colour, the gallery starts the transition with a gradient
 from the next photograph’s palette. A blurred preview appears if it loads
 first. The full print fades in when ready. Reduced motion skips the fade.
 If the gallery already has the full print, it skips both placeholders.
+If a photograph fails to load after you move on, Backspace skips it and
+returns to the last available photograph.
 
 Pointer entry and small tremors leave the water still. Continuous movement
 leaves a light wake every six CSS pixels, including slow movement. A touch

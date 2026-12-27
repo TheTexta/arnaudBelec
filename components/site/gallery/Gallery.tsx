@@ -291,7 +291,16 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
     if (pending.current === generation.current) return;
     if (!recover(state, expanded)) setFailed(true);
   }
-  async function go(to: Selection, transition?: Transition, retrace = false) {
+  function retrace(end: number) {
+    for (let i = end - 1; i >= 0; i--) {
+      const last = trail[i];
+      if (!sets[last.mode].some(p => p.id === last.id)) continue;
+      void go(last, undefined, i);
+      return true;
+    }
+    return false;
+  }
+  async function go(to: Selection, transition?: Transition, trailIndex?: number) {
     indexGallery?.dismiss();
     hide();
     setHint(true);
@@ -304,6 +313,8 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
     const renderer = engine.current;
     const ok = !renderer || (await renderer.show(scene(next), transition, false).catch(() => false));
     if (version !== generation.current) return;
+    // A preview can enter the trail before its full photograph fails.
+    if (!ok && trailIndex !== undefined && retrace(trailIndex)) return;
     pending.current = undefined;
     setFailed(!ok);
     if (ok) {
@@ -317,7 +328,7 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
         ...next,
         remembered: { ...saved, [last.mode]: last.id, [to.mode]: to.id,
           all: to.mode === "monochrome" ? (last.mode === "monochrome" ? saved.all : last.id) : to.id },
-        trail: retrace ? trail.slice(0, -1) : [...history, last].slice(-60),
+        trail: trailIndex === undefined ? [...history, last].slice(-60) : trail.slice(0, trailIndex),
       });
       if (tone) playColourChord(tone.chord);
     } else {
@@ -565,8 +576,7 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
       }
       if (k === "backspace" && trail.length) {
         e.preventDefault();
-        const last = trail.at(-1)!;
-        if (sets[last.mode].some((p) => p.id === last.id)) void go(last, undefined, true);
+        retrace(trail.length);
       }
     }
   });
