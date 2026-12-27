@@ -154,7 +154,8 @@ async function checkSheetRecovery(page) {
 }
 
 async function checkInterruptedFade(page, action) {
-  await page.evaluate(async action => {
+  const pendingDrag = action === "held" || action === "settling";
+  await page.evaluate(async ({ action, pendingDrag }) => {
     const canvas = document.querySelector("canvas");
     const stage = window.gallery.stage(canvas, () => {});
     const pick = { x: 400, y: 250, tone: {} };
@@ -172,10 +173,12 @@ async function checkInterruptedFade(page, action) {
     HTMLImageElement.prototype.decode = function () {
       const loaded = decode.call(this);
       ready.push(loaded);
+      if (pendingDrag && this.src !== second.src) return loaded;
       return Promise.all([loaded, release.promise]);
     };
+    const selected = { ...scene, photo: second, next: action === "pick" ? undefined : third };
     try {
-      await stage.show({ ...scene, photo: second, next: action === "pick" ? undefined : third }, pick);
+      await stage.show(selected, pick);
       await Promise.all(ready);
     } finally {
       HTMLImageElement.prototype.decode = decode;
@@ -186,20 +189,54 @@ async function checkInterruptedFade(page, action) {
       // Start in the corner so the centre pixel stays put for the exact comparison.
       pick: () => next({ ...pick, x: 25, y: 25 }), step: () => next({ step: 1 }),
       skip: () => stage.show({ ...scene, photo: fourth, previous: third }, { step: 1 }),
+      variant: () => stage.show({ ...selected, variant: "B" }),
+      sheet: () => stage.show(selected, undefined, true),
       drag: dx => stage.drag(dx, "midnight"), commit: () => next({ step: 1, drag: -240 }), cancel: stage.settle,
       pixel: (x = 400) => Array.from(canvas.getContext("2d").getImageData(x, 250, 1, 1).data),
     };
-  }, action);
+  }, { action, pendingDrag });
   await page.clock.runFor(1400);
-  await page.evaluate(() => window.interrupt.release());
-  await page.clock.runFor(112);
-  const during = await page.evaluate(() => window.interrupt.pixel());
-  assert.ok(during[1] > 0 && during[2] > 120, `Expected a blue to green fade, got ${during}`);
+  const pixel = x => page.evaluate(x => window.interrupt.pixel(x), x);
+  const run = key => page.evaluate(key => window.interrupt[key](), key);
+  const lateDecode = pendingDrag || action === "lateVariant";
+  if (pendingDrag) {
+    const edge = await pixel(575);
+    await page.evaluate(() => window.interrupt.drag(-30));
+    assert.notDeepEqual(await pixel(575), edge, "The drag never moved the preview");
+    await run(action === "held" ? "release" : "cancel");
+    await page.clock.runFor(32);
+    await run(action === "held" ? "cancel" : "release");
+  } else if (action === "lateVariant") {
+    await run("variant");
+    await page.clock.runFor(480);
+    await run("release");
+  } else {
+    await run("release");
+    await page.clock.runFor(112);
+  }
+  const during = await pixel();
+  if (lateDecode) assert.deepEqual(during, [0, 0, 255, 255]);
+  else assert.ok(during[1] > 0 && during[2] > 120, `Expected a blue to green fade, got ${during}`);
+  if (lateDecode || action === "sheet" || action === "variant") {
+    if (!lateDecode) await run(action);
+    let before = during;
+    for (let elapsed = 0; elapsed < 1000; elapsed += 16) {
+      await page.clock.runFor(16);
+      const after = await pixel();
+      // A 400ms dissolve gains about 10 green levels per frame. Allow one frame of skew.
+      assert.ok(after[1] >= before[1] - 1 && after[1] - before[1] < 24 && after[2] <= before[2] + 1,
+        `${action} jumped from ${before} to ${after} in 16ms`);
+      before = after;
+    }
+    assert.deepEqual(before, [0, 255, 0, 255], `${action} did not finish developing`);
+    await run("dispose");
+    return;
+  }
   const dragging = action === "commit" || action === "cancel";
   if (dragging) await page.evaluate(() => window.interrupt.drag(-30));
-  else await page.evaluate(key => window.interrupt[key](), action);
+  else await run(action);
   await page.clock.runFor(32);
-  const outgoing = await page.evaluate(() => window.interrupt.pixel());
+  const outgoing = await pixel();
   // WebKit can round a channel by one when resampling the moving print.
   const checkBlend = pixel => assert.ok(pixel.every((value, i) => Math.abs(value - during[i]) <= 1),
     `${action} changed the outgoing blend from ${during} to ${pixel}`);
@@ -210,20 +247,20 @@ async function checkInterruptedFade(page, action) {
   else checkBlend(outgoing);
   if (dragging) {
     await page.evaluate(() => window.interrupt.drag(-240));
-    checkBlend(await page.evaluate(() => window.interrupt.pixel(180)));
-    await page.evaluate(key => window.interrupt[key](), action);
+    checkBlend(await pixel(180));
+    await run(action);
     await page.clock.runFor(32);
-    checkBlend(await page.evaluate(() => window.interrupt.pixel(270)));
+    checkBlend(await pixel(270));
     if (action === "cancel") {
       await page.clock.runFor(240);
-      const settling = await page.evaluate(() => window.interrupt.pixel());
+      const settling = await pixel();
       assert.ok(settling[1] > during[1] && settling[2] > 0, `Cancelled drag did not resume the fade: ${settling}`);
     }
   }
   await page.clock.runFor(1400);
-  const final = await page.evaluate(() => window.interrupt.pixel());
+  const final = await pixel();
   assert.deepEqual(final, action === "cancel" ? [0, 255, 0, 255] : [255, 0, 0, 255], `${action} left the wrong print`);
-  await page.evaluate(() => window.interrupt.dispose());
+  await run("dispose");
 }
 
 async function checkStalledWorker(page) {
@@ -384,7 +421,9 @@ export async function verifyGallery(browser) {
       await page.clock.pauseAt(new Date("2026-01-01T00:00:01Z"));
       if (reducedMotion === "no-preference") {
         await checkOpening(page);
-        for (const action of ["pick", "step", "skip", "commit", "cancel"]) await checkInterruptedFade(page, action);
+        for (const action of ["pick", "step", "skip", "commit", "cancel", "lateVariant", "sheet", "held", "settling", "variant"]) {
+          await checkInterruptedFade(page, action);
+        }
       }
       await page.evaluate(() => {
         const canvas = document.querySelector("canvas");
