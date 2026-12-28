@@ -270,11 +270,33 @@ function dyes(p: Photo, mono: boolean) {
         ],
   };
 }
-export type Print = { photo: Photo; image?: HTMLImageElement };
+export type Print = { photo: Photo } & (
+  | { image: HTMLImageElement; preview?: never }
+  | { image?: never; preview?: HTMLCanvasElement }
+);
+
+export function printPreview(photo: Photo, image?: HTMLImageElement) {
+  const scale = 40 / Math.max(photo.width, photo.height);
+  const w = Math.max(1, Math.round(photo.width * scale)), h = Math.max(1, Math.round(photo.height * scale));
+  const canvas = surface(w, h), ctx = canvas.getContext("2d")!;
+  if (image) {
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, 0, 0, w, h);
+    ctx.filter = "blur(1.2px)";
+    ctx.drawImage(image, 0, 0, w, h);
+  } else {
+    const stops = photo.palette.toSorted((a, b) => b.weight - a.weight).slice(0, 4).map(s => s.hex);
+    if (!stops.length) stops.push(photo.backgroundHex ?? "#382c29");
+    if (stops.length === 1) stops.push(tint(stops[0], "#000000", 0.25));
+    ramp(ctx, 0, 0, w, h, stops, 0.55, 0.9);
+  }
+  return canvas;
+}
+
 // Resize from the original to avoid magnifying a cropped side preview.
-export function drawPrint(c: CanvasRenderingContext2D, image: HTMLImageElement,
+export function drawPrint(c: CanvasRenderingContext2D, image: HTMLImageElement | HTMLCanvasElement,
   x: number, y: number, width: number, height: number) {
-  const iw = image.naturalWidth, ih = image.naturalHeight;
+  const iw = image.width, ih = image.height;
   const scale = Math.max(width / iw, height / ih);
   const sw = width / scale, sh = height / scale;
   c.drawImage(image, (iw - sw) / 2, (ih - sh) / 2, sw, sh, x, y, width, height);
@@ -454,7 +476,8 @@ export function compose(b: Frame, print: Print, mono: boolean, light: Light, lef
     side(leftPrint, 0, mono ? b.x : b.peek);
     const east = mono ? b.x : b.east;
     side(rightPrint, b.w - east, east);
-    if (print.image) c.drawImage(print.image, b.x, b.y, b.W, b.H);
+    const source = print.image ?? print.preview;
+    if (source) c.drawImage(source, b.x, b.y, b.W, b.H);
     else {
       c.fillStyle = print.photo.backgroundHex ?? bk;
       c.fillRect(b.x, b.y, b.W, b.H);

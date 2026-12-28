@@ -20,7 +20,7 @@ import { useDevelop } from "../useDevelop";
 import { colourCue, showHint } from "./colourCue";
 
 type Props = { photographs: Photo[]; groups: PhotoGroups; opening: Selection; requested?: Selection; variant: string };
-type Target = { photo: Photo; tone: Tone; direction?: never } | { photo: Photo; direction: 1 | -1 };
+type Target = { photo: Photo; tone: Tone; colour: string; direction?: never } | { photo: Photo; direction: 1 | -1 };
 type Press = { x: number; y: number; time: number; dragging: boolean; id: number };
 
 // Native history updates keep the canvas mounted and skip Next's server metadata pass.
@@ -63,6 +63,11 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
     };
   });
   const { current, remembered = {}, trail = [] } = state;
+  const beforeColourPick = useRef<{
+    previous: Pick<typeof state, "current" | "remembered" | "trail">;
+    failed: boolean;
+  }>(undefined);
+  const pending = useRef<number>(undefined);
   const rows = current.mode === "monochrome" ? sets.monochrome : catalogue;
   const { id, mode } = current,
     index = rows.findIndex((p) => p.id === id);
@@ -79,6 +84,7 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
   const canvas = useRef<HTMLCanvasElement>(null),
     engine = useRef<ReturnType<typeof stage>>(undefined);
   const gallery = useRef<HTMLElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
   const press = useRef<Press | undefined>(undefined),
     generation = useRef(0);
   const latestStep = useRef<{ version: number; index: number }>(undefined);
@@ -93,6 +99,12 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
   const frame = fallback
     ? framing(fallback.width, fallback.height, photo.width / photo.height, state.variant === "B" && !mono, fallback.dpr, expanded)
     : canvasFrame;
+  useLayoutEffect(function moveControlsIntoIndex() {
+    const home = gallery.current, node = controls.current;
+    if (!indexGallery || !home || !node) return;
+    indexGallery.controls.append(node);
+    return () => { home.append(node); };
+  }, [indexGallery]);
   useLayoutEffect(() => {
     if (fallback && frame && indexGallery) fitIndex(indexGallery.row.closest("dialog"), frame);
   }, [fallback, frame, indexGallery]);
@@ -137,8 +149,6 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
   const dest = fallbackTone && related(fallbackTone);
   const hintText = hint && dest ? `${frame?.compact ? "Tap" : "Pick"} a ${mono ? "shade" : "colour"} to follow` : "";
   useLayoutEffect(() => {
-    // The Index moves the controls into its dialog. Seed the new label
-    // without replaying the hint when its text has not changed.
     if (cue.current) showHint(cue.current, hintText);
   }, [hintText, indexGallery]);
   function hide() {
@@ -149,13 +159,13 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
     const last = pointer.current;
     if (last?.field.matches(":hover")) {
       const { x, y } = point(last);
-      const target = sampleAt(last.field, x, y);
-      if (target?.direction && cue.current) colourCue(cue.current, title(target.photo));
+      sampleAt(last.field, x, y);
     }
     document.dispatchEvent(new Event("folio-sample"));
   });
   const resize = useEffectEvent(() => {
     hide();
+    if (recover(state, expanded)) return;
     generation.current++;
     if (!engine.current) {
       setFallback({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio });
@@ -212,7 +222,7 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
       setMountedStrip(true);
       setExpanded(true);
     } else closeSheet();
-    void engine.current?.show(active, undefined, open).catch(() => setFailed(true));
+    if (!recover(state, open)) void engine.current?.show(active, undefined, open).catch(() => setFailed(true));
   }
   useEffect(() => {
     if (expanded || !mountedStrip) return;
@@ -252,40 +262,78 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
     if (e.type === "pointerup" && e.clientY - start.y > Math.max(42, Math.abs(e.clientX - start.x) * 1.3))
       toggleSheet(false);
   }
-  async function go(to: Selection, transition?: Transition, retrace = false) {
+  function commit(next: typeof state) {
+    update(next);
+    const url = new URL(location.href);
+    if (url.searchParams.has("photo")) {
+      url.searchParams.set("photo", next.current.id);
+      url.searchParams.set("mode", next.current.mode);
+      // Keep this print on the current entry. A deferred router update can
+      // otherwise write the previous URL back after the next print appears.
+      history.replaceState(history.state, "", url);
+    }
+  }
+  function recover(position: typeof state, open: boolean) {
+    const pick = beforeColourPick.current;
+    if (!pick?.failed) return false;
+    const previous = { ...position, ...pick.previous };
+    beforeColourPick.current = undefined;
+    generation.current++;
+    setFailed(true);
+    void engine.current?.show(scene(previous), undefined, open);
+    commit(previous);
+    return true;
+  }
+  function unavailable() {
+    const pick = beforeColourPick.current;
+    if (pick) pick.failed = true;
+    // A later selection still owns the stage until it succeeds or is cancelled.
+    if (pending.current === generation.current) return;
+    if (!recover(state, expanded)) setFailed(true);
+  }
+  function retrace(end: number) {
+    for (let i = end - 1; i >= 0; i--) {
+      const last = trail[i];
+      if (!sets[last.mode].some(p => p.id === last.id)) continue;
+      void go(last, undefined, i);
+      return true;
+    }
+    return false;
+  }
+  async function go(to: Selection, transition?: Transition, trailIndex?: number) {
     indexGallery?.dismiss();
     hide();
     setHint(true);
     const version = ++generation.current;
+    pending.current = version;
     if (transition && "step" in transition) {
       latestStep.current = { version, index: rows.findIndex(item => item.id === to.id) };
     }
-    const next = {
-      ...state,
-      current: to,
-      remembered: { ...remembered, [mode]: id, [to.mode]: to.id,
-        all: to.mode === "monochrome" ? (mono ? remembered.all : id) : to.id },
-      trail: retrace ? trail.slice(0, -1) : [...trail, current].slice(-60),
-    };
+    const next = { ...state, current: to };
     const renderer = engine.current;
     const ok = !renderer || (await renderer.show(scene(next), transition, false).catch(() => false));
     if (version !== generation.current) return;
+    // A preview can enter the trail before its full photograph fails.
+    if (!ok && trailIndex !== undefined && retrace(trailIndex)) return;
+    pending.current = undefined;
     setFailed(!ok);
     if (ok) {
       closeSheet();
-      update(next);
-      const url = new URL(location.href);
-      if (url.searchParams.has("photo")) {
-        url.searchParams.set("photo", to.id);
-        url.searchParams.set("mode", to.mode);
-        // Keep this print on the current entry. A deferred router update can
-        // otherwise write the previous URL back after the next print appears.
-        history.replaceState(history.state, "", url);
-      }
-      if (transition && "tone" in transition && transition.tone) playColourChord(transition.tone.chord);
+      const tone = transition && "tone" in transition && transition.tone;
+      const pick = beforeColourPick.current;
+      const from = pick?.failed ? pick.previous : { current, remembered, trail };
+      const { current: last, remembered: saved = {}, trail: history = [] } = from;
+      beforeColourPick.current = tone ? { previous: pick?.previous ?? from, failed: false } : undefined;
+      commit({
+        ...next,
+        remembered: { ...saved, [last.mode]: last.id, [to.mode]: to.id,
+          all: to.mode === "monochrome" ? (last.mode === "monochrome" ? saved.all : last.id) : to.id },
+        trail: trailIndex === undefined ? [...history, last].slice(-60) : trail.slice(0, trailIndex),
+      });
+      if (tone) playColourChord(tone.chord);
     } else {
       latestStep.current = undefined;
-      renderer?.settle();
+      if (!recover(state, expanded)) renderer?.settle();
     }
   }
   function rowSelection(photo: Photo): Selection {
@@ -390,7 +438,7 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
     const tone = engine.current?.sample(x, y) ?? fallbackTone;
     if (!tone) return;
     const dest = related(tone);
-    if (dest) return { photo: dest, tone };
+    if (dest) return { ...dest, tone };
   }
   function point(e: { clientX: number; clientY: number }) {
     if (!indexGallery) return { x: e.clientX, y: e.clientY };
@@ -412,7 +460,8 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
     const tone = target?.direction ? engine.current?.sample(x, y) : target?.tone;
     if (tone) field.setAttribute("data-sample", `rgb(${tone.rgb.join(",")})`);
     else field.removeAttribute("data-sample");
-    return target;
+    if (target && cue.current) colourCue(cue.current, target.direction ? title(target.photo) : target.colour);
+    else hide();
   }
   useEffect(() => {
     refreshSample();
@@ -421,13 +470,7 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
     if (e.pointerType === "touch") return;
     pointer.current = { field: e.currentTarget, clientX: e.clientX, clientY: e.clientY };
     const { x, y } = point(e);
-    const target = sampleAt(e.currentTarget, x, y);
-    if (!target || !cue.current) {
-      hide();
-      return;
-    }
-    const { photo: dest, direction } = target;
-    colourCue(cue.current, title(dest), direction ? undefined : target.tone.name);
+    sampleAt(e.currentTarget, x, y);
   }
   function move(e: PointerEvent) {
     const x = e.clientX,
@@ -513,6 +556,7 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
       else url.searchParams.delete("variant");
       history.replaceState(history.state, "", url);
       const next = { ...state, variant };
+      if (recover(next, expanded)) return;
       generation.current++;
       update(next);
       void engine.current?.show(scene(next), undefined, expanded).catch(() => setFailed(true));
@@ -532,8 +576,7 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
       }
       if (k === "backspace" && trail.length) {
         e.preventDefault();
-        const last = trail.at(-1)!;
-        if (sets[last.mode].some((p) => p.id === last.id)) void go(last, undefined, true);
+        retrace(trail.length);
       }
     }
   });
@@ -548,13 +591,12 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
           <a href={galleryLink(rowSelection(active.previous), state.variant)} aria-label="Previous photograph">←</a>
         </noscript>}
         {rows.length > 1 && <Arrow direction={-1} onClick={() => step(-1)} />}
-        {indexGallery ? <span>{index + 1} / {rows.length}</span> : (
-          <button ref={sheetToggle} className="sheet-toggle" aria-label={expanded ? "Hide contact sheet" : "Show contact sheet"}
-            aria-expanded={expanded} aria-controls="photo-strip" onClick={() => toggleSheet(!expanded)}>
-            <svg width="12" height="7" aria-hidden viewBox="0 0 12 7"><path d="M1 6 6 2 11 6" fill="none" stroke="currentColor" /></svg>
-            <span>{index + 1} / {rows.length}</span>
-          </button>
-        )}
+        <button ref={sheetToggle} className="sheet-toggle" inert={!!indexGallery}
+          aria-label={expanded ? "Hide contact sheet" : "Show contact sheet"}
+          aria-expanded={expanded} aria-controls="photo-strip" onClick={() => toggleSheet(!expanded)}>
+          <svg width="12" height="7" aria-hidden viewBox="0 0 12 7"><path d="M1 6 6 2 11 6" fill="none" stroke="currentColor" /></svg>
+          <span>{index + 1} / {rows.length}</span>
+        </button>
         {rows.length > 1 && <Arrow direction={1} onClick={() => step(1)} />}
         {active.next && <noscript>
           <a href={galleryLink(rowSelection(active.next), state.variant)} aria-label="Next photograph">→</a>
@@ -565,8 +607,8 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
       </span>
     </div>
   );
-  const controls = (
-    <div className="gallery-controls">
+  const galleryControls = (
+    <div ref={controls} className="gallery-controls">
       {hintText && (
         <button className="gallery-hint" inert={!!indexGallery} onClick={() => setHint(false)}>
           {hintText}
@@ -590,8 +632,8 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
       )}
       {!indexGallery && dest && fallbackTone && (
         <button className="related"
-          onClick={() => choose({ photo: dest, tone: fallbackTone }, innerWidth / 2, innerHeight / 2)}>
-          Next related photograph: {title(dest)}
+          onClick={() => choose({ ...dest, tone: fallbackTone }, innerWidth / 2, innerHeight / 2)}>
+          Follow {dest.colour}
         </button>
       )}
     </div>
@@ -613,14 +655,20 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
       <img
         className="gallery-print"
         key={`print:${id}`}
+        crossOrigin="anonymous"
         src={imageURL(photo)}
         width={photo.width}
         height={photo.height}
         fetchPriority="high"
         alt={photo.altText || title(photo)}
+        onLoad={() => { beforeColourPick.current = undefined; }}
         onError={(e) => {
-          if (e.currentTarget.getAttribute("src") !== photo.src) e.currentTarget.src = photo.src;
-          else setFailed(true);
+          const image = e.currentTarget;
+          if (image.getAttribute("src") === photo.src) unavailable();
+          else {
+            image.removeAttribute("crossorigin");
+            image.src = photo.src;
+          }
         }}
       />
       <canvas ref={canvas} className="plate" aria-hidden />
@@ -655,7 +703,7 @@ export function Gallery({ photographs, groups, opening, requested, variant }: Pr
           </button>
         ))}
       </div>
-      {indexGallery ? createPortal(controls, indexGallery.controls) : controls}
+      {galleryControls}
       {intro && <Signature frame={frame} plate={canvas} finish={finish} />}
     </main>
   );

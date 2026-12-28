@@ -1,10 +1,10 @@
 import type { PublicPhotograph as Photo } from "../supabase-public";
 import { cubicBezier } from "motion";
-import { photoSlide, resizeSheet } from "./sheet";
+import { photoSlide, resizeSheet, type Fade } from "./sheet";
 import { duration, lock, progress } from "./motion";
-import { compose, drawPrint, lighting, tintLight, type Light, type LightPalette, type LightRequest, type Plate, type Print } from "./light";
+import { compose, drawPrint, lighting, printPreview, tintLight, type Light, type LightPalette, type LightRequest, type Plate, type Print } from "./light";
 import { lightClient } from "./light-client";
-import { clamp, framing, mix, rowBounds, type Frame } from "./layout";
+import { clamp, framing, mix, rowBounds, surface, type Frame } from "./layout";
 import { water } from "./water";
 import { sample, type Tone } from "./colour";
 import { imageURL } from "./model";
@@ -12,10 +12,17 @@ import { songFor, type Song } from "./song";
 
 export type Transition = { step: 1 | -1; drag?: number } | { x: number; y: number; tone?: Tone };
 export type Scene = { photo: Photo; previous?: Photo; next?: Photo; mono: boolean; variant: string; song: Song };
+type Decode = {
+  image: HTMLImageElement;
+  task: Promise<Print>;
+  ready: boolean;
+  preview?: Promise<HTMLImageElement | undefined>;
+};
 type RowMotion = {
   start: number; duration: number; path: Plate[]; step: number;
   position: number; velocity: number; at: (t: number) => number;
 };
+type RowSnapshot = { id: Photo["id"]; image: HTMLCanvasElement; opacity: number };
 type Motion =
   | RowMotion
   | { start: number; duration: number; from: Plate; resizeOnly?: boolean; slide?: ReturnType<typeof photoSlide> };
@@ -67,7 +74,8 @@ function seams(ctx: CanvasRenderingContext2D, b: Frame, dark: string, from = b, 
   edges(b).forEach((x, i) => ctx.fillRect(mix(start[i], x, v), y, line, H));
 }
 
-function drawRow(ctx: CanvasRenderingContext2D, from: Plate, to: Plate, offset: number, direction: number, dark: string) {
+function drawRow(ctx: CanvasRenderingContext2D, from: Plate, to: Plate, offset: number, direction: number, dark: string,
+  snapshot?: RowSnapshot) {
   const [left, right] = direction > 0 ? [from, to] : [to, from];
   const { w, h, line } = left.b;
   const t = clamp(direction > 0 ? -offset / w : 1 - offset / w);
@@ -86,22 +94,31 @@ function drawRow(ctx: CanvasRenderingContext2D, from: Plate, to: Plate, offset: 
   ctx.globalAlpha = 1;
   windows.forEach(({ x, y, width, height }, i) => {
     if (!width) return;
-    const image = i === centre ? left.print.image : i === incoming ? right.print.image
+    const print = i === centre ? left.print : i === incoming ? right.print : undefined;
+    const image = print ? print.image ?? print.preview
       : (left.mono || left.b.peek) && i === 0 ? left.leftPrint?.image
       : (right.mono || right.b.east) && i === windows.length - 1 ? right.rightPrint?.image : undefined;
     // If a pending step was superseded, the outgoing print and the new
     // neighbour differ. Blend their panes as the row moves.
     const neighbour = i === centre && (right.mono || right.b.peek) ? right.leftPrint
       : i === incoming && (left.mono || left.b.east) ? left.rightPrint : undefined;
-    if (image && (!neighbour || neighbour.photo.id === (i === centre ? left : right).print.photo.id)) {
-      drawPrint(ctx, image, x, y, width, height);
+    const held = print?.photo.id === snapshot?.id ? snapshot : undefined;
+    if (image && (!neighbour || neighbour.photo.id === print?.photo.id)) {
+      if (held) {
+        if (held.opacity < 1) drawPrint(ctx, image, x, y, width, height);
+        ctx.globalAlpha = held.opacity;
+        drawPrint(ctx, held.image, x, y, width, height);
+        ctx.globalAlpha = 1;
+      } else drawPrint(ctx, image, x, y, width, height);
       return;
     }
     const a = left.b.mid[i], b = right.b.mid[i - (incoming - centre)];
-    if (a) ctx.drawImage(neighbour ? left.sheet : left.background, a.x, a.y, a.width, a.height, x, y, width, height);
+    if (held && i === centre) ctx.drawImage(held.image, x, y, width, height);
+    else if (a) ctx.drawImage(neighbour ? left.sheet : left.background, a.x, a.y, a.width, a.height, x, y, width, height);
     if (b) {
       ctx.globalAlpha = a ? t : 1;
-      ctx.drawImage(neighbour ? right.sheet : right.background, b.x, b.y, b.width, b.height, x, y, width, height);
+      if (held && i === incoming) ctx.drawImage(held.image, x, y, width, height);
+      else ctx.drawImage(neighbour ? right.sheet : right.background, b.x, b.y, b.width, b.height, x, y, width, height);
       ctx.globalAlpha = 1;
     }
   });
@@ -124,13 +141,15 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
   const ctx = canvas.getContext("2d", { alpha: false });
   if (!ctx) return;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const cache = new Map<string, Promise<Print>>();
+  const cache = new Map<string, Decode>();
   const painter = lightClient();
   const lights = new Map<Print, { key: string; light?: Light; pending?: Promise<void> }>();
   let scene: Scene | undefined, current: Plate | undefined;
   let requested: Scene | undefined;
   let renderCurrent: (() => Plate) | undefined;
-  let refreshSides = false;
+  let refreshPlate = false;
+  let fade: Fade | undefined;
+  let rowSnapshot: RowSnapshot | undefined;
   let pinned: Song | undefined;
   let motion: Motion | undefined, field: ReturnType<typeof water> | undefined;
   let serial = 0,
@@ -140,6 +159,12 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
   const dialog = document.querySelector<HTMLDialogElement>(".folio-index");
   const row = canvas.parentElement?.querySelector<HTMLCanvasElement>(".index-plate");
   let crop = { x: 0, y: 0, H: 0 };
+  function capturePrint(plate: Plate) {
+    const { x, y, H } = crop;
+    const image = surface(Math.round(canvas.width - 2 * x), Math.round(H));
+    image.getContext("2d")!.drawImage(canvas, -Math.round(x), -Math.round(y));
+    return { id: plate.print.photo.id, image, opacity: 1 };
+  }
   let dark = "#10111d";
   // Resolve the incoming song without changing the visible page. Drag
   // previews, committed frames and late neighbour decodes use the same ink.
@@ -195,36 +220,57 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
     style.setProperty("--strip-height", at("strip") / b.unit + "px");
     fitIndex(dialog, b, crop);
   }
-  function load(photo: Photo) {
+  function load(photo: Photo, priority: "high" | "low" = "low"): Decode {
     const known = cache.get(photo.id);
-    if (known) return known;
-    const task = (async () => {
-      const image = new Image();
-      image.crossOrigin = "anonymous";
-      image.src = imageURL(photo);
-      try {
-        await image.decode();
-        return { photo, image };
-      } catch {
-        return { photo };
-      }
-    })();
+    if (known) {
+      if (priority === "high") known.image.fetchPriority = priority;
+      return known;
+    }
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.fetchPriority = priority;
+    image.src = imageURL(photo);
+    const task: Promise<Print> = image.decode().then(() => ({ photo, image }), () => ({ photo }));
     if (cache.size >= 7) cache.delete(cache.keys().next().value!);
-    cache.set(photo.id, task);
+    const entry: Decode = { image, task, ready: false };
+    cache.set(photo.id, entry);
     void task.then(print => {
-      if (!print.image && cache.get(photo.id) === task) cache.delete(photo.id);
+      if (cache.get(photo.id) !== entry) return;
+      entry.preview = undefined;
+      if (print.image) entry.ready = true;
+      else cache.delete(photo.id);
     });
-    return task;
+    return entry;
+  }
+  function refresh(now: number) {
+    refreshPlate = false;
+    if (!current || !renderCurrent) return;
+    const previous = current;
+    current = renderCurrent();
+    if (!previous.print.preview || current.print === previous.print) return;
+    if (!current.print.image && !current.print.preview) {
+      motion = fade = rowSnapshot = undefined;
+      place(current.b);
+      canvas.style.visibility = "hidden";
+      layout(current.b, true);
+    } else if (!reduced.matches) {
+      let from = previous.sheet;
+      if (fade) {
+        const blend = surface(from.width, from.height).getContext("2d")!;
+        blend.drawImage(from, 0, 0);
+        blend.globalAlpha = fade.opacity;
+        blend.drawImage(fade.from, 0, 0);
+        from = blend.canvas;
+      }
+      fade = { from, start: now, duration: current.print.image ? 400 : 180, opacity: 1 };
+    }
   }
   function tick(now: number) {
     raf = 0;
-    if (!current || !field || document.hidden) return;
-    const keepFlow = refreshSides && !motion && !field.active;
-    const repaint = refreshSides || !!motion;
-    if (refreshSides && renderCurrent) {
-      current = renderCurrent();
-      refreshSides = false;
-    }
+    if (!current || !field || document.hidden || dragPlate) return;
+    const still = !motion && !field.active;
+    const keepFlow = refreshPlate && still;
+    const repaint = refreshPlate || !!motion || !!fade;
     remainder += Math.max(0, Math.min(48, now - last)) * 0.15;
     const steps = Math.floor(remainder);
     remainder -= steps;
@@ -232,49 +278,64 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
     const t = motion ? Math.max(0, Math.min(1, (now - motion.start) / motion.duration)) : 1;
     if (motion && (t === 1 || reduced.matches)) {
       place(current.b);
-      motion = undefined;
+      motion = rowSnapshot = undefined;
+    }
+    // Rows and treatment dissolves need a stable target. Develop a late decode once they land.
+    const deferDecode = current.print.preview && motion && ("step" in motion || (!motion.slide && !motion.resizeOnly));
+    if (refreshPlate && !deferDecode) refresh(now);
+    if (fade) {
+      fade.opacity = 1 - clamp((now - fade.start) / fade.duration);
+      if (!fade.opacity || reduced.matches) fade = undefined;
     }
     if (motion && "step" in motion) {
       motion.position = motion.at(t);
       motion.velocity = motion.position - motion.at(Math.max(0, t - 1 / motion.duration));
       const { from, to, progress } = visiblePair(motion, current);
       place(to.b, from.b, progress);
-      drawRow(ctx!, from, to, -motion.step * progress * to.b.w, motion.step, dark);
+      // Keep the held print through release, then finish developing it as the row settles.
+      if (rowSnapshot) rowSnapshot.opacity = Math.min(rowSnapshot.opacity, clamp(2 - 2 * t));
+      drawRow(ctx!, from, to, -motion.step * progress * to.b.w, motion.step, dark, rowSnapshot);
     } else if (motion?.slide) {
       const elapsed = t * duration;
       const shift = progress((elapsed - lock) / (duration - lock));
       place(current.b, motion.from.b, shift);
-      if (elapsed < lock) motion.slide(ctx!, elapsed);
-      else resizeSheet(ctx!, motion.from.b, current, shift, dark);
+      if (elapsed < lock) motion.slide(ctx!, elapsed, current, fade);
+      else resizeSheet(ctx!, motion.from.b, current, shift, dark, fade);
       seams(ctx!, current.b, dark, motion.from.b, shift);
     } else if (motion?.resizeOnly) {
       const v = progress(t);
       place(current.b, motion.from.b, v);
-      resizeSheet(ctx!, motion.from.b, current, v, dark);
-    } else if (motion) {
-      const v = develop(t);
-      place(current.b, motion.from.b, v);
-      // Comparing two treatments of the same photograph still dissolves.
-      ctx!.drawImage(motion.from.sheet, 0, 0);
-      seams(ctx!, motion.from.b, dark);
-      ctx!.globalAlpha = v;
-      ctx!.drawImage(current.sheet, 0, 0);
-      seams(ctx!, current.b, dark);
-      ctx!.globalAlpha = 1;
+      resizeSheet(ctx!, motion.from.b, current, v, dark, fade);
     } else {
-      if (field.active) field.paint(current, steps);
+      if (motion) {
+        const v = develop(t);
+        place(current.b, motion.from.b, v);
+        // Comparing two treatments of the same photograph still dissolves.
+        ctx!.drawImage(motion.from.sheet, 0, 0);
+        seams(ctx!, motion.from.b, dark);
+        ctx!.globalAlpha = v;
+        ctx!.drawImage(current.sheet, 0, 0);
+        seams(ctx!, current.b, dark);
+        ctx!.globalAlpha = 1;
+      } else if (field.active) field.paint(current, steps);
       else ctx!.drawImage(current.sheet, 0, 0);
-      seams(ctx!, current.b, dark);
+      if (fade) {
+        ctx!.globalAlpha = fade.opacity;
+        ctx!.drawImage(fade.from, 0, 0);
+        if (motion) seams(ctx!, motion.from.b, dark);
+        ctx!.globalAlpha = 1;
+      }
+      if (!motion) seams(ctx!, current.b, dark);
     }
     paintIndex();
-    if (repaint && (!motion || now - lastSample >= 50)) {
+    if (repaint && ((!motion && !fade) || now - lastSample >= 50)) {
       lastSample = now;
       refreshSample?.();
     }
     schedule(keepFlow);
   }
   function schedule(keepFlow = false) {
-    if (field?.active || motion) return wake();
+    if (field?.active || motion || fade) return wake();
     clearTimeout(flowTimer);
     if (!keepFlow) flowStart = performance.now() + 1000;
     flow();
@@ -342,38 +403,47 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
     const step = transition && "step" in transition ? transition.step : undefined;
     if (!canvas.clientWidth || !canvas.clientHeight) return false;
     const b = bounds(photo, variant, mono, expanded);
-    const centre = load(photo);
+    const centre = load(photo, "high");
+    const previousPreview = current?.print.photo.id === photo.id ? current.print.preview : undefined;
+    const progressive = !!previousPreview || (!centre.ready && transition && "tone" in transition);
+    if (progressive && !centre.ready && !centre.preview && imageURL(photo, 96) !== imageURL(photo)) {
+      const preview = new Image();
+      preview.crossOrigin = "anonymous";
+      preview.src = imageURL(photo, 96);
+      centre.preview = preview.decode().then(() => preview, () => undefined);
+    }
     const sides: (Print | undefined)[] = [];
     // A late neighbour belongs to this frame, even if a drag was cancelled.
     for (const [i, neighbour] of [previous, after].entries()) {
       if (!neighbour) continue;
       sides[i] = { photo: neighbour };
-      void load(neighbour).then(print => {
+      void load(neighbour).task.then(print => {
         sides[i] = print;
         if (version === serial && print.image && b.hybrid && (!step || step === (i ? 1 : -1))) {
           const theme = palette({ ...next, photo: neighbour, song: songFor(neighbour) });
           prepare(print, { b: bounds(neighbour, variant, mono, expanded), photo: neighbour, mono, theme, pinned: !!pinned }, true);
         }
-        if (!print.image || current?.b !== b || !current.print.image) return;
+        if (!print.image || current?.b !== b || (!current.print.image && !current.print.preview)) return;
         if (!mono && !b.peek && !b.east) return;
-        refreshSides = true;
+        refreshPlate = true;
         if (!dragPlate) wake();
       });
     }
-    const primary = await centre;
+    let primary: Print = await (progressive ? { photo, preview: previousPreview ?? printPreview(photo) } : centre.task);
     if (version !== serial) return false;
-    // Sequential browsing must be able to pass a broken print. Let the HTML
-    // image try the original and report a failure without locking the arrows.
-    if (!primary.image && current && photo.id !== scene?.photo.id && !(transition && "step" in transition)) {
-      // A blocked canvas read is different from an unavailable original.
+    async function originalAvailable() {
       const check = new Image();
       check.src = photo.src;
       try {
         await check.decode();
+        return true;
       } catch {
         return false;
       }
     }
+    // Sequential browsing must be able to pass a broken print.
+    const visible = !!(primary.image || primary.preview);
+    if (!visible && current && photo.id !== scene?.photo.id && !step && !await originalAvailable()) return false;
     if (version !== serial) return false;
     const request = () => ({ b, photo, mono, theme: palette(next), pinned: !!pinned, previous, next: after });
     let input = request(), pin = pinned;
@@ -389,6 +459,23 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
       entry.light ??= lighting(input, primary.image);
       return compose(b, primary, mono, entry.light, sides[0], sides[1]);
     };
+    if (progressive) {
+      const replace = (print: Print) => {
+        primary = print;
+        if (print.image) entry = prepare(primary, input, false);
+        refreshPlate = true;
+        if (!dragPlate) wake();
+      };
+      // A failed navigation leaves this frame on screen. Only a committed
+      // replacement (including a resize) or disposal retires its decodes.
+      void centre.preview?.then(image => {
+        if (image && current?.b === b && primary.preview) replace({ photo, preview: printPreview(photo, image) });
+      });
+      void centre.task.then(async print => {
+        if (current?.b !== b || (!print.image && !await originalAvailable())) return;
+        if (current?.b === b) replace(print);
+      });
+    }
     const plate = render();
     const resized = canvas.width !== b.w || canvas.height !== b.h;
     if (resized || !field) {
@@ -398,9 +485,10 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
       field = water(ctx!, b);
     }
     const moving = motion && "step" in motion ? motion : undefined;
+    const interrupted = fade || (motion && "slide" in motion && motion.slide);
     motion = undefined;
     field.reset();
-    if (current && !resized && !reduced.matches && primary.image) {
+    if (current && !resized && !reduced.matches && visible) {
       const start = performance.now(),
         from = current;
       if (transition && "step" in transition) {
@@ -409,25 +497,42 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
         const direction = left === right ? transition.step : left ? -1 : 1;
         const drag = transition.drag && dragPlate && dragDirection === direction ? dragOffset : 0;
         if (moving) motion = redirect(moving, from, plate, direction, start);
-        else if (scene?.photo.id !== photo.id) motion = moveRow(start, [from], direction, Math.abs(drag) / b.w);
+        else if (scene?.photo.id !== photo.id) {
+          if (fade) rowSnapshot = capturePrint(from);
+          motion = moveRow(start, [from], direction, Math.abs(drag) / b.w);
+        }
       } else if (scene?.photo.id !== photo.id || scene.mono !== mono) {
         const origin = transition && { x: transition.x * b.unit, y: transition.y * b.unit };
-        const slide = photoSlide(from, plate, dark, origin);
+        let source = from.sheet;
+        if (interrupted) {
+          source = surface(b.w, b.h);
+          source.getContext("2d")!.drawImage(canvas, 0, 0);
+        }
+        const slide = photoSlide({ b: from.b, sheet: source }, plate, dark, origin);
         motion = { start: performance.now(), from, duration, slide };
       } else if (scene.variant !== variant) {
         motion = { start, from, duration: 520 };
       } else if (from.b.strip !== b.strip) {
         motion = { start, from, duration: duration - lock, resizeOnly: true };
+        if (fade) {
+          const fitted = surface(b.w, b.h);
+          resizeSheet(fitted.getContext("2d")!, b, { b: from.b, sheet: fade.from }, 0, dark);
+          fade.from = fitted;
+        }
       }
     }
+    if (!motion || "step" in motion || motion.slide) fade = undefined;
     dragPlate = undefined;
     scene = next;
     current = plate;
     renderCurrent = render;
-    refreshSides = false;
-    canvas.style.visibility = primary.image ? "visible" : "hidden";
-    if (!motion || !("step" in motion)) place(motion?.from.b ?? b);
-    layout(b, !primary.image);
+    refreshPlate = false;
+    canvas.style.visibility = visible ? "visible" : "hidden";
+    if (!motion || !("step" in motion)) {
+      rowSnapshot = undefined;
+      place(motion?.from.b ?? b);
+    }
+    layout(b, !visible);
     if (!motion) { ctx!.drawImage(plate.sheet, 0, 0); seams(ctx!, b, dark); }
     paintIndex();
     wake();
@@ -441,11 +546,12 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
     const dir = dx < 0 ? 1 : -1,
       p = dir === 1 ? scene.next : scene.previous;
     if (!p) return;
-    const version = serial,
-      source = current;
-    dragOffset = dx * source.b.unit;
-    const print = await load(p);
-    if (serial !== version || current.b !== source.b || !print.image || dialog?.open || dragOffset !== dx * source.b.unit) return;
+    const version = serial, frame = current.b;
+    dragOffset = dx * frame.unit;
+    const print = await load(p).task;
+    if (serial !== version || current.b !== frame || !print.image || dialog?.open || dragOffset !== dx * frame.unit) return;
+    const source = current;
+    if (fade) rowSnapshot = capturePrint(source);
 
     if (!dragPlate || dragDirection !== dir) {
       const theme = palette({ ...scene, photo: p, song });
@@ -457,19 +563,19 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
       dragDirection = dir;
       if (far && (scene.mono || dragPlate.b.peek)) {
         const pending = dragPlate;
-        void load(far).then((side) => {
+        void load(far).task.then((side) => {
           if (!side.image || pending !== dragPlate || version !== serial || dialog?.open) return;
           if (dir < 0) pending.leftPrint = side;
           else pending.rightPrint = side;
-          drawRow(ctx!, source, dragPlate, dragOffset, dir, dark);
+          drawRow(ctx!, source, dragPlate, dragOffset, dir, dark, rowSnapshot);
         });
       }
     }
-    motion = undefined;
+    motion = fade = undefined;
     clearTimeout(flowTimer);
     cancelAnimationFrame(raf);
     raf = 0;
-    drawRow(ctx!, source, dragPlate, dragOffset, dir, dark);
+    drawRow(ctx!, source, dragPlate, dragOffset, dir, dark, rowSnapshot);
   }
   function settle() {
     const drag = dragOffset;
@@ -478,6 +584,7 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
     motion = current && !reduced.matches
       ? { ...moveRow(performance.now(), [dragPlate], -dragDirection, 1 - Math.abs(drag) / current.b.w), duration: 360 }
       : undefined;
+    if (!motion) rowSnapshot = undefined;
     dragPlate = undefined;
     wake();
   }
@@ -488,10 +595,10 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
       pinned = song;
       dragOffset = 0;
       lights.clear();
-      if (!renderCurrent) return;
-      current = renderCurrent();
-      refreshSides = false;
-      motion = dragPlate = undefined;
+      if (!current) return;
+      motion = dragPlate = rowSnapshot = undefined;
+      refresh(performance.now());
+      fade = undefined;
       place(current.b);
       ctx.drawImage(current.sheet, 0, 0);
       seams(ctx, current.b, dark);
@@ -506,7 +613,7 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
     settle,
     sample(x: number, y: number) {
       return current && scene && canvas.style.visibility === "visible"
-        ? sample(motion || dragPlate ? ctx : current.sampleSource, x, y, current.b.unit, scene.mono)
+        ? sample(motion || dragPlate || fade ? ctx : current.sampleSource, x, y, current.b.unit, scene.mono)
         : undefined;
     },
     lift() { field?.lift(); },
@@ -522,6 +629,7 @@ export function stage(canvas: HTMLCanvasElement, layout: (b: Frame, fallback: bo
       requested = undefined;
       current = undefined;
       renderCurrent = undefined;
+      motion = fade = dragPlate = rowSnapshot = undefined;
       clearTimeout(flowTimer);
       cancelAnimationFrame(raf);
       field?.dispose();
